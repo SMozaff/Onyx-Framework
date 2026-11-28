@@ -30,7 +30,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.13.0",
+    "@axe-core/playwright": "^4.14.1",
     "@axe-core/react": "^4.14.0",
     "@playwright/test": "^1.65.1",
     "@testing-library/jest-dom": "^6.0.0",
