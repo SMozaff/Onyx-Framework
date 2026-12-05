@@ -55,7 +55,7 @@ jobs:
         with:
           toolchain: "1.97.1"
       - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: {node-version: "22", cache: "npm", cache-dependency-path: crates/bins/desktop-shell/ui/package-lock.json}
       - name: Verify locked dependency graph
         run: cargo metadata --locked
@@ -106,7 +106,7 @@ jobs:
         with:
           toolchain: "1.97.1"
       - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: {node-version: "22", cache: "npm", cache-dependency-path: crates/bins/admin-shell/ui/package-lock.json}
       - name: Verify locked dependency graph
         run: cargo metadata --locked
