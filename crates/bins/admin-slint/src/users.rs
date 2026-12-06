@@ -147,7 +147,6 @@ pub async fn set_active(access_token: &str, user_id: &str, active: bool) -> Resu
     map_status(response.status())
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -193,8 +192,10 @@ mod tests {
     #[test]
     fn parent_and_class_payloads_keep_nullable_fields_explicit() {
         let class = serde_json::to_value(ClassBody { class: None }).expect("serialize class");
-        let parent =
-            serde_json::to_value(ParentBody { parent_user_id: None }).expect("serialize parent");
+        let parent = serde_json::to_value(ParentBody {
+            parent_user_id: None,
+        })
+        .expect("serialize parent");
 
         assert_eq!(class, serde_json::json!({ "class": null }));
         assert_eq!(parent, serde_json::json!({ "parent_user_id": null }));

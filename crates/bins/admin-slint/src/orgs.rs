@@ -148,7 +148,6 @@ pub async fn set_admin_active(token: &str, admin_id: &str, active: bool) -> Resu
     check(response.status())
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
