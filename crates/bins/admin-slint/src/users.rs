@@ -146,3 +146,57 @@ pub async fn set_active(access_token: &str, user_id: &str, active: bool) -> Resu
         .map_err(|_| UsersError::Failed)?;
     map_status(response.status())
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn status_mapping_distinguishes_forbidden_from_other_failures() {
+        assert_eq!(map_status(reqwest::StatusCode::OK), Ok(()));
+        assert_eq!(
+            map_status(reqwest::StatusCode::FORBIDDEN),
+            Err(UsersError::Forbidden)
+        );
+        assert_eq!(
+            map_status(reqwest::StatusCode::BAD_REQUEST),
+            Err(UsersError::Failed)
+        );
+        assert_eq!(
+            map_status(reqwest::StatusCode::INTERNAL_SERVER_ERROR),
+            Err(UsersError::Failed)
+        );
+    }
+
+    #[test]
+    fn create_user_payload_preserves_worker_contract() {
+        let body = serde_json::to_value(CreateUserBody {
+            username: "operator",
+            email: "operator@example.test",
+            password: "temporary-secret",
+            class: Some("staff"),
+        })
+        .expect("serialize request");
+
+        assert_eq!(
+            body,
+            serde_json::json!({
+                "username": "operator",
+                "email": "operator@example.test",
+                "password": "temporary-secret",
+                "class": "staff"
+            })
+        );
+    }
+
+    #[test]
+    fn parent_and_class_payloads_keep_nullable_fields_explicit() {
+        let class = serde_json::to_value(ClassBody { class: None }).expect("serialize class");
+        let parent =
+            serde_json::to_value(ParentBody { parent_user_id: None }).expect("serialize parent");
+
+        assert_eq!(class, serde_json::json!({ "class": null }));
+        assert_eq!(parent, serde_json::json!({ "parent_user_id": null }));
+    }
+}

@@ -147,3 +147,49 @@ pub async fn set_admin_active(token: &str, admin_id: &str, active: bool) -> Resu
     let response = request.bearer_auth(token).send().await.map_err(transport)?;
     check(response.status())
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn status_mapping_distinguishes_forbidden_from_other_failures() {
+        assert_eq!(check(reqwest::StatusCode::OK), Ok(()));
+        assert_eq!(
+            check(reqwest::StatusCode::FORBIDDEN),
+            Err(UsersError::Forbidden)
+        );
+        assert_eq!(
+            check(reqwest::StatusCode::BAD_REQUEST),
+            Err(UsersError::Failed)
+        );
+    }
+
+    #[test]
+    fn create_admin_payload_matches_allfather_worker_contract() {
+        let body = serde_json::to_value(CreateAdminBody {
+            organization_id: "org-1",
+            username: "org-admin",
+            email: "admin@example.test",
+            password: "temporary-secret",
+        })
+        .expect("serialize request");
+
+        assert_eq!(
+            body,
+            serde_json::json!({
+                "organization_id": "org-1",
+                "username": "org-admin",
+                "email": "admin@example.test",
+                "password": "temporary-secret"
+            })
+        );
+    }
+
+    #[test]
+    fn organization_name_payload_contains_only_the_name() {
+        let body = serde_json::to_value(NameBody { name: "North" }).expect("serialize request");
+        assert_eq!(body, serde_json::json!({ "name": "North" }));
+    }
+}
