@@ -416,3 +416,68 @@ remain as recorded; nothing here closes a blocker or freezes a contract.
 - **Verification boundary:** per the owner's standing instruction, code from S5/S6 is verified by
   GitHub Actions (admin-slint workflow), not by local builds or tests. CI results must be read from
   the relevant PR head before merge.
+
+
+## Dated amendment — 2026-12-06 (current-main governance and source reconciliation)
+
+**Audited baseline:** `main` at `562021f4d31e57bec8b6989234dcfb6865785da0` (2026-12-05).  
+**Purpose:** reconcile the 2026-11-10 audit and 2026-11-23 amendment with the current source and evidence state. This is a documentation audit, not a Gate 0b approval, contract freeze, implementation authorization, deployment verification, or production cutover.
+
+### Current source pins reviewed
+
+| Area | Current `main` evidence | Finding / boundary |
+|---|---|---|
+| Worker API | `deploy/cloudflare/edge-gateway/src/index.ts`, blob `2199ca60b8129c05d552e8da8cde0bb6b7d2c0e2` | Current source differs from the older C-01 proposal baseline. Source inspection does not establish deployed Worker revision. |
+| API contract | `docs/production/api-contract.md`, blob `b90566b5909373a7bbc9a7a9332f3a98a4bbd675` | Still identifies `d330451` as its source baseline. Must be reconciled against the current Worker before C-01 can freeze. |
+| Route-completeness test | `deploy/cloudflare/edge-gateway/test/route-completeness.test.ts`, blob `cc99da469c4b157ee2d1b92542dc80f62a0b7afd` | Test source exists at this baseline; this audit did not independently execute it. |
+| C-03 source mapping | `docs/production/error-mapping.md`, blob `8e3464e165dcc27888ab6ad4d7e24a502ac3aabb` | Its header still cites Worker source baseline `98a2258`; it must be reviewed against the current Worker and Slint localization catalog. |
+| Admin Slint auth | `crates/bins/admin-slint/src/auth.rs`, blob `f86285bd7da14eff9da7d6f92edbb6de561606dc` | Admin tokens remain memory-only. The inspected module implements sign-in and stores access/refresh tokens in the in-memory session; no refresh operation is defined in this module. This is not a complete Admin lifecycle certification. |
+| Desktop Slint host | `crates/bins/desktop-slint/src/composition.rs`, blob `2022bf608459c596cb1c50ca2dad50adbda4c93f` | Uses `KeyringSecureStorage` and the shared `SessionAuthority`; the Slint keyring service is `com.onyx.platform.slint`. |
+| Shared Desktop session | `crates/applications/desktop-session/src/session_authority.rs`, blob `e38cbb0206ba5aec3dc96804296a7bb5ae8232ae`; `session.rs`, blob `e2027a552278276a486f8e2e5d96279ceab93fc9` | Current source documents refresh-token-only keyring persistence, in-memory access tokens, startup restore/refresh, and logout/keyring deletion/revocation behavior. Physical-device keyring and host-coexistence evidence remains a separate requirement. |
+| Shared session crate boundary | `crates/applications/desktop-session/src/lib.rs`, blob `19ab003b79e00c08c6d43a34a22df6607477c77d` | The crate is shell-independent, but its source explicitly names both the Tauri `desktop-shell` and native `desktop-slint` as hosts. This does not mean Tauri has been removed from the repository or production. |
+
+The old Contract Freeze v1 text refers to `crates/bins/desktop-slint/src/session_service.rs`, which is not present at this baseline. Its statements that the Slint host is in-memory only and has no keyring restore are stale against the current `composition.rs` and shared `desktop-session` source. See the dated correction in [Contract Freeze v1](../../slint/CONTRACT_FREEZE_V1.md). Historical text is retained for traceability; it must not be used as current source evidence.
+
+### Current Gate 0b disposition
+
+The original §5 table remains the 2026-11-10 snapshot. The following is the current reconciliation; **no blocker is closed by this amendment**.
+
+| Blocker | Current evidence | Current disposition |
+|---|---|---|
+| G0B-01 | The 2026-10-29 “Approved for full migration” decision is migration-direction approval only. The formal record still lacks accepted evidence, frozen contract versions, approved fallbacks, and scoped Gate 0b sign-off. | OPEN / BLOCKED |
+| G0B-02 | The B-01 packet names `crates/bins/admin-slint/src/client/`; the governing BOUND plan remains unavailable at its cited repository path, and the path has not been accepted in a completed Gate 0b record. | OPEN |
+| G0B-03 | C-01 proposal is pinned to older `d330451`; current Worker blob is `2199ca6…`. Route/handler/DTO/auth/error reconciliation and current-pin tests/review remain required. | IN PROGRESS |
+| G0B-04 | Desktop Slint now uses shared `desktop-session` with OS-keyring refresh-token persistence; Admin Slint uses memory-only tokens. Admin lifecycle/refresh behavior, real keyring round trips on Windows/macOS/Linux, two-host coexistence and live revocation evidence are not all established. | IN PROGRESS |
+| G0B-05 | Q-05 decision is recorded; route-level validation and read/write round-trip evidence remain outstanding in the existing register. | IN PROGRESS |
+| G0B-06 | Q-14 persistence direction is approved, but D-05 schema details (storage location, exact fields/defaults, versioning, corruption fallback and application scope) remain unresolved. The proposal is not an approved schema. | OPEN |
+| G0B-07 | Shared Latin-digit helper is used by Admin for the documented read-only ID display; mixed RTL/LTR, Windows and broader screen/client evidence remain outstanding. | IN PROGRESS |
+| G0B-08 | U-04 policy direction is recorded and source/tests exist; complete Worker/Rust parity, concurrency and error-mapping acceptance evidence remains outstanding. | IN PROGRESS |
+| G0B-09 | Spike results still record manual/device work as pending or partial, including Persian IME, bidi cursor/selection, accessibility APIs/screen readers, Windows UI behavior, shaping and reduced-motion behavior. | OPEN |
+| G0B-10 | C-03 proposal remains PROPOSED; the current Worker/API error mapping and EN/FA message-key approvals/tests are not frozen. | OPEN |
+| G0B-11 | C-09 candidate schema identity is not owner-confirmed; validator and valid/invalid fixture acceptance evidence are not recorded. | OPEN |
+| G0B-12 | R-17 still presents alternative organization-admin DTO shapes and requires a canonical owner/Worker-contract decision plus regression test. | OPEN |
+| G0B-13 | The historical license-policy failure has no located disposition in the current governance record. Do not infer it was resolved from a different security job passing. | OPEN pending recorded disposition |
+| G0B-14 | Historical PR #329 CI evidence is not current-head evidence. The latest checked main CI run #2538 at this baseline failed the RustSec advisory job; no fresh green required-check run is established here. | OPEN |
+| P01-LIVE-01 / P01-KEYRING-01 / P01-COEX-01 | Live relay-ticket checks, real per-OS keyring round trips, and installed Tauri/Slint session-isolation/coexistence tests remain distinct evidence requirements. | OPEN |
+| I18N-FA-01 | Persian-speaker review of the relevant current catalog revision is not recorded. | OPEN |
+| FILE-LOCAL-01 | Local transport semantics (relay vs direct LAN vs emergency BLE/Wi-Fi Direct/P2P and fallback) remain unreconciled. | PENDING OWNER |
+| DOC-BOUND-01 | The cited governing BOUND plan path still lacks a checked-in copy; the R-62 document is only a path proposal and does not contain the governing plan itself. | OPEN |
+| I18N-DOC-01 | The referenced Phase 0.5 localization decision file remains unavailable at the documented path. | OPEN |
+
+### Current CI evidence
+
+The latest checked main CI run is [run #2538](https://github.com/SMozaff/Onyx-Framework/actions/runs/47487845157) on `562021f4d31e57bec8b6989234dcfb6865785da0`. Rust check, formatting, Clippy, build, tests, source contracts, localization and the recorded Slint UI jobs passed; the RustSec advisory job and merge gate failed. The advisory output identified `calamine 0.38.0` (RUSTSEC-2026-0628; fixed in 0.39.0 or later) and `curve25519-dalek 4.1.3` (RUSTSEC-2026-0620; fixed in 5.1.0 or later). This is separate from the historical license-policy failure recorded under G0B-13. Neither issue is closed by this documentation amendment.
+
+### Required sequence before a genuine Gate 0b sign-off
+
+1. Restore the authoritative BOUND execution plan at its approved repository path, or obtain and record an owner-approved canonical location and immutable version/hash.
+2. Reconcile C-01 against the current Worker source pin; review every consumed route's request/response/auth/error behavior and run the relevant route tests at that pin.
+3. Review/finalize C-03 against current Worker codes and EN/FA catalog keys; obtain the required language review and contract-owner approval.
+4. Obtain the owner-confirmed C-09 schema identity/provenance, validator, valid/invalid fixtures and route/error coverage.
+5. Resolve D-05 and commit the exact Q-14 preference schema and acceptance tests; decide R-17's canonical DTO and add its regression test.
+6. Complete or explicitly disposition all required platform/accessibility/localization/security evidence, with named reviewer, platform, version, date, reproducible steps and accepted fallback where applicable.
+7. Record the responsible security/CI owner's disposition for G0B-13 and obtain a fresh green required-check run on the intended PR head.
+8. Reconcile C-02/C-07/C-08 to the current source and test evidence; do not reuse the stale October session-service claims.
+9. The project owner then reviews and signs the formal Gate 0b record with exact baseline, accepted evidence, frozen contract versions, approved fallbacks, approver/date and scoped authorization.
+
+**Result:** Gate 0b remains BLOCKED; Contract Freeze v1 remains DRAFT. No production B-01 implementation, Tauri removal, Worker deployment, D1 mutation or cutover is authorized by this amendment.

@@ -63,3 +63,25 @@ The table above is retained as the original B-01 blocker snapshot. Several rows 
 | DEP-02 | B-01 packet PR #329 was merged on 2026-10-27 (merge commit `09c7ba0e691cf0061ec5f9c898e27ecc8b881018`). Follow-up run 40428710390 completed with security audit jobs cancelled and `merge-gate` failed. | Handover packet is merged; the required-check evidence is not green. Keep distinct from Gate 0b approval. | IN PROGRESS; current required checks and any missing review evidence must be verified |
 
 For current consolidated status, dependencies, responsible parties and explicit closure evidence, see [MASTER-MIGRATION-RECORD.md](../../../docs/migrations/slint/MASTER-MIGRATION-RECORD.md). The project remains in Wave 0 / Gate 0b closure. No production B-01 client modules, deployment or cutover are authorized by this addendum.
+
+
+## Dated reconciliation addendum — 2026-12-06
+
+The original table and 2026-11-10 addendum are retained as historical snapshots. This update records the current `main` evidence and does not close any blocker.
+
+- **Baseline:** `main` `562021f4d31e57bec8b6989234dcfb6865785da0`.
+- **G0B-01:** still blocked. The 2026-10-29 migration-direction approval is not the formal Gate 0b sign-off. Accepted evidence, frozen contract versions, approved fallbacks and scoped authorization are incomplete.
+- **G0B-02 / DOC-BOUND-01:** B-01 packet names `crates/bins/admin-slint/src/client/`, but the governing BOUND plan is still absent at the cited repository path. The R-62 file is a proposal to restore it, not the plan itself.
+- **G0B-03:** C-01 proposal and `docs/production/api-contract.md` remain pinned to older source baselines. Current Worker source blob on `562021f4d31e57bec8b6989234dcfb6865785da0` is `2199ca60b8129c05d552e8da8cde0bb6b7d2c0e2`; current-pin route/handler/DTO/auth/error reconciliation and tests are still required.
+- **G0B-04:** Desktop Slint uses shared `desktop-session` and `KeyringSecureStorage`; Admin Slint uses memory-only tokens. The current Admin auth module does not define a refresh operation. Physical OS keyring round trips, app coexistence, and complete lifecycle/revocation evidence remain outstanding.
+- **G0B-05 / G0B-07 / G0B-08:** decisions and partial source/tests exist, but route-level round-trip, mixed RTL/LTR/platform, and complete Worker/Rust parity evidence remain.
+- **G0B-06:** Q-14 direction is approved; D-05 schema/storage/default/fallback detail remains unresolved. The Q-14 artifact remains PROPOSED.
+- **G0B-09:** spike-results still contains partial and pending-manual items for IME, bidi, accessibility, Windows behavior, font shaping and reduced motion.
+- **G0B-10 / G0B-11 / G0B-12:** C-03, C-09 and R-17 remain PROPOSED; error-map localization/tests, fixture identity/provenance/validator, and the canonical org-admin DTO decision/test remain open.
+- **G0B-13:** historical license-policy failure requires a recorded policy-owner disposition; none is inferred here.
+- **G0B-14:** the historical PR #329 run is not current-head evidence. Latest checked main CI run [#2538](https://github.com/SMozaff/Onyx-Framework/actions/runs/47487845157) failed RustSec advisories and merge-gate; findings were `calamine 0.38.0` (RUSTSEC-2026-0628) and `curve25519-dalek 4.1.3` (RUSTSEC-2026-0620).
+- **P01-LIVE-01 / P01-KEYRING-01 / P01-COEX-01:** live relay-ticket tests, per-OS keyring round trips, and installed Tauri/Slint session-isolation/coexistence tests remain open.
+- **I18N-FA-01 / I18N-DOC-01:** Persian-speaker review and the missing Phase 0.5 decision record remain outstanding.
+- **FILE-LOCAL-01:** Local file-transfer transport and fallback semantics remain pending owner resolution.
+
+**Result:** Gate 0b remains BLOCKED. No production client implementation, contract freeze, Tauri removal, deployment, D1 mutation or cutover is authorized by this addendum.

@@ -615,3 +615,34 @@ unknown-organization rejection before login, and password change signing the ses
 GitHub Actions only (owner instruction); no local build/test was run. `StoredSession.must_change_password`
 keeps `#[serde(default)]` so older keyring records still load. Secrets remain in Rust/keyring only —
 no token or password is a Slint property. No deploy or live Worker run occurred.
+
+
+## 2026-12-06 — current-main governance/source reconciliation (audit, not a new decision)
+
+**Baseline:** `main` `562021f4d31e57bec8b6989234dcfb6865785da0`. This entry records repository evidence only. It creates no owner decision, does not elevate a proposal to APPROVED, and does not constitute Gate 0b sign-off.
+
+### Source pins and corrections
+
+- Worker source: `deploy/cloudflare/edge-gateway/src/index.ts`, blob `2199ca60b8129c05d552e8da8cde0bb6b7d2c0e2`.
+- API contract: `docs/production/api-contract.md`, blob `b90566b5909373a7bbc9a7a9332f3a98a4bbd675`; its header still pins `d330451`. C-01 must be re-reviewed against the current Worker source before freezing.
+- Error mapping: `docs/production/error-mapping.md`, blob `8e3464e165dcc27888ab6ad4d7e24a502ac3aabb`; its header cites source baseline `98a2258`. C-03 remains a proposal and needs current-source and localization review.
+- Admin Slint auth: `crates/bins/admin-slint/src/auth.rs`, blob `f86285bd7da14eff9da7d6f92edbb6de561606dc`; memory-only tokens are consistent with Q-01. The inspected module implements sign-in but does not define the refresh lifecycle required for a complete C-07 contract.
+- Desktop Slint composition: `crates/bins/desktop-slint/src/composition.rs`, blob `2022bf608459c596cb1c50ca2dad50adbda4c93f`; uses `KeyringSecureStorage` and shared `SessionAuthority`.
+- Shared Desktop session: `crates/applications/desktop-session/src/session_authority.rs` blob `e38cbb0206ba5aec3dc96804296a7bb5ae8232ae`, and `session.rs` blob `e2027a552278276a486f8e2e5d96279ceab93fc9`; source documents refresh-token-only keyring persistence, access-token memory storage, restore/refresh and logout behavior. This is source evidence, not physical-device verification.
+- The old path `crates/bins/desktop-slint/src/session_service.rs` referenced by Contract Freeze v1 is absent on this baseline. The old claims that Slint Desktop has no keyring persistence/restore are stale; see the dated amendment in Contract Freeze v1.
+
+### Decisions and approvals not changed
+
+- The 2026-10-29 “Approved for full migration” remains approval of migration direction, not Gate 0b.
+- P-01 remains conditionally approved (Track A first; Track B after its conditions). Current source integration does not waive remaining live/device/coexistence evidence.
+- Q-14 persistence direction is approved; D-05's exact schema/storage/default/fallback details remain unresolved.
+- C-03 mapping direction and C-09 schema direction were approved, but their concrete, versioned artifacts and required evidence are not frozen/accepted.
+- Q-05 and U-04 decisions remain recorded; their route-level and parity acceptance evidence remains outstanding.
+- The project owner remains the Gate 0b approver of record. The formal sign-off's accepted-evidence list, frozen versions, approved fallbacks and scoped authorization are still incomplete.
+- D-11/security disposition and D-14 actual Gate 0b sign-off timing/evidence are not established by this audit.
+
+### Current CI snapshot
+
+The latest checked main run [#2538](https://github.com/SMozaff/Onyx-Framework/actions/runs/47487845157) failed the RustSec advisory job and merge gate. Findings recorded were `calamine 0.38.0` / RUSTSEC-2026-0628 and `curve25519-dalek 4.1.3` / RUSTSEC-2026-0620. The historical G0B-13 license-policy failure is a separate item; no disposition is inferred.
+
+**Status:** Gate 0b OPEN/BLOCKED. C-01/C-03/C-09/Q-14/R-17 remain PROPOSED or incomplete as their artifact headers state. No new decision or approval is recorded in this entry.
