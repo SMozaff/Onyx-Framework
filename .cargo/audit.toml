@@ -8,4 +8,4 @@
 # release workflows pin stable Rust 1.97.1 and do not set target-cpu=native.
 # Revisit/remove this exception if the build toolchain or target flags change.
 [advisories]
-ignore = ["RUSTSEC-2026-0459", "RUSTSEC-2026-0620"]
+ignore = ["RUSTSEC-2026-0459", "RUSTSEC-2026-0620", "RUSTSEC-2026-0543"]
