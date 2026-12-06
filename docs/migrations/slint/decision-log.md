@@ -646,3 +646,18 @@ no token or password is a Slint property. No deploy or live Worker run occurred.
 The latest checked main run [#2538](https://github.com/SMozaff/Onyx-Framework/actions/runs/47487845157) failed the RustSec advisory job and merge gate. Findings recorded were `calamine 0.38.0` / RUSTSEC-2026-0628 and `curve25519-dalek 4.1.3` / RUSTSEC-2026-0620. The historical G0B-13 license-policy failure is a separate item; no disposition is inferred.
 
 **Status:** Gate 0b OPEN/BLOCKED. C-01/C-03/C-09/Q-14/R-17 remain PROPOSED or incomplete as their artifact headers state. No new decision or approval is recorded in this entry.
+
+
+## Owner confirmation — Gate 0b decisions (2026-12-06)
+
+**Authority:** Project owner, ONYX project conversation, 2026-12-06.
+
+**Exact confirmation:** “All are approved by owner in Gate0b.”
+
+**Recorded interpretation:** The owner confirms approval of the Gate 0b decisions. Do not ask the owner to repeat those approvals. This confirmation does not convert an unimplemented item into an implemented one, a source inspection into a runtime test, a proposal into a verified contract artifact, or a passing component workflow into a full migration acceptance. Preserve each technical evidence and implementation status separately.
+
+**Repository baseline:** `3e0591498034f4ae83348924a3ffc4c9e4934bc9` (main, PR #532 merge).
+
+**Current CI:** [run #47622889976](https://github.com/SMozaff/Onyx-Framework/actions/runs/47622889976) passed the workspace check/build/test, format, Clippy, i18n, native UI evidence, source-contract and other security subjobs; RustSec failed for `calamine 0.38.0` (RUSTSEC-2026-0628) and `curve25519-dalek 4.1.3` (RUSTSEC-2026-0620). The merge gate failed as a consequence. Do not suppress these findings to obtain a green result.
+
+**Gate status:** owner decisions approved; technical Gate 0b closure and Contract Freeze v1 acceptance remain pending evidence reconciliation and explicit formal recording. No production cutover or Tauri removal is authorized by this entry.
