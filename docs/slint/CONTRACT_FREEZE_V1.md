@@ -1,5 +1,8 @@
 # ONYX Slint: Contract Freeze v1 (DRAFT)
 
+> **Current-reading notice (2026-12-06):** This document's original body is an October-era snapshot and contains source paths and behavior descriptions that are stale against current `main`. Do not treat it as a frozen contract. Read the dated source-reconciliation amendment at the end before relying on any C-02/C-07/C-08 statement. Gate 0b remains NOT PASSED.
+
+
 Status: DRAFT. Not frozen. Gate 0b is NOT passed. This document records what the merged code does today, plus the gaps that block freezing. Freezing requires owner approval (see section 6).
 
 Source of truth: the merged code at `8a482b0` and later, plus the owner decisions in the planning package. Every rule below cites the code it was read from.
@@ -104,3 +107,45 @@ Until step 4, this document remains a draft and Gate 0b remains NOT PASSED.
 ## Migration governance reference
 
 For current migration status, decision authority, outstanding blockers and Gate 0b requirements, consult [docs/migrations/slint/MASTER-MIGRATION-RECORD.md](../migrations/slint/MASTER-MIGRATION-RECORD.md). This contract snapshot is not itself a signed Gate 0b approval.
+
+## Dated amendment — 2026-12-06 (current-main source reconciliation; still DRAFT)
+
+**Audited baseline:** `main` `562021f4d31e57bec8b6989234dcfb6865785da0`. This amendment corrects the source-state description; it does not freeze C-02, C-07 or C-08 and does not approve any unresolved behavior.
+
+### C-07 / C-08 current source evidence
+
+**Admin Slint**
+- Source: `crates/bins/admin-slint/src/auth.rs`, blob `f86285bd7da14eff9da7d6f92edbb6de561606dc`.
+- `AdminSession` holds access and refresh tokens in memory; the module documents that it does not write to disk, OS keyring or browser storage.
+- The inspected module defines `sign_in` and response parsing, but no refresh operation. Therefore the Admin memory-only storage rule is represented in source, but the complete Admin expiry/refresh/failure/logout/restart lifecycle is not established by this module alone and remains a C-07 acceptance item.
+
+**Desktop Slint**
+- Composition: `crates/bins/desktop-slint/src/composition.rs`, blob `2022bf608459c596cb1c50ca2dad50adbda4c93f`.
+- It constructs `KeyringSecureStorage` using the service name `com.onyx.platform.slint` and creates the shared `SessionAuthority`.
+- Shared session authority: `crates/applications/desktop-session/src/session_authority.rs`, blob `e38cbb0206ba5aec3dc96804296a7bb5ae8232ae`.
+- Session record and HTTP API: `crates/applications/desktop-session/src/session.rs`, blob `e2027a552278276a486f8e2e5d96279ceab93fc9`.
+- Current source documents refresh-token-only keyring persistence, access token in memory, startup restore by refresh/rotation, logout deleting the stored record and attempting server-side revocation. A keyring failure is treated as non-fatal for the current launch; persistence then lasts only for that launch.
+- The shared crate's `lib.rs` (blob `19ab003b79e00c08c6d43a34a22df6607477c77d`) explicitly names both Tauri `desktop-shell` and Slint `desktop-slint` as hosts. The shared session crate is shell-independent; the existing Tauri host has not thereby been removed.
+
+The old source path `crates/bins/desktop-slint/src/session_service.rs` cited in the original body is not present on this baseline. The original statements that the Slint host is in-memory only and has no keyring restore are superseded by the current source above. Retain the original text as historical evidence, but do not use it as the current implementation description.
+
+### Other contract status at this baseline
+
+| Contract | Current reconciliation |
+|---|---|
+| C-01 Worker API | `docs/production/api-contract.md` still cites `d330451`; current Worker source blob is `2199ca60b8129c05d552e8da8cde0bb6b7d2c0e2`. Re-run route/handler/DTO/auth/error reconciliation and relevant tests before freezing. |
+| C-02 Core-to-UI | The original partial status remains a valid freeze warning. This amendment did not complete a command-by-command Desktop adapter and event teardown audit. |
+| C-03 Error taxonomy | `docs/production/error-mapping.md` cites older source baseline `98a2258`; the C-03 map remains PROPOSED and requires current Worker and EN/FA review plus tests. |
+| C-06 Localization / Q-14 | Preference persistence schema remains a proposal blocked by D-05; no exact approved storage/schema/default/fallback artifact is recorded. |
+| C-09 Fixtures | Candidate schema identity and validator remain unconfirmed; provenance proposal is not a frozen fixture contract. |
+| C-11 Packaging | The old status table remains a contract-freeze item; this amendment does not certify signed installers, upgrades or release artifacts. |
+
+### Evidence still required before freezing
+
+- Admin lifecycle tests for expiry, refresh behavior (or explicit no-refresh policy), failed requests, logout/revocation, process restart and secret redaction.
+- Desktop keyring store/read/delete round trips on Windows, macOS and Linux, plus two-host Tauri/Slint coexistence and session/data-directory isolation.
+- Complete C-02 command/view-model mapping and event subscription teardown contract.
+- Current-pin C-01 and C-03 reconciliation, approved C-09 schema/provenance, and approved Q-14 schema with migration/corruption tests.
+- All required platform/accessibility/localization evidence and approved fallback dispositions.
+
+**Status:** DRAFT — NOT FROZEN. The original Freeze procedure still applies. The project owner must review and explicitly approve the exact contract versions and evidence before this file can be marked frozen or Gate 0b passed.
