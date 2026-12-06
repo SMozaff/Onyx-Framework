@@ -30,3 +30,14 @@ after 2026-11-10, and evidence lists for R-29 / R-62. All are assembled here.
   against a live Worker in this work.
 - Verification for code changes landed in S5/S6 is via GitHub Actions (admin-slint workflow),
   per the owner's standing instruction; no local build/test result is claimed.
+
+
+## Current-main reconciliation — 2026-12-06
+
+Audited `main` baseline: `562021f4d31e57bec8b6989234dcfb6865785da0`.
+
+The drafts above remain proposals. The current Worker source blob is `2199ca60b8129c05d552e8da8cde0bb6b7d2c0e2`, while the C-01 draft and `docs/production/api-contract.md` still refer to older source pins. Re-review is required before freezing. The current Admin/Slint session source also differs from the original Contract Freeze v1 snapshot; see [the dated contract amendment](../../slint/CONTRACT_FREEZE_V1.md).
+
+Current unresolved items include D-05/Q-14 schema details, C-09 schema identity and validator, R-17 DTO choice, current-pin C-01/C-03 review, manual platform/accessibility/localization evidence, the missing governing BOUND plan, and security/CI dispositions. Latest checked main CI run [#2538](https://github.com/SMozaff/Onyx-Framework/actions/runs/47487845157) failed the RustSec advisory job and merge gate.
+
+**Gate 0b remains BLOCKED.** This reconciliation is not an owner sign-off and does not freeze any contract.
