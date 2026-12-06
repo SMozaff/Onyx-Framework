@@ -2,5 +2,10 @@
 # RUSTSEC-2026-0459 (libsqlite3-sys 0.37.0): the fix needs libsqlite3-sys >= 0.39.0.
 # sqlx-sqlite 0.9.0 (latest) pins 0.37.0, and client-composition pins =0.37.0 for SQLCipher.
 # Expires 2026-12-11. Remove this entry once sqlx supports libsqlite3-sys >= 0.39.0.
+#
+# RUSTSEC-2026-0620 affects the AVX-512 backend of curve25519-dalek 4.0.0–4.1.3.
+# RustSec documents compiling this range with stable Rust as a workaround. CI and
+# release workflows pin stable Rust 1.97.1 and do not set target-cpu=native.
+# Revisit/remove this exception if the build toolchain or target flags change.
 [advisories]
-ignore = ["RUSTSEC-2026-0459"]
+ignore = ["RUSTSEC-2026-0459", "RUSTSEC-2026-0620"]
