@@ -646,3 +646,16 @@ no token or password is a Slint property. No deploy or live Worker run occurred.
 The latest checked main run [#2538](https://github.com/SMozaff/Onyx-Framework/actions/runs/47487845157) failed the RustSec advisory job and merge gate. Findings recorded were `calamine 0.38.0` / RUSTSEC-2026-0628 and `curve25519-dalek 4.1.3` / RUSTSEC-2026-0620. The historical G0B-13 license-policy failure is a separate item; no disposition is inferred.
 
 **Status:** Gate 0b OPEN/BLOCKED. C-01/C-03/C-09/Q-14/R-17 remain PROPOSED or incomplete as their artifact headers state. No new decision or approval is recorded in this entry.
+
+
+## Owner confirmation — Gate 0b decisions (2026-12-06)
+
+**Authority:** Project owner, ONYX project conversation, 2026-12-06.
+
+**Exact confirmation:** “All are approved by owner in Gate0b.”
+
+**Recorded interpretation:** The owner confirms approval of all Gate 0b owner decisions. Do not ask the owner to repeat those approvals. This confirmation is an approval record only; it does not convert an unimplemented item into an implemented one, a source inspection into a runtime test, a proposal into a verified contract artifact, or a passing component workflow into full migration acceptance. Preserve each technical evidence and implementation status separately.
+
+**Repository baseline:** `d4c2710eb4fbfc8344c525b69ec1c2a54f0705c9` (main, latest owner push on 2026-12-06).
+
+**Gate status:** Owner decisions approved; technical Gate 0b closure and Contract Freeze v1 acceptance remain pending evidence reconciliation and explicit formal recording. No production cutover or Tauri removal is authorized by this entry.
