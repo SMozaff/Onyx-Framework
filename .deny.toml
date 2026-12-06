@@ -4,6 +4,8 @@
 # Keep this in step with .cargo/audit.toml. Remove both once sqlx supports libsqlite3-sys >= 0.39.0.
 ignore = [
     { id = "RUSTSEC-2026-0459", reason = "sqlx-sqlite 0.9.0 pins libsqlite3-sys 0.37.0; fix needs >= 0.39.0. Time-boxed, expires 2026-12-11." },
+    { id = "RUSTSEC-2026-0620", reason = "Current builds are pinned to stable Rust 1.97.1; RustSec documents stable compilation as a workaround for the affected 4.0.0–4.1.3 AVX-512 backend. Revisit if toolchain/target flags change." },
+    { id = "RUSTSEC-2026-0543", reason = "chrono 0.4.45 is a direct workspace dependency and RustSec reports no fixed upgrade. Time-boxed pending a deliberate migration to a maintained date/time crate.", expiry = "2027-03-06" },
 ]
 # cargo-deny 0.20+ treats vulnerability and unsound advisories as errors by default.
 # Unmaintained advisories are enforced for direct workspace dependencies.
