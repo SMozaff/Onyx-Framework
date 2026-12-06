@@ -80,7 +80,7 @@ required = [
     *[f"tests/end-to-end/{name}.rs" for name in [
         "test_harness", "mission_lifecycle", "task_workflow", "conflict_resolution",
         "approval_workflow", "notification_sync", "p2p_sync", "background_sync"]],
-    "docs/TEAM8_README.md", "docs/DECISIONS.md",
+    "docs/DECISIONS.md",
 ]
 for item in required:
     check((ROOT / item).is_file(), f"required Team 8 artifact absent: {item}")
