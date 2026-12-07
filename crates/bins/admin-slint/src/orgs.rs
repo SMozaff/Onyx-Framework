@@ -14,12 +14,12 @@ pub struct OrgRow {
     pub is_active: bool,
 }
 
-#[derive(Deserialize)]
 /// Mirrors the Admin-shell form's minimum password length.
 pub fn valid_admin_password(password: &str) -> bool {
     password.chars().count() >= 8
 }
 
+#[derive(Deserialize)]
 pub struct AdminRow {
     pub id: String,
     pub username: String,

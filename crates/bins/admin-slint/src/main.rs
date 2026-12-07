@@ -768,6 +768,7 @@ fn load_users(weak: slint::Weak<AppWindow>, session: Arc<Mutex<Option<AdminSessi
                                     },
                                 ))
                                 .collect::<Vec<slint::SharedString>>()
+                                .as_slice()
                                 .into(),
                             is_admin: row.is_admin,
                             active: row.is_active,
@@ -1404,6 +1405,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 classes.push(class.to_string());
             }
         }
+        let reload_session = session.clone();
         run_org_call(
             weak.clone(),
             session.clone(),
@@ -1419,7 +1421,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     }
                     Err(error) => {
                         ui.set_mobile_error(error_message(lang, error).into());
-                        load_mobile_access(weak.clone(), session.clone(), lang);
+                        load_mobile_access(weak.clone(), reload_session.clone(), lang);
                     }
                 }
             },
