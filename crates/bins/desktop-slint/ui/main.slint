@@ -1,4 +1,4 @@
-import { Button, LineEdit, VerticalBox } from "std-widgets.slint";
+import { Button, HorizontalBox, LineEdit, VerticalBox } from "std-widgets.slint";
 
 export component DesktopWindow inherits Window {
     in-out property <string> organization: "";
@@ -8,140 +8,284 @@ export component DesktopWindow inherits Window {
     in-out property <string> new-password: "";
     in-out property <string> status: "Sign in to ONYX";
     in-out property <string> display-name: "";
+    in-out property <string> organization-label: "";
     in-out property <bool> busy: false;
     in property <string> build-label: "";
     in-out property <bool> authenticated: false;
     in-out property <bool> must-change-password: false;
+
+    in-out property <bool> startup-ready: false;
+    in-out property <string> startup-message: "Preparing the secure ONYX workspace…";
+    in-out property <string> startup-error: "";
+
+    in-out property <string> active-page: "Overview";
+    in-out property <bool> navigation-open: false;
+    in-out property <string> sync-status-text: "Waiting for session";
+    in-out property <string> sync-pending-count: "0";
+    in-out property <string> sync-conflict-count: "0";
+
     callback login-requested(string, string, string);
     callback change-password-requested(string, string);
     callback logout-requested();
+    callback startup-retry-requested();
+
     // Operational screens send canonical JSON envelopes through the Rust host.
     // adapter-response is JSON containing request_id, ok, and result/error.
     in-out property <string> adapter-response: "";
     callback command-requested(string, string); // request_id, command envelope JSON
     callback query-requested(string, string, string); // request_id, query type, target UUID
 
-    title: "ONYX Desktop — Feasibility" + build-label;
-    width: 720px;
-    height: 560px;
-    background: #10141f;
+    title: "ONYX Desktop" + build-label;
+    width: 1280px;
+    height: 820px;
+    background: #010314;
 
-    VerticalBox {
+    if !root.startup-ready: VerticalBox {
+        alignment: center;
+        spacing: 18px;
+        padding: 40px;
+
+        Text {
+            text: "ONYX";
+            color: #F2F5FC;
+            font-size: 34px;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.startup-error == "" ? root.startup-message : root.startup-error;
+            color: #E0E5F5;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        if root.startup-error != "": Button {
+            text: "Retry";
+            clicked => { root.startup-retry-requested(); }
+        }
+        Text {
+            text: "Secure startup · local data · organization session";
+            color: #59657A;
+            horizontal-alignment: center;
+        }
+    }
+
+    if root.startup-ready && root.must-change-password: VerticalBox {
         alignment: center;
         spacing: 16px;
         padding: 32px;
 
         Text {
-            text: "ONYX Desktop";
-            color: #e6edf7;
-            font-size: 30px;
+            text: "Change your password";
+            color: #F2F5FC;
+            font-size: 24px;
             horizontal-alignment: center;
         }
-
-        if root.must-change-password: VerticalBox {
-            alignment: center;
-            spacing: 12px;
-
-            Text {
-                text: "Change your password";
-                color: #e6edf7;
-                font-size: 20px;
-                horizontal-alignment: center;
-            }
-            Text {
-                text: "Your account requires a new password before you can continue.";
-                color: #9eacc4;
-                horizontal-alignment: center;
-                wrap: word-wrap;
-            }
-            LineEdit {
-                placeholder-text: "Current password";
-                input-type: InputType.password;
-                text <=> root.current-password;
-                enabled: !root.busy;
-            }
-            LineEdit {
-                placeholder-text: "New password (12 characters minimum)";
-                input-type: InputType.password;
-                text <=> root.new-password;
-                enabled: !root.busy;
-            }
-            Button {
-                text: root.busy ? "Changing password…" : "Change password";
-                enabled: !root.busy && root.current-password != "" && root.new-password != "";
-                clicked => {
-                    root.change-password-requested(root.current-password, root.new-password);
-                }
-            }
-        }
-
-        if root.authenticated && !root.must-change-password: VerticalBox {
-            alignment: center;
-            spacing: 12px;
-
-            Text {
-                text: "Signed in as " + root.display-name;
-                color: #e6edf7;
-                horizontal-alignment: center;
-            }
-            Text {
-                text: "The native session is active. Full application and peer-sync composition remains a migration gate.";
-                color: #9eacc4;
-                horizontal-alignment: center;
-                wrap: word-wrap;
-            }
-            Button {
-                text: root.busy ? "Signing out…" : "Sign out";
-                enabled: !root.busy;
-                clicked => { root.logout-requested(); }
-            }
-        }
-
-        if !root.authenticated && !root.must-change-password: VerticalBox {
-            alignment: center;
-            spacing: 12px;
-
-            Text {
-                text: "Sign in with your organization credentials";
-                color: #9eacc4;
-                horizontal-alignment: center;
-            }
-            LineEdit {
-                placeholder-text: "Organization (ID or name)";
-                text <=> root.organization;
-                enabled: !root.busy;
-            }
-            LineEdit {
-                placeholder-text: "Staff ID, username or email";
-                text <=> root.username;
-                enabled: !root.busy;
-            }
-            LineEdit {
-                placeholder-text: "Password";
-                input-type: InputType.password;
-                text <=> root.password;
-                enabled: !root.busy;
-            }
-            Button {
-                text: root.busy ? "Signing in…" : "Sign in";
-                enabled: !root.busy && root.organization != "" && root.username != "" && root.password != "";
-                clicked => {
-                    root.login-requested(root.organization, root.username, root.password);
-                }
-            }
-        }
-
         Text {
-            text: root.status;
-            color: #9eacc4;
+            text: "Your account requires a new password before you can continue.";
+            color: #E0E5F5;
             horizontal-alignment: center;
             wrap: word-wrap;
         }
-
-        Button {
-            text: "Close";
+        LineEdit {
+            placeholder-text: "Current password";
+            input-type: InputType.password;
+            text <=> root.current-password;
             enabled: !root.busy;
-            clicked => { root.close(); }
+        }
+        LineEdit {
+            placeholder-text: "New password (12 characters minimum)";
+            input-type: InputType.password;
+            text <=> root.new-password;
+            enabled: !root.busy;
+        }
+        Button {
+            text: root.busy ? "Changing password…" : "Change password";
+            enabled: !root.busy && root.current-password != "" && root.new-password != "";
+            clicked => {
+                root.change-password-requested(root.current-password, root.new-password);
+            }
+        }
+        Text {
+            text: root.status;
+            color: #E0E5F5;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+
+    if root.startup-ready && !root.authenticated && !root.must-change-password: VerticalBox {
+        alignment: center;
+        spacing: 16px;
+        padding: 32px;
+
+        Text {
+            text: "ONYX";
+            color: #F2F5FC;
+            font-size: 34px;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: "Sign in with your organization credentials";
+            color: #E0E5F5;
+            horizontal-alignment: center;
+        }
+        LineEdit {
+            placeholder-text: "Organization (ID or name)";
+            text <=> root.organization;
+            enabled: !root.busy;
+        }
+        LineEdit {
+            placeholder-text: "Staff ID, username or email";
+            text <=> root.username;
+            enabled: !root.busy;
+        }
+        LineEdit {
+            placeholder-text: "Password";
+            input-type: InputType.password;
+            text <=> root.password;
+            enabled: !root.busy;
+        }
+        Button {
+            text: root.busy ? "Signing in…" : "Sign in";
+            enabled: !root.busy && root.organization != "" && root.username != "" && root.password != "";
+            clicked => {
+                root.login-requested(root.organization, root.username, root.password);
+            }
+        }
+        Text {
+            text: root.status;
+            color: #E0E5F5;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+
+    if root.startup-ready && root.authenticated && !root.must-change-password: HorizontalBox {
+        spacing: 0px;
+
+        if root.width >= 960px || root.navigation-open: Rectangle {
+            background: #020728;
+            width: 244px;
+            VerticalBox {
+                spacing: 12px;
+                padding: 18px;
+
+                Text {
+                    text: "ONYX";
+                    color: #F2F5FC;
+                    font-size: 24px;
+                }
+                Text {
+                    text: "MISSION OPERATIONS";
+                    color: #39D9FF;
+                    font-size: 10px;
+                }
+                Rectangle { height: 1px; background: #1747FF; }
+
+                Button { text: "Overview"; clicked => { root.active-page = "Overview"; root.navigation-open = false; } }
+                Button { text: "Missions"; clicked => { root.active-page = "Missions"; root.navigation-open = false; } }
+                Button { text: "Tasks"; clicked => { root.active-page = "Tasks"; root.navigation-open = false; } }
+                Button { text: "Approvals"; clicked => { root.active-page = "Approvals"; root.navigation-open = false; } }
+                Button { text: "Messaging"; clicked => { root.active-page = "Messaging"; root.navigation-open = false; } }
+                Button { text: "Files"; clicked => { root.active-page = "Files"; root.navigation-open = false; } }
+                Button { text: "Notifications"; clicked => { root.active-page = "Notifications"; root.navigation-open = false; } }
+                Button { text: "Settings"; clicked => { root.active-page = "Settings"; root.navigation-open = false; } }
+
+                Rectangle { vertical-stretch: 1; background: transparent; }
+                Text {
+                    text: root.display-name;
+                    color: #F2F5FC;
+                    overflow: elide;
+                }
+                Button {
+                    text: root.busy ? "Signing out…" : "Sign out";
+                    enabled: !root.busy;
+                    clicked => { root.logout-requested(); }
+                }
+            }
+        }
+
+        VerticalBox {
+            width: 100%;
+            spacing: 0px;
+
+            Rectangle {
+                background: #020728;
+                height: 76px;
+                HorizontalBox {
+                    padding: 16px;
+                    spacing: 14px;
+                    if root.width < 960px: Button {
+                        text: root.navigation-open ? "Close menu" : "Menu";
+                        clicked => { root.navigation-open = !root.navigation-open; }
+                    }
+                    VerticalBox {
+                        vertical-alignment: center;
+                        Text {
+                            text: root.active-page;
+                            color: #F2F5FC;
+                            font-size: 20px;
+                        }
+                        Text {
+                            text: root.organization-label;
+                            color: #59657A;
+                            font-size: 11px;
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; background: transparent; }
+                    VerticalBox {
+                        vertical-alignment: center;
+                        Text {
+                            text: root.sync-status-text;
+                            color: #39D9FF;
+                            horizontal-alignment: right;
+                        }
+                        Text {
+                            text: root.sync-pending-count + " pending · " + root.sync-conflict-count + " conflicts";
+                            color: #E0E5F5;
+                            font-size: 10px;
+                            horizontal-alignment: right;
+                        }
+                    }
+                }
+            }
+
+            VerticalBox {
+                padding: 28px;
+                spacing: 18px;
+
+                Text {
+                    text: "Workspace";
+                    color: #F2F5FC;
+                    font-size: 26px;
+                }
+                Text {
+                    text: root.active-page;
+                    color: #39D9FF;
+                    font-size: 18px;
+                }
+                Text {
+                    text: "The native Desktop shell is active. This module's operational screen is being implemented in its assigned migration stage.";
+                    color: #E0E5F5;
+                    wrap: word-wrap;
+                }
+                Rectangle {
+                    background: #020728;
+                    border-color: #1747FF;
+                    border-width: 1px;
+                    border-radius: 8px;
+                    padding: 18px;
+                    Text {
+                        text: "Session secured in Rust · organization-scoped runtime · command/query adapter";
+                        color: #E0E5F5;
+                        wrap: word-wrap;
+                    }
+                }
+                Text {
+                    text: root.status;
+                    color: #59657A;
+                    wrap: word-wrap;
+                }
+            }
         }
     }
 }
