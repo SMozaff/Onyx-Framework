@@ -29,7 +29,8 @@ use desktop_session::{
 };
 use serde_json::Value;
 
-use crate::device;\nuse lan_discovery::LanDiscovery;
+use crate::device;
+use lan_discovery::LanDiscovery;
 use relay_websocket_adapter::TungsteniteRelaySocketFactory;
 
 /// The same canonical API origin used by the current desktop-shell login flow.
@@ -378,7 +379,22 @@ impl SlintComposition {
             }
         };
 
-        let local_discovery = match LanDiscovery::start(\n            self.replica,\n            org,\n            3000,\n            hostname_or_none(),\n        )\n        .await\n        {\n            Ok(discovery) => Some(Arc::new(discovery) as Arc<dyn sync_transport::Discovery>),\n            Err(error) => {\n                tracing::warn!(error = %error, "LAN discovery unavailable; continuing with cloud relay only");\n                None\n            }\n        };\n\n        let config = AppStateConfig {
+        let local_discovery = match LanDiscovery::start(
+            self.replica,
+            org,
+            3000,
+            hostname_or_none(),
+        )
+        .await
+        {
+            Ok(discovery) => Some(Arc::new(discovery) as Arc<dyn sync_transport::Discovery>),
+            Err(error) => {
+                tracing::warn!(error = %error, "LAN discovery unavailable; continuing with cloud relay only");
+                None
+            }
+        };
+
+        let config = AppStateConfig {
             local_replica: self.replica,
             organization_id: org,
             sync_agent_config: client_composition::sync_agent::SyncAgentConfig::default(),
@@ -775,4 +791,11 @@ mod desktop_login_tests {
         assert!(composition.current_summary().await.is_none());
     }
 }
-\n/// Best-effort device label announced on the local network. The stable replica\n/// identifier remains the peer identity; this value is display-only.\nfn hostname_or_none() -> Option<String> {\n    std::env::var("COMPUTERNAME")\n        .or_else(|_| std::env::var("HOSTNAME"))\n        .ok()\n}\n
+
+/// Best-effort device label announced on the local network. The stable replica
+/// identifier remains the peer identity; this value is display-only.
+fn hostname_or_none() -> Option<String> {
+    std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .ok()
+}
