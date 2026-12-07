@@ -1,7 +1,7 @@
 # C-02 — Desktop Slint host adapter contract
 
 **Status:** Source-derived implementation contract for S10; not a freeze of unresolved domain contracts.  
-**Source baseline:** `main` at `98873da47660fd8c4024916a974be4d0b1ca9c7a` (2026-12-07).  
+**Source baseline:** `main` at `ceea9a27657d2fc00edc930200360fddffa6ced7` (2026-12-07).  
 **Purpose:** document the native Slint host boundary from the current Tauri host, Slint adapter, and shared client-composition registries before implementing operational UI.
 
 ## 1. Ownership and security boundary
