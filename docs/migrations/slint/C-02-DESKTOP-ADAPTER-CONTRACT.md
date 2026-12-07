@@ -59,8 +59,8 @@ Registration does not prove that a UI flow, payload schema, authorization condit
 
 `query-requested(request_id: string, query_type: string, target_id: string)`
 
-- `target_id` must parse as the platform UUID/ObjectId wire format.
-- Host dispatch uses `QueryEnvelope { query_type, target_id }` through `QueryRegistry`.
+- `target_id` is a string containing the canonical Serde wire form of `ObjectId`: a bare JSON array of exactly 16 byte values (for example, `[12,34,...]`). It is not a UUID string. This matches the Tauri frontend's `Id16` definition in `desktop-shell/ui/src/types/onyx.ts`.
+- The Slint host parses the array into `platform_kernel::ObjectId` in Rust, then dispatches `QueryEnvelope { query_type, target_id }` through `QueryRegistry`.
 - Response uses the same `adapter-response` success/error envelope and request correlation as commands.
 
 ### Registered query types
@@ -116,6 +116,6 @@ The S10 Slint shell uses these eight destinations. This is navigation parity onl
 - Dashboard and Settings details remain D-06-dependent (S11).
 - Live notification behavior remains D-07-dependent (S14).
 - Messaging/connections details remain D-09-dependent (S16).
-- Mission/task list projections are not currently registered; S12 must reconcile the current repositories and approved query contracts before implementing list behavior.
+- Mission/task list projections are not currently registered. S12 implements only the source-confirmed ID lookup, aggregate detail, create, and Task Mark Ready flows; it does not add or simulate a collection/list query.
 - Approval actions must preserve expected version and session actor context; only submitted tasks are reviewable per the migration source.
 - No production cutover, deployment, D1 mutation, or Tauri removal is authorized by this adapter contract.
