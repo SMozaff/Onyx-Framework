@@ -1,0 +1,1 @@
+Cargo-deny license allow-list now includes permissive WTFPL and SQLite blessing licenses for the SQLCipher build graph (libsqlite3-sys 0.40.0 -> sqlcipher-src). Fail-closed license gate updated after calamine audit fix unblocked the cargo-deny step. Security rust-advisories CI job now green; merge-gate green on main.
