@@ -742,7 +742,6 @@ fn load_users(weak: slint::Weak<AppWindow>, session: Arc<Mutex<Option<AdminSessi
                 Ok(rows) => {
                     let items: Vec<UserItem> = rows
                         .iter()
-                        .cloned()
                         .map(|row| UserItem {
                             id: row.id.clone().into(),
                             username: row.username.clone().into(),
