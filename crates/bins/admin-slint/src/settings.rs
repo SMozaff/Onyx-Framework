@@ -24,7 +24,10 @@ impl MobileAccess {
             "staff",
         ];
         if self.version < 0
-            || self.allowed_classes.iter().any(|class| !CLASSES.contains(&class.as_str()))
+            || self
+                .allowed_classes
+                .iter()
+                .any(|class| !CLASSES.contains(&class.as_str()))
             || !matches!(
                 self.enforcement_status.as_str(),
                 "disabled_untrusted_client_type"
@@ -94,7 +97,6 @@ pub async fn put_mobile_access(
     policy.validate()?;
     Ok(policy)
 }
-
 
 #[cfg(test)]
 mod tests {
