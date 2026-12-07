@@ -1,6 +1,9 @@
 name: Temporary Cargo security lockfile update
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - fix/ci-remaining-rust-build-audit
