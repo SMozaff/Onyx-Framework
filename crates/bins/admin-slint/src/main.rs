@@ -710,10 +710,12 @@ fn load_users(weak: slint::Weak<AppWindow>, session: Arc<Mutex<Option<AdminSessi
                             username: row.username.clone().into(),
                             class: row.class.clone().unwrap_or_default().into(),
                             parent: row.parent_user_id.clone().unwrap_or_default().into(),
-                            parent_options: rows
-                                .iter()
-                                .filter(|candidate| candidate.id != row.id)
-                                .map(|candidate| candidate.id.clone().into())
+                            parent_options: std::iter::once(slint::SharedString::from(""))
+                                .chain(
+                                    rows.iter()
+                                        .filter(|candidate| candidate.id != row.id)
+                                        .map(|candidate| candidate.id.clone().into()),
+                                )
                                 .collect::<Vec<slint::SharedString>>()
                                 .into(),
                             is_admin: row.is_admin,
