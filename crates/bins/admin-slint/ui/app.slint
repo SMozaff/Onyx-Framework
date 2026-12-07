@@ -599,7 +599,7 @@ export component AppWindow inherits Window {
                                 }
                                 Button {
                                     text: Strings.create-admin-button;
-                                    enabled: root.selected-org-active && root.org-admin-username != "" && root.org-admin-email != "" && root.org-admin-password != "" && !root.users-loading;
+                                    enabled: root.selected-org-active && root.org-admin-username != "" && root.org-admin-email != "" && root.org-admin-password.length >= 8 && !root.users-loading;
                                     clicked => { root.create-org-admin(admin-username.text, admin-email.text, admin-password.text); }
                                 }
                             }
@@ -633,7 +633,7 @@ export component AppWindow inherits Window {
                                 spacing: 8px;
                                 Text { text: Strings.confirm-admin-deactivate; color: Theme.text; wrap: word-wrap; }
                                 Button {
-                                    text: "Confirm";
+                                    text: Strings.confirm-label;
                                     clicked => {
                                         root.toggle-admin(root.pending-admin-id, root.pending-admin-active);
                                         root.admin-confirm-visible = false;
@@ -641,7 +641,7 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 Button {
-                                    text: "Cancel";
+                                    text: Strings.cancel-label;
                                     clicked => { root.admin-confirm-visible = false; root.pending-admin-id = ""; }
                                 }
                             }
