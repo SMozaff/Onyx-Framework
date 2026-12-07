@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use socket2::{Domain, Protocol, Socket, Type};
 use sync_transport::{discovery::PeerInfo, placeholder_types::DiscoveryError, Discovery};
 use tokio::{net::UdpSocket, sync::RwLock};
+use tokio_util::sync::CancellationToken;
 
 pub const DISCOVERY_PORT: u16 = 47_821;
 
@@ -51,6 +52,13 @@ struct SeenPeer {
 
 pub struct LanDiscovery {
     peers: Arc<RwLock<HashMap<uuid::Uuid, SeenPeer>>>,
+    shutdown: CancellationToken,
+}
+
+impl Drop for LanDiscovery {
+    fn drop(&mut self) {
+        self.shutdown.cancel();
+    }
 }
 
 impl LanDiscovery {
@@ -84,6 +92,7 @@ impl LanDiscovery {
 
         let peers: Arc<RwLock<HashMap<uuid::Uuid, SeenPeer>>> =
             Arc::new(RwLock::new(HashMap::new()));
+        let shutdown = CancellationToken::new();
 
         let announcement = Announcement {
             magic: MAGIC.to_string(),
@@ -96,13 +105,22 @@ impl LanDiscovery {
         {
             let socket = Arc::clone(&socket);
             let payload = serde_json::to_vec(&announcement).expect("announcement is serializable");
+            let shutdown = shutdown.clone();
             tokio::spawn(async move {
                 let target = SocketAddrV4::new(Ipv4Addr::BROADCAST, discovery_port);
                 loop {
-                    if let Err(e) = socket.send_to(&payload, target).await {
-                        tracing::debug!(error = %e, "lan-discovery: announce failed");
+                    tokio::select! {
+                        _ = shutdown.cancelled() => break,
+                        result = socket.send_to(&payload, target) => {
+                            if let Err(e) = result {
+                                tracing::debug!(error = %e, "lan-discovery: announce failed");
+                            }
+                        }
                     }
-                    tokio::time::sleep(ANNOUNCE_INTERVAL).await;
+                    tokio::select! {
+                        _ = shutdown.cancelled() => break,
+                        _ = tokio::time::sleep(ANNOUNCE_INTERVAL) => {}
+                    }
                 }
             });
         }
@@ -111,10 +129,15 @@ impl LanDiscovery {
             let socket = Arc::clone(&socket);
             let peers = Arc::clone(&peers);
             let self_id = announcement.replica_id;
+            let shutdown = shutdown.clone();
             tokio::spawn(async move {
                 let mut buf = vec![0u8; 2048];
                 loop {
-                    let (len, from) = match socket.recv_from(&mut buf).await {
+                    let received = tokio::select! {
+                        _ = shutdown.cancelled() => break,
+                        result = socket.recv_from(&mut buf) => result,
+                    };
+                    let (len, from) = match received {
                         Ok(v) => v,
                         Err(e) => {
                             tracing::debug!(error = %e, "lan-discovery: recv failed");
@@ -152,7 +175,7 @@ impl LanDiscovery {
             });
         }
 
-        Ok(Self { peers })
+        Ok(Self { peers, shutdown })
     }
 
     /// Every recently-seen peer, ignoring tenant. Diagnostics only; sync uses
@@ -305,7 +328,10 @@ mod tests {
             );
         }
 
-        let discovery = LanDiscovery { peers };
+        let discovery = LanDiscovery {
+            peers,
+            shutdown: CancellationToken::new(),
+        };
         let found = discovery.discover_peers(ours).await.unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].organization_id, ours);
