@@ -177,3 +177,56 @@ pub fn save_file(bytes: &[u8], file_name: &str) -> Result<bool, UsersError> {
     std::fs::write(path, bytes).map_err(|_| UsersError::Failed)?;
     Ok(true)
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn valid_form() -> ProfileForm {
+        ProfileForm {
+            owner_id: "user-1".into(),
+            full_name: "Ada Lovelace".into(),
+            job_title: Some("Engineer".into()),
+            contact_email: Some("ada@example.test".into()),
+            contact_phone: Some("+10000000000".into()),
+            department: Some("Engineering".into()),
+            photo_blob_key: None,
+            class_label: None,
+            parent_display_name: None,
+            team_memberships: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn accepts_a_complete_profile_form() {
+        assert!(validate_form(&valid_form()).is_ok());
+    }
+
+    #[test]
+    fn reports_every_missing_mandatory_profile_field() {
+        let form = ProfileForm {
+            owner_id: " ".into(),
+            full_name: String::new(),
+            job_title: None,
+            contact_email: Some(" ".into()),
+            contact_phone: None,
+            department: Some(String::new()),
+            photo_blob_key: None,
+            class_label: None,
+            parent_display_name: None,
+            team_memberships: Vec::new(),
+        };
+        assert_eq!(
+            validate_form(&form),
+            Err(vec![
+                "owner_id",
+                "full_name",
+                "job_title",
+                "contact_email",
+                "contact_phone",
+                "department",
+            ])
+        );
+    }
+}
