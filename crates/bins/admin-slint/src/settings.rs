@@ -86,7 +86,7 @@ pub async fn put_mobile_access(
         .await
         .map_err(|_| UsersError::Failed)?;
     check(response.status())?;
-    let policy: MobileAccess = response.json().await.map_err(|_| UsersError::Failed)?;
+    let mut policy: MobileAccess = response.json().await.map_err(|_| UsersError::Failed)?;
     policy.validate()?;
     Ok(policy)
 }
