@@ -30,6 +30,7 @@ use desktop_session::{
 use serde_json::Value;
 
 use crate::device;
+use lan_discovery::LanDiscovery;
 use relay_websocket_adapter::TungsteniteRelaySocketFactory;
 
 /// The same canonical API origin used by the current desktop-shell login flow.
@@ -378,13 +379,28 @@ impl SlintComposition {
             }
         };
 
+        let local_discovery = match LanDiscovery::start(
+            self.replica,
+            org,
+            3000,
+            hostname_or_none(),
+        )
+        .await
+        {
+            Ok(discovery) => Some(Arc::new(discovery) as Arc<dyn sync_transport::Discovery>),
+            Err(error) => {
+                tracing::warn!(error = %error, "LAN discovery unavailable; continuing with cloud relay only");
+                None
+            }
+        };
+
         let config = AppStateConfig {
             local_replica: self.replica,
             organization_id: org,
             sync_agent_config: client_composition::sync_agent::SyncAgentConfig::default(),
             event_bus_capacity: 1024,
             cloud_relay_endpoint: relay_ws_endpoint(server_address),
-            local_discovery: None,
+            local_discovery,
             cloud_relay_auth_provider: Arc::new(SessionBearerProvider::new(Arc::clone(
                 &self.session,
             ))),
@@ -774,4 +790,12 @@ mod desktop_login_tests {
         );
         assert!(composition.current_summary().await.is_none());
     }
+}
+
+/// Best-effort device label announced on the local network. The stable replica
+/// identifier remains the peer identity; this value is display-only.
+fn hostname_or_none() -> Option<String> {
+    std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .ok()
 }
