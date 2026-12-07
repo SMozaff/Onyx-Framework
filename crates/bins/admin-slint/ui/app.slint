@@ -629,10 +629,6 @@ export component AppWindow inherits Window {
                                     }
                                 }
                             }
-                            if root.org-admins.length == 0: Text {
-                                text: Strings.no-org-admins;
-                                color: Theme.text-dim;
-                            }
                             if root.admin-confirm-visible: HorizontalLayout {
                                 spacing: 8px;
                                 Text { text: Strings.confirm-admin-deactivate; color: Theme.text; wrap: word-wrap; }
