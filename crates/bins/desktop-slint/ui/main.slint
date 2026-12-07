@@ -1,4 +1,4 @@
-import { Button, HorizontalBox, LineEdit, VerticalBox } from "std-widgets.slint";
+import { Button, HorizontalBox, LineEdit, TextEdit, VerticalBox } from "std-widgets.slint";
 
 export component DesktopWindow inherits Window {
     in-out property <string> organization: "";
@@ -401,7 +401,7 @@ export component DesktopWindow inherits Window {
                         padding: 16px; spacing: 10px;
                         Text { text: "Create mission"; color: #F2F5FC; font-size: 17px; }
                         LineEdit { placeholder-text: "Mission name"; text <=> root.mission-name-input; enabled: !root.busy; }
-                        LineEdit { placeholder-text: "Description (optional)"; text <=> root.mission-description-input; enabled: !root.busy; }
+                        TextEdit { placeholder-text: "Description (optional)"; text <=> root.mission-description-input; enabled: !root.busy; height: 72px; wrap: word-wrap; }
                         Button { text: root.busy ? "Creating…" : "Create mission"; enabled: !root.busy && root.mission-name-input != ""; clicked => { root.mission-create-requested(root.mission-name-input, root.mission-description-input); } }
                     }
                 }
@@ -440,7 +440,7 @@ export component DesktopWindow inherits Window {
                         padding: 16px; spacing: 10px;
                         Text { text: "Create task"; color: #F2F5FC; font-size: 17px; }
                         LineEdit { placeholder-text: "Task title"; text <=> root.task-title-input; enabled: !root.busy; }
-                        LineEdit { placeholder-text: "Description (optional)"; text <=> root.task-description-input; enabled: !root.busy; }
+                        TextEdit { placeholder-text: "Description (optional)"; text <=> root.task-description-input; enabled: !root.busy; height: 72px; wrap: word-wrap; }
                         LineEdit { placeholder-text: "Mission ID JSON array (optional)"; text <=> root.task-mission-id-input; enabled: !root.busy; }
                         Button { text: root.busy ? "Creating…" : "Create task"; enabled: !root.busy && root.task-title-input != ""; clicked => { root.task-create-requested(root.task-title-input, root.task-description-input, root.task-mission-id-input); } }
                     }
