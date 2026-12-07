@@ -160,9 +160,7 @@ fn to_policy(row: &Value) -> Option<PolicyRow> {
                         rules: version
                             .get("rules")
                             .and_then(Value::as_array)
-                            .map(|rules| {
-                                rules.iter().map(|rule| rule.to_string()).collect()
-                            })
+                            .map(|rules| rules.iter().map(|rule| rule.to_string()).collect())
                             .unwrap_or_default(),
                     })
                     .collect()
