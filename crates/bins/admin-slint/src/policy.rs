@@ -12,7 +12,6 @@ use std::time::Duration;
 
 pub(crate) const API_BASE: &str = "https://onyx-framework.soheil-mozaffari.workers.dev";
 
-#[derive(Clone)]
 /// Retained idempotency data for a policy create whose response may have been lost.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CreateRequest {
@@ -36,6 +35,7 @@ pub fn prepare_create(
     }
 }
 
+#[derive(Clone)]
 pub struct PolicyRow {
     pub id: String,
     pub name: String,
