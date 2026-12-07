@@ -123,6 +123,7 @@
   "common.close": "بستن",
   "common.commandsNotQueued": "دستورها در صف قرار نمی‌گیرند. دوباره متصل شوید و سپس اقدام را تکرار کنید.",
   "common.comment": "نظر",
+  "common.confirm": "تأیید",
   "common.confirmActivateOrganization": "این سازمان دوباره فعال شود؟ سوابق حفظ می‌شوند و نشست‌های قبلی همچنان باطل می‌مانند.",
   "common.confirmDeactivateOrganization": "این سازمان غیرفعال شود؟ دسترسی اعضا متوقف و نشست‌های فعال آن‌ها باطل می‌شود تا پس از فعال‌سازی دوباره وارد شوند.",
   "common.confirmDeactivateOrganizationAdmin": "این مدیر سازمان غیرفعال شود؟ دسترسی او متوقف و نشست‌های فعالش باطل می‌شود.",

@@ -123,6 +123,7 @@
   "common.close": "Close",
   "common.commandsNotQueued": "Commands are not queued. Reconnect, then retry the action.",
   "common.comment": "Comment",
+  "common.confirm": "Confirm",
   "common.confirmActivateOrganization": "Reactivate this organization? Existing records remain; old sessions stay revoked.",
   "common.confirmDeactivateOrganization": "Deactivate this organization? Member access will stop and their existing sessions will be revoked until reactivation.",
   "common.confirmDeactivateOrganizationAdmin": "Deactivate this organization admin? They will lose access and existing sessions will be revoked.",
