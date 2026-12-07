@@ -13,6 +13,29 @@ use std::time::Duration;
 pub(crate) const API_BASE: &str = "https://onyx-framework.soheil-mozaffari.workers.dev";
 
 #[derive(Clone)]
+/// Retained idempotency data for a policy create whose response may have been lost.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CreateRequest {
+    pub name: String,
+    pub idempotency_key: String,
+}
+
+/// Reuses the same key for retries of the same policy name; a changed name is a
+/// distinct create operation and receives a fresh key.
+pub fn prepare_create(
+    previous: Option<&CreateRequest>,
+    name: &str,
+    new_key: impl FnOnce() -> String,
+) -> CreateRequest {
+    if let Some(previous) = previous.filter(|previous| previous.name == name) {
+        return previous.clone();
+    }
+    CreateRequest {
+        name: name.to_string(),
+        idempotency_key: new_key(),
+    }
+}
+
 pub struct PolicyRow {
     pub id: String,
     pub name: String,
@@ -386,6 +409,16 @@ pub fn evaluation_view(lang: Lang, response: &Value) -> Option<EvaluationView> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn policy_create_retries_reuse_key_only_for_the_same_name() {
+        let first = prepare_create(None, "Retention", || "key-1".into());
+        let retry = prepare_create(Some(&first), "Retention", || "unused".into());
+        let changed = prepare_create(Some(&first), "Security", || "key-2".into());
+        assert_eq!(retry, first);
+        assert_eq!(changed.name, "Security");
+        assert_eq!(changed.idempotency_key, "key-2");
+    }
 
     #[test]
     fn policy_detail_projection_preserves_version_history() {

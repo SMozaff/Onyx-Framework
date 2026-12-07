@@ -1056,17 +1056,46 @@ fn main() -> Result<(), slint::PlatformError> {
         );
     });
 
-    let (weak, session, lang) = (ui.as_weak(), write_session.clone(), write_lang.clone());
+    let pending_policy_create: Arc<Mutex<Option<policy::CreateRequest>>> =
+        Arc::new(Mutex::new(None));
+    let (weak, session, lang, selected, pending) = (
+        ui.as_weak(),
+        write_session.clone(),
+        write_lang.clone(),
+        selected_policy.clone(),
+        pending_policy_create.clone(),
+    );
     ui.on_create_policy(move |name| {
-        let name = name.to_string();
-        let key = new_request_id();
+        let name = name.trim().to_string();
+        if name.is_empty() {
+            return;
+        }
+        let previous = pending.lock().ok().and_then(|slot| slot.clone());
+        let request = policy::prepare_create(previous.as_ref(), &name, new_request_id);
+        if let Ok(mut slot) = pending.lock() {
+            *slot = Some(request.clone());
+        }
+        let selected = selected.clone();
+        let pending_done = pending.clone();
         run_org_call(
             weak.clone(),
             session.clone(),
             lang.get(),
-            move |token| async move { policy::create_policy(&token, &name, &key).await.map(|_| ()) },
+            move |token| async move {
+                policy::create_policy(&token, &request.name, &request.idempotency_key).await
+            },
             move |weak, session, lang, result| match result {
-                Ok(()) => load_policies(weak, session, lang),
+                Ok(policy_id) => {
+                    if let Ok(mut slot) = pending_done.lock() {
+                        *slot = None;
+                    }
+                    if let Some(ui) = weak.upgrade() {
+                        ui.set_policy_name_input("".into());
+                        ui.set_policy_error("".into());
+                    }
+                    load_policies(weak.clone(), session.clone(), lang);
+                    load_policy_detail(weak, session, lang, policy_id, selected);
+                }
                 Err(error) => {
                     if let Some(ui) = weak.upgrade() {
                         show_policy_error(&ui, lang, error);
