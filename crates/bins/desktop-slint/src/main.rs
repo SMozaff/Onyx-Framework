@@ -15,8 +15,8 @@ use serde_json::Value;
 
 pub mod adapter;
 pub mod composition;
-pub mod device;
 pub mod desktop_views;
+pub mod device;
 
 slint::include_modules!();
 
@@ -72,8 +72,7 @@ fn start_startup(
                 let summary = composition.current_summary().await;
                 *state
                     .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner) =
-                    Some(composition);
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(composition);
 
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(ui) = weak.upgrade() {
@@ -143,7 +142,6 @@ fn start_sync_monitor(
     });
 }
 
-
 fn update_mission_view(
     ui: &DesktopWindow,
     result: Result<Option<desktop_views::LoadedAggregateView>, String>,
@@ -184,7 +182,9 @@ fn update_task_view(
 ) {
     match result {
         Ok(Some(view)) => {
-            *task_state.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
+            *task_state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) =
                 Some((target_id, view.version));
             ui.set_task_detail_title(
                 desktop_views::aggregate_string(&view.aggregate, "title", "(untitled)").into(),
@@ -202,12 +202,16 @@ fn update_task_view(
             ui.set_task_detail_message("Task loaded.".into());
         }
         Ok(None) => {
-            *task_state.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            *task_state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
             ui.set_task_detail_visible(false);
             ui.set_task_detail_message("No task was found for this ID.".into());
         }
         Err(error) => {
-            *task_state.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            *task_state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
             ui.set_task_detail_visible(false);
             ui.set_task_detail_message(format!("Could not load task: {error}").into());
         }
@@ -273,17 +277,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         Ok(summary) => {
                             ui.set_authenticated(true);
                             ui.set_display_name(summary.username.into());
-                            ui.set_organization_label(
-                                summary.organization_id.to_string().into(),
-                            );
+                            ui.set_organization_label(summary.organization_id.to_string().into());
                             ui.set_must_change_password(summary.must_change_password);
                             if summary.must_change_password {
                                 ui.set_status("Your account requires a new password.".into());
                             } else {
                                 ui.set_active_page("Overview".into());
-                                ui.set_status(
-                                    "Signed in. Select a workspace module.".into(),
-                                );
+                                ui.set_status("Signed in. Select a workspace module.".into());
                             }
                         }
                         Err(error) => {
@@ -437,7 +437,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             send_adapter_response(weak, request_id, result);
         });
     });
-
 
     // S12 Missions and Tasks use typed host callbacks. The Slint layer sends
     // canonical 16-byte ObjectId JSON arrays and receives presentation fields;
@@ -712,7 +711,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         mark_ready_handle.spawn(async move {
             let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
             let result = async {
-                let summary = composition.current_summary().await
+                let summary = composition
+                    .current_summary()
+                    .await
                     .ok_or_else(|| "an authenticated session is required".to_string())?;
                 let payload = serde_json::json!({
                     "MarkReady": { "reason": "Marked ready from desktop shell" }
@@ -727,8 +728,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     payload,
                 );
                 adapter.execute_command(envelope).await?;
-                adapter.execute_query("GetTask", target_id).await.and_then(decode_loaded_aggregate)
-            }.await;
+                adapter
+                    .execute_query("GetTask", target_id)
+                    .await
+                    .and_then(decode_loaded_aggregate)
+            }
+            .await;
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = weak.upgrade() {
                     ui.set_busy(false);
@@ -737,7 +742,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             update_task_view(&ui, &task_state, target_id, view);
                             ui.set_task_detail_message("Task updated.".into());
                         }
-                        Err(error) => ui.set_task_detail_message(format!("Could not mark task ready: {error}").into()),
+                        Err(error) => ui.set_task_detail_message(
+                            format!("Could not mark task ready: {error}").into(),
+                        ),
                     }
                 }
             });
@@ -749,7 +756,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let logout_handle = runtime.handle().clone();
     let logout_weak = ui.as_weak();
     ui.on_logout_requested(move || {
-        *logout_task_detail.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        *logout_task_detail
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         if let Some(ui) = logout_weak.upgrade() {
             ui.set_busy(true);
             ui.set_status("Signing out…".into());
