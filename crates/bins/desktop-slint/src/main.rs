@@ -512,8 +512,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .ok_or_else(|| "an authenticated session is required".to_string())?;
                 let payload = serde_json::json!({
                     "CreateMission": {
-                        "name": name.trim(),
-                        "description": if description.trim().is_empty() { None } else { Some(description.trim()) },
+                        "name": name,
+                        "description": if description.trim().is_empty() { Value::Null } else { Value::String(description) },
                         "owner_id": summary.user_id,
                     }
                 });
@@ -640,8 +640,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let payload = serde_json::json!({
                     "CreateTask": {
                         "mission_id": mission_id,
-                        "title": title.trim(),
-                        "description": if description.trim().is_empty() { None } else { Some(description.trim()) },
+                        "title": title,
+                        "description": if description.trim().is_empty() { Value::Null } else { Value::String(description) },
                         "owner_id": summary.user_id,
                     }
                 });
