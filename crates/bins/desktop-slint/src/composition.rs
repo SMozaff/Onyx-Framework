@@ -13,6 +13,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use client_composition::app_state::{AppState, AppStateConfig};
+use client_composition::hierarchy_cache::HierarchyCache;
 use platform_kernel::{OrganizationId, ReplicaId};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use sqlx::SqlitePool;
@@ -116,13 +117,14 @@ pub struct SlintComposition {
     replica: ReplicaId,
     data_dir: PathBuf,
     pool: SqlitePool,
+    hierarchy_cache: HierarchyCache,
     outbox: Mutex<Option<OutboxRuntime>>,
 }
 
 /// The running app state for the signed-in organization. Dropping it does
 /// not stop the sync task, so `stop_outbox` aborts the task explicitly.
 struct OutboxRuntime {
-    _state: Arc<AppState>,
+    state: Arc<AppState>,
     task: tokio::task::JoinHandle<()>,
 }
 
@@ -196,6 +198,7 @@ impl SlintComposition {
             replica,
             data_dir,
             pool,
+            hierarchy_cache: HierarchyCache::new(),
             outbox: Mutex::new(None),
         });
         composition.restore_session(&storage).await;
@@ -208,6 +211,15 @@ impl SlintComposition {
         match session::load(storage).await {
             Ok(Some(stored)) => {
                 if let Some(summary) = self.session.restore(stored).await {
+                    if let Some(token) = self.session.current_access_token().await {
+                        if let Err(error) = self
+                            .hierarchy_cache
+                            .refresh(&summary.server_address, &token)
+                            .await
+                        {
+                            tracing::warn!(error = %error, "failed to refresh approval-authority cache after session restore; owner-gated commands remain denied");
+                        }
+                    }
                     self.start_outbox(
                         &summary.organization_id.to_string(),
                         &summary.server_address,
@@ -254,6 +266,7 @@ impl SlintComposition {
         username: &str,
         password: &str,
     ) -> Result<SessionSummary, LoginFailure> {
+        self.hierarchy_cache.clear().await;
         let server = self.resolve_organization_server(organization).await?;
         let outcome = self
             .session
@@ -263,6 +276,15 @@ impl SlintComposition {
             tracing::warn!("session is active in memory only; keyring save failed");
         }
         let summary = outcome.summary;
+        if let Some(token) = self.session.current_access_token().await {
+            if let Err(error) = self
+                .hierarchy_cache
+                .refresh(&summary.server_address, &token)
+                .await
+            {
+                tracing::warn!(error = %error, "failed to refresh approval-authority cache after login; owner-gated commands remain denied");
+            }
+        }
         self.start_outbox(
             &summary.organization_id.to_string(),
             &summary.server_address,
@@ -323,7 +345,24 @@ impl SlintComposition {
 
     pub async fn logout(&self) {
         self.stop_outbox().await;
+        self.hierarchy_cache.clear().await;
         self.session.sign_out().await;
+    }
+
+    /// Returns the active organization-bound composition after authentication.
+    /// A signed-in session without a constructed AppState is reported as unavailable.
+    pub(crate) async fn active_app_state(&self) -> Option<Arc<AppState>> {
+        self.outbox
+            .lock()
+            .await
+            .as_ref()
+            .map(|runtime| Arc::clone(&runtime.state))
+    }
+
+    /// Stable per-install device identifier in the ObjectId wire shape used by
+    /// command actors and the existing desktop-shell contract.
+    pub fn device_id(&self) -> platform_kernel::ObjectId {
+        platform_kernel::ObjectId(self.replica.0)
     }
 
     /// Builds the app state for `organization_id` and starts its sync agent
@@ -354,7 +393,7 @@ impl SlintComposition {
                 self.session.connection_cancellation_source(),
             )),
             blob_store_root: self.data_dir.join("blobs"),
-            owner_authority: None,
+            owner_authority: Some(Arc::new(self.hierarchy_cache.clone())),
             cloud_outbox_endpoint: Some(format!("{server_address}/api/sync/outbox")),
         };
 
@@ -363,10 +402,7 @@ impl SlintComposition {
                 let state = Arc::new(state);
                 let agent = Arc::clone(&state.sync_agent);
                 let task = tokio::spawn(async move { agent.run().await });
-                *self.outbox.lock().await = Some(OutboxRuntime {
-                    _state: state,
-                    task,
-                });
+                *self.outbox.lock().await = Some(OutboxRuntime { state, task });
             }
             Err(e) => tracing::warn!(error = %e, "outbox not started"),
         }
@@ -544,6 +580,7 @@ mod desktop_login_tests {
         routing::{get, post},
         Router,
     };
+    use platform_kernel::ObjectId;
     use serde_json::json;
     use std::sync::Mutex as StdMutex;
 
@@ -661,6 +698,32 @@ mod desktop_login_tests {
             body.get("username").and_then(|v| v.as_str()),
             Some("tester")
         );
+
+        // The Slint adapter delegates to the same QueryRegistry as desktop-shell.
+        let adapter = crate::adapter::DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+        let missing = adapter
+            .execute_query("GetMission", ObjectId::new_random())
+            .await
+            .expect("registered query dispatch");
+        assert!(missing.is_null());
+
+        let notifications = adapter
+            .execute_query("ListNotifications", summary.user_id)
+            .await
+            .expect("list the active user's notifications");
+        assert!(notifications["aggregate"]["notifications"].is_array());
+
+        let other_user_notifications = adapter
+            .execute_query("ListNotifications", ObjectId::new_random())
+            .await
+            .expect_err("notification queries must not target another user");
+        assert!(other_user_notifications.contains("active session user"));
+
+        let unknown = adapter
+            .execute_query("NotARegisteredQuery", ObjectId::new_random())
+            .await
+            .expect_err("unknown query must fail explicitly");
+        assert!(unknown.contains("no handler registered"));
     }
 
     #[tokio::test]

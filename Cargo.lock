@@ -2264,6 +2264,7 @@ dependencies = [
  "desktop-session",
  "futures-util",
  "keyring-core",
+ "platform-contracts",
  "platform-kernel",
  "relay-websocket-adapter",
  "reqwest",
