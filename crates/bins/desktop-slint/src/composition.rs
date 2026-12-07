@@ -574,13 +574,13 @@ mod lifecycle_tests {
 #[cfg(test)]
 mod desktop_login_tests {
     use super::*;
-    use platform_kernel::ObjectId;
     use axum::{
         extract::{Json, State},
         http::StatusCode,
         routing::{get, post},
         Router,
     };
+    use platform_kernel::ObjectId;
     use serde_json::json;
     use std::sync::Mutex as StdMutex;
 

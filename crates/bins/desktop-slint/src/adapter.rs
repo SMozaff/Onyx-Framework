@@ -21,13 +21,12 @@ async fn ensure_aggregate_belongs_to_organization(
     target_id: ObjectId,
     organization_id: ObjectId,
 ) -> Result<(), String> {
-    let stored_organization = sqlx::query_scalar::<_, Vec<u8>>(
-        "SELECT organization_id FROM aggregates WHERE id = ?",
-    )
-    .bind(target_id.0.to_vec())
-    .fetch_optional(&state.pool)
-    .await
-    .map_err(|error| format!("checking aggregate organization: {error}"))?;
+    let stored_organization =
+        sqlx::query_scalar::<_, Vec<u8>>("SELECT organization_id FROM aggregates WHERE id = ?")
+            .bind(target_id.0.to_vec())
+            .fetch_optional(&state.pool)
+            .await
+            .map_err(|error| format!("checking aggregate organization: {error}"))?;
 
     if let Some(stored_organization) = stored_organization {
         if stored_organization != organization_id.0.to_vec() {
@@ -118,7 +117,9 @@ impl DesktopCommandQueryAdapter {
         let query_type = query_type.into();
         if query_type == "ListNotifications" {
             if target_id != summary.user_id {
-                return Err("ListNotifications is restricted to the active session user".to_string());
+                return Err(
+                    "ListNotifications is restricted to the active session user".to_string()
+                );
             }
         } else {
             ensure_aggregate_belongs_to_organization(&state, target_id, summary.organization_id)

@@ -35,8 +35,9 @@ fn send_adapter_response(
             "error": error,
         }),
     };
-    let serialized = serde_json::to_string(&response)
-        .unwrap_or_else(|error| format!(r#"{{"ok":false,"error":"response serialization failed: {error}"}}"#));
+    let serialized = serde_json::to_string(&response).unwrap_or_else(|error| {
+        format!(r#"{{"ok":false,"error":"response serialization failed: {error}"}}"#)
+    });
     let _ = slint::invoke_from_event_loop(move || {
         if let Some(ui) = weak.upgrade() {
             ui.set_adapter_response(serialized.into());
