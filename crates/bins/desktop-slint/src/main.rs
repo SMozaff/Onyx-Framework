@@ -745,9 +745,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     let logout_state = Arc::clone(&composition);
+    let logout_task_detail = Arc::clone(&task_detail_state);
     let logout_handle = runtime.handle().clone();
     let logout_weak = ui.as_weak();
     ui.on_logout_requested(move || {
+        *logout_task_detail.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         if let Some(ui) = logout_weak.upgrade() {
             ui.set_busy(true);
             ui.set_status("Signing out…".into());
@@ -777,6 +779,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_sync_status_text("Waiting for session".into());
                     ui.set_sync_pending_count("0".into());
                     ui.set_sync_conflict_count("0".into());
+                    ui.set_mission_id_input("".into());
+                    ui.set_mission_name_input("".into());
+                    ui.set_mission_description_input("".into());
+                    ui.set_mission_detail_title("".into());
+                    ui.set_mission_detail_status("".into());
+                    ui.set_mission_detail_description("".into());
+                    ui.set_mission_detail_visible(false);
+                    ui.set_mission_detail_message("Sign in to load a mission.".into());
+                    ui.set_task_id_input("".into());
+                    ui.set_task_title_input("".into());
+                    ui.set_task_description_input("".into());
+                    ui.set_task_mission_id_input("".into());
+                    ui.set_task_detail_title("".into());
+                    ui.set_task_detail_status("".into());
+                    ui.set_task_detail_description("".into());
+                    ui.set_task_detail_visible(false);
+                    ui.set_task_detail_message("Sign in to load a task.".into());
                     ui.set_status("Signed out.".into());
                 }
             });
