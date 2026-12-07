@@ -1,13 +1,13 @@
 # ONYX Framework — Slint Migration Master Record
 
-**Status:** Consolidated audit draft — owner review required  
+**Status:** Consolidated migration record — Gate 0b closed by owner direction with open exceptions  
 **Audit date:** 2026-11-10  
 **Repository:** [SMozaff/Onyx-Framework](https://github.com/SMozaff/Onyx-Framework)  
 **Audited baseline:** `main` at `c447433a520a83ea9f3fb39e9d70f8740af8a98b`  
 **Migration method:** BOUND  
-**Current gate:** **Gate 0b — BLOCKED / NOT PASSED**
+**Current gate:** **Gate 0b — CLOSED BY OWNER DIRECTION WITH OPEN EXCEPTIONS (2026-12-07)**
 
-> This is the existing master document introduced by PR #443, now updated as the migration's central status and navigation record. It does not itself approve technical decisions, freeze contracts, satisfy Gate 0b, authorize production implementation or authorize cutover. The project owner remains the Gate 0b approver.
+> This is the existing master document introduced by PR #443, now updated as the migration's central status and navigation record. It does not itself approve technical decisions, freeze contracts, satisfy the technical Gate 0b exit criteria, or authorize production cutover/release. The project owner's bounded implementation authorization and its limits are recorded in the dated Gate 0b closure disposition. The project owner remains the Gate 0b approver.
 
 ## 1. Executive overview
 
@@ -490,3 +490,14 @@ This confirmation is not fabricated technical evidence and does not by itself ma
 The latest CI run on that exact baseline is [run #47622889976](https://github.com/SMozaff/Onyx-Framework/actions/runs/47622889976): workspace check/build/test, formatting, Clippy, i18n, native UI evidence, source-contract checks, SBOM, container scans and frontend audits passed; `Security audits / rust-advisories` failed on `calamine 0.38.0` (RUSTSEC-2026-0628) and `curve25519-dalek 4.1.3` (RUSTSEC-2026-0620), and `merge-gate` consequently failed. The earlier Admin/Desktop Slint green runs are on parent baseline `562021f4`, not this merge commit.
 
 **Current disposition:** owner approval is recorded; Gate 0b remains technically unclosed until the required current-source contracts, reproducible platform/accessibility/localization/session evidence, security disposition, and formal accepted-evidence/fallback record are reconciled. This entry does not authorize production cutover or Tauri removal.
+
+
+### Owner-directed Gate 0b closure — 2026-12-07
+
+The project owner instructed: **“Close Gate0b as it is.”** The instruction is recorded as an owner-directed closure of the governance gate in its current state, with technical exceptions remaining open. See [Gate 0b owner-directed disposition](GATE-0B-CLOSURE-2026-12-07.md) for the exact scope, implementation authorization and explicit exclusions.
+
+**Current gate status:** CLOSED BY OWNER DIRECTION — OPEN EXCEPTIONS. This lifts Gate 0b as a prerequisite to bounded Slint implementation work, including Desktop S10–S16, subject to the constraints in the disposition record. It is not a technical pass. No individual blocker is closed by this decision; retain its existing status until its own closure evidence is accepted.
+
+**Contract status:** Contract Freeze v1 remains DRAFT / NOT FROZEN. Unresolved contracts and decisions must not be guessed or silently implemented.
+
+**Release boundary:** No production deployment, D1 mutation, production cutover, Tauri removal or Slint release is authorized. Existing Tauri production behavior remains the default until separate release authorization.

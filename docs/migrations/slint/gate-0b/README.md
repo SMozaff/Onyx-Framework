@@ -41,3 +41,10 @@ The drafts above remain proposals. The current Worker source blob is `2199ca60b8
 Current unresolved items include D-05/Q-14 schema details, C-09 schema identity and validator, R-17 DTO choice, current-pin C-01/C-03 review, manual platform/accessibility/localization evidence, the missing governing BOUND plan, and security/CI dispositions. Latest checked main CI run [#2538](https://github.com/SMozaff/Onyx-Framework/actions/runs/47487845157) failed the RustSec advisory job and merge gate.
 
 **Gate 0b remains BLOCKED.** This reconciliation is not an owner sign-off and does not freeze any contract.
+
+
+## Owner-directed gate disposition — 2026-12-07
+
+The project owner has directed closure of Gate 0b in its current state. Gate 0b is now recorded as **CLOSED BY OWNER DIRECTION — OPEN EXCEPTIONS**. This changes the governance gate status only; it does not promote the proposed artifacts above to approved/frozen contracts and does not close their associated technical blockers.
+
+Bounded Slint implementation may proceed under the constraints in [the owner-directed disposition](../GATE-0B-CLOSURE-2026-12-07.md). Contract Freeze v1 remains DRAFT / NOT FROZEN. Production deployment, cutover, Tauri removal and release remain unauthorized.

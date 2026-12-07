@@ -1,6 +1,6 @@
 # ONYX Slint: Contract Freeze v1 (DRAFT)
 
-> **Current-reading notice (2026-12-06):** This document's original body is an October-era snapshot and contains source paths and behavior descriptions that are stale against current `main`. Do not treat it as a frozen contract. Read the dated source-reconciliation amendment at the end before relying on any C-02/C-07/C-08 statement. Gate 0b remains NOT PASSED.
+> **Current-reading notice (2026-12-07):** This document's original body is an October-era snapshot and contains source paths and behavior descriptions that are stale against current `main`. Do not treat it as a frozen contract. Read the dated source-reconciliation amendment at the end before relying on any C-02/C-07/C-08 statement. Gate 0b was administratively closed by project-owner direction on 2026-12-07 with open technical exceptions; its technical exit criteria are not certified as passed. Contract Freeze v1 remains DRAFT / NOT FROZEN.
 
 
 Status: DRAFT. Not frozen. Gate 0b is NOT passed. This document records what the merged code does today, plus the gaps that block freezing. Freezing requires owner approval (see section 6).
@@ -149,3 +149,8 @@ The old source path `crates/bins/desktop-slint/src/session_service.rs` cited in 
 - All required platform/accessibility/localization evidence and approved fallback dispositions.
 
 **Status:** DRAFT — NOT FROZEN. The original Freeze procedure still applies. The project owner must review and explicitly approve the exact contract versions and evidence before this file can be marked frozen or Gate 0b passed.
+
+
+## Dated governance amendment — 2026-12-07
+
+Gate 0b was closed by project-owner direction with open technical exceptions. This does **not** freeze this document or approve the current contract text. All contract gaps and evidence requirements in this document remain open until individually reconciled and accepted. Contract Freeze v1 remains **DRAFT / NOT FROZEN**. See [the owner-directed Gate 0b disposition](../migrations/slint/GATE-0B-CLOSURE-2026-12-07.md).

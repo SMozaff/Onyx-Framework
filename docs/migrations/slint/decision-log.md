@@ -666,3 +666,15 @@ The latest checked main run [#2538](https://github.com/SMozaff/Onyx-Framework/ac
 **Repository baseline:** `d4c2710eb4fbfc8344c525b69ec1c2a54f0705c9` (main, latest owner push on 2026-12-06).
 
 **Gate status:** Owner decisions approved; technical Gate 0b closure and Contract Freeze v1 acceptance remain pending evidence reconciliation and explicit formal recording. No production cutover or Tauri removal is authorized by this entry.
+
+
+## Owner-directed Gate 0b closure with open exceptions (2026-12-07)
+
+- **Authority:** Project owner instruction in the ONYX project conversation.
+- **Exact instruction:** “Close Gate0b as it is.”
+- **Decision:** Close Gate 0b in its present state by owner direction, recording all unmet technical/evidence criteria as open exceptions rather than representing them as complete.
+- **Implementation scope:** Bounded Slint migration implementation may proceed, including Desktop S10–S16, subject to the constraints in `GATE-0B-CLOSURE-2026-12-07.md`. Unresolved semantics must not be guessed.
+- **Not approved by this decision:** technical pass, Contract Freeze v1, production deployment, D1 mutation, production cutover, Tauri removal or release.
+- **Blocker handling:** No individual blocker is closed by this decision. Existing statuses and required closure evidence remain in force.
+- **Baseline:** `a2fd0137c8744bfacf929f9ae7d48d8a5d79533a`.
+- **Controlling record:** [Gate 0b owner-directed disposition](GATE-0B-CLOSURE-2026-12-07.md).
