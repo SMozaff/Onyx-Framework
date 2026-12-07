@@ -654,6 +654,13 @@ The latest checked main run [#2538](https://github.com/SMozaff/Onyx-Framework/ac
 
 **Exact confirmation:** “All are approved by owner in Gate0b.”
 
+**Recorded interpretation:** The owner confirms approval of the Gate 0b decisions. Do not ask the owner to repeat those approvals. This confirmation does not convert an unimplemented item into an implemented one, a source inspection into a runtime test, a proposal into a verified contract artifact, or a passing component workflow into a full migration acceptance. Preserve each technical evidence and implementation status separately.
+
+**Repository baseline:** `3e0591498034f4ae83348924a3ffc4c9e4934bc9` (main, PR #532 merge).
+
+**Current CI:** [run #47622889976](https://github.com/SMozaff/Onyx-Framework/actions/runs/47622889976) passed the workspace check/build/test, format, Clippy, i18n, native UI evidence, source-contract and other security subjobs; RustSec failed for `calamine 0.38.0` (RUSTSEC-2026-0628) and `curve25519-dalek 4.1.3` (RUSTSEC-2026-0620). The merge gate failed as a consequence. Do not suppress these findings to obtain a green result.
+
+**Gate status:** owner decisions approved; technical Gate 0b closure and Contract Freeze v1 acceptance remain pending evidence reconciliation and explicit formal recording. No production cutover or Tauri removal is authorized by this entry.
 **Recorded interpretation:** The owner confirms approval of all Gate 0b owner decisions. Do not ask the owner to repeat those approvals. This confirmation is an approval record only; it does not convert an unimplemented item into an implemented one, a source inspection into a runtime test, a proposal into a verified contract artifact, or a passing component workflow into full migration acceptance. Preserve each technical evidence and implementation status separately.
 
 **Repository baseline:** `d4c2710eb4fbfc8344c525b69ec1c2a54f0705c9` (main, latest owner push on 2026-12-06).

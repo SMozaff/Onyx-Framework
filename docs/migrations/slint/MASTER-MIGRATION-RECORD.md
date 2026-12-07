@@ -479,3 +479,14 @@ The latest checked main CI run is [run #2538](https://github.com/SMozaff/Onyx-Fr
 9. The project owner then reviews and signs the formal Gate 0b record with exact baseline, accepted evidence, frozen contract versions, approved fallbacks, approver/date and scoped authorization.
 
 **Result:** Gate 0b remains BLOCKED; Contract Freeze v1 remains DRAFT. No production B-01 implementation, Tauri removal, Worker deployment, D1 mutation or cutover is authorized by this amendment.
+
+
+### Owner confirmation and current-main checkpoint — 2026-12-06
+
+The project owner explicitly confirmed in the ONYX project conversation on 2026-12-06: **“All are approved by owner in Gate0b.”** This confirmation is recorded as owner approval of the Gate 0b decisions; contributors must not re-ask for those approvals. It supersedes any implication in earlier snapshots that the owner decisions themselves are still awaiting approval.
+
+This confirmation is not fabricated technical evidence and does not by itself mark the gate passed. Implementation/verification states remain distinct. The exact current-main baseline is `3e0591498034f4ae83348924a3ffc4c9e4934bc9` (PR #532 merge).
+
+The latest CI run on that exact baseline is [run #47622889976](https://github.com/SMozaff/Onyx-Framework/actions/runs/47622889976): workspace check/build/test, formatting, Clippy, i18n, native UI evidence, source-contract checks, SBOM, container scans and frontend audits passed; `Security audits / rust-advisories` failed on `calamine 0.38.0` (RUSTSEC-2026-0628) and `curve25519-dalek 4.1.3` (RUSTSEC-2026-0620), and `merge-gate` consequently failed. The earlier Admin/Desktop Slint green runs are on parent baseline `562021f4`, not this merge commit.
+
+**Current disposition:** owner approval is recorded; Gate 0b remains technically unclosed until the required current-source contracts, reproducible platform/accessibility/localization/session evidence, security disposition, and formal accepted-evidence/fallback record are reconciled. This entry does not authorize production cutover or Tauri removal.
