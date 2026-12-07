@@ -249,7 +249,137 @@ export component DesktopWindow inherits Window {
                 }
             }
 
-            VerticalBox {
+            if root.active-page == "Overview": VerticalBox {
+                padding: 28px;
+                spacing: 18px;
+
+                Text {
+                    text: "Dashboard";
+                    color: #F2F5FC;
+                    font-size: 26px;
+                }
+                Text {
+                    text: "Command center overview for this local replica.";
+                    color: #AAB5CC;
+                    wrap: word-wrap;
+                }
+
+                HorizontalBox {
+                    spacing: 12px;
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        background: #020728;
+                        border-color: #1747FF;
+                        border-width: 1px;
+                        border-radius: 8px;
+                        VerticalBox {
+                            padding: 16px;
+                            spacing: 8px;
+                            Text { text: "Pending outbox"; color: #AAB5CC; font-size: 12px; }
+                            Text { text: root.sync-pending-count; color: #F2F5FC; font-size: 28px; }
+                        }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        background: #020728;
+                        border-color: #1747FF;
+                        border-width: 1px;
+                        border-radius: 8px;
+                        VerticalBox {
+                            padding: 16px;
+                            spacing: 8px;
+                            Text { text: "Open conflicts"; color: #AAB5CC; font-size: 12px; }
+                            Text { text: root.sync-conflict-count; color: root.sync-conflict-count == "0" ? #F2F5FC : #FF8A8A; font-size: 28px; }
+                        }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        background: #020728;
+                        border-color: #1747FF;
+                        border-width: 1px;
+                        border-radius: 8px;
+                        VerticalBox {
+                            padding: 16px;
+                            spacing: 8px;
+                            Text { text: "Sync status"; color: #AAB5CC; font-size: 12px; }
+                            Text { text: root.sync-status-text; color: #39D9FF; font-size: 20px; }
+                        }
+                    }
+                }
+
+                Text {
+                    text: "Quick access";
+                    color: #F2F5FC;
+                    font-size: 18px;
+                }
+                HorizontalBox {
+                    spacing: 10px;
+                    Button { text: "Open missions"; clicked => { root.active-page = "Missions"; } }
+                    Button { text: "Open tasks"; clicked => { root.active-page = "Tasks"; } }
+                    Button { text: "Review approvals"; clicked => { root.active-page = "Approvals"; } }
+                }
+                Text {
+                    text: "Counts and connectivity are read from the current session's sync-status adapter.";
+                    color: #59657A;
+                    wrap: word-wrap;
+                }
+                Text { text: root.status; color: #59657A; wrap: word-wrap; }
+            }
+
+            if root.active-page == "Settings": VerticalBox {
+                padding: 28px;
+                spacing: 18px;
+
+                Text {
+                    text: "Settings";
+                    color: #F2F5FC;
+                    font-size: 26px;
+                }
+                Rectangle {
+                    background: #020728;
+                    border-color: #1747FF;
+                    border-width: 1px;
+                    border-radius: 8px;
+                    VerticalBox {
+                        padding: 18px;
+                        spacing: 10px;
+                        Text { text: "Account"; color: #F2F5FC; font-size: 18px; }
+                        Text { text: "Signed in as " + root.display-name; color: #E0E5F5; }
+                        Text { text: root.organization-label; color: #AAB5CC; }
+                        Text {
+                            text: "ONYX uses its managed cloud service for authentication and data.";
+                            color: #AAB5CC;
+                            wrap: word-wrap;
+                        }
+                        Button {
+                            text: root.busy ? "Signing out…" : "Log out";
+                            enabled: !root.busy;
+                            clicked => { root.logout-requested(); }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    background: #020728;
+                    border-color: #1747FF;
+                    border-width: 1px;
+                    border-radius: 8px;
+                    VerticalBox {
+                        padding: 18px;
+                        spacing: 10px;
+                        Text { text: "Notification channels"; color: #F2F5FC; font-size: 18px; }
+                        Button { text: "Email — Future module, not yet active"; enabled: false; }
+                        Button { text: "SMS — Future module, not yet active"; enabled: false; }
+                    }
+                }
+                Text {
+                    text: "Theme and language preferences are not exposed here until their persistence schema and fallback rules are finalized.";
+                    color: #59657A;
+                    wrap: word-wrap;
+                }
+            }
+
+            if root.active-page != "Overview" && root.active-page != "Settings": VerticalBox {
                 padding: 28px;
                 spacing: 18px;
 
