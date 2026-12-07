@@ -1,13 +1,13 @@
 # ONYX Framework — Slint Migration Master Record
 
-**Status:** Consolidated audit draft — owner review required  
+**Status:** Consolidated migration record — Gate 0b closed by owner direction with open exceptions  
 **Audit date:** 2026-11-10  
 **Repository:** [SMozaff/Onyx-Framework](https://github.com/SMozaff/Onyx-Framework)  
 **Audited baseline:** `main` at `c447433a520a83ea9f3fb39e9d70f8740af8a98b`  
 **Migration method:** BOUND  
 **Current gate:** **Gate 0b — CLOSED BY OWNER DIRECTION WITH OPEN EXCEPTIONS (2026-12-07)**
 
-> This is the existing master document introduced by PR #443, now updated as the migration's central status and navigation record. It does not itself approve technical decisions, freeze contracts, satisfy Gate 0b, authorize production implementation or authorize cutover. The project owner remains the Gate 0b approver.
+> This is the existing master document introduced by PR #443, now updated as the migration's central status and navigation record. It does not itself approve technical decisions, freeze contracts, satisfy the technical Gate 0b exit criteria, or authorize production cutover/release. The project owner's bounded implementation authorization and its limits are recorded in the dated Gate 0b closure disposition. The project owner remains the Gate 0b approver.
 
 ## 1. Executive overview
 
