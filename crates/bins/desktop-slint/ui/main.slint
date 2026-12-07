@@ -248,7 +248,7 @@ export component DesktopWindow inherits Window {
                         clicked => { root.navigation-open = !root.navigation-open; }
                     }
                     VerticalBox {
-                        vertical-alignment: center;
+                        alignment: LayoutAlignment.center;
                         Text {
                             text: root.active-page;
                             color: #F2F5FC;
@@ -262,7 +262,7 @@ export component DesktopWindow inherits Window {
                     }
                     Rectangle { horizontal-stretch: 1; background: transparent; }
                     VerticalBox {
-                        vertical-alignment: center;
+                        alignment: LayoutAlignment.center;
                         Text {
                             text: root.sync-status-text;
                             color: #39D9FF;
