@@ -410,6 +410,16 @@ fn load_policy_detail(
             let Some(ui) = weak.upgrade() else { return };
             match result {
                 Ok(policy::PolicyDetail::Found(row)) => {
+                    let versions: Vec<PolicyVersionItem> = row
+                        .versions
+                        .iter()
+                        .map(|version| PolicyVersionItem {
+                            version: version.version_number as i32,
+                            status: version.status.clone().into(),
+                            rules: version.rules.join("\n").into(),
+                        })
+                        .collect();
+                    ui.set_policy_versions(ModelRc::new(VecModel::from(versions)));
                     ui.set_selected_policy_id(row.id.clone().into());
                     ui.set_selected_policy_name(row.name.clone().into());
                     ui.set_selected_policy_status(row.status.clone().into());
@@ -424,6 +434,7 @@ fn load_policy_detail(
                         *slot = None;
                     }
                     ui.set_selected_policy_id("".into());
+                    ui.set_policy_versions(ModelRc::new(VecModel::from(Vec::<PolicyVersionItem>::new())));
                     ui.set_policy_error(text(lang, "common.noPolicyFound").into());
                 }
                 Ok(policy::PolicyDetail::MissingConcurrency) => {
@@ -694,10 +705,17 @@ fn load_users(weak: slint::Weak<AppWindow>, session: Arc<Mutex<Option<AdminSessi
                     let items: Vec<UserItem> = rows
                         .into_iter()
                         .map(|row| UserItem {
-                            id: row.id.into(),
-                            username: row.username.into(),
-                            class: row.class.unwrap_or_default().into(),
-                            parent: row.parent_user_id.unwrap_or_default().into(),
+                            id: row.id.clone().into(),
+                            username: row.username.clone().into(),
+                            class: row.class.clone().unwrap_or_default().into(),
+                            parent: row.parent_user_id.clone().unwrap_or_default().into(),
+                            parent_options: rows
+                                .iter()
+                                .filter(|candidate| candidate.id != row.id)
+                                .map(|candidate| candidate.id.clone().into())
+                                .collect::<Vec<slint::SharedString>>()
+                                .into(),
+                            is_admin: row.is_admin,
                             active: row.is_active,
                         })
                         .collect();
@@ -769,6 +787,14 @@ fn main() -> Result<(), slint::PlatformError> {
                 let Some(ui) = weak.upgrade() else { return };
                 ui.set_busy(false);
                 match result {
+                    Ok(new_session) if !new_session.is_admin => {
+                        // Match the Tauri Admin entry gate. The Worker remains the
+                        // authorization boundary; no non-admin session is retained.
+                        ui.set_signed_in(false);
+                        ui.set_is_all_father(false);
+                        ui.set_signed_in_as("".into());
+                        ui.set_error_text(text(current_lang, "auth.adminAccessRequired").into());
+                    }
                     Ok(new_session) => {
                         ui.set_signed_in_as(new_session.username.clone().into());
                         // Client-side UX only: the Worker remains the authorization boundary.
@@ -1315,6 +1341,11 @@ fn main() -> Result<(), slint::PlatformError> {
             parent_display_name: opt(ui.get_form_parent()),
             team_memberships,
         };
+        if let Err(missing) = profiles::validate_form(&form) {
+            ui.set_import_status(format!("Required: {}", missing.join(", ")).into());
+            return;
+        }
+        ui.set_import_status("".into());
         run_org_call(
             weak.clone(),
             session.clone(),

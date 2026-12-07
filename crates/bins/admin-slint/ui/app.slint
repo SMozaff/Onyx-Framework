@@ -30,6 +30,12 @@ export struct PolicyItem {
     version: int,
 }
 
+export struct PolicyVersionItem {
+    version: int,
+    status: string,
+    rules: string,
+}
+
 export struct OrgItem {
     id: string,
     name: string,
@@ -47,6 +53,8 @@ export struct UserItem {
     username: string,
     class: string,
     parent: string,
+    parent-options: [string],
+    is-admin: bool,
     active: bool,
 }
 
@@ -187,6 +195,7 @@ export component AppWindow inherits Window {
     in-out property <string> mobile-status: "";
     in-out property <[ProfileItem]> profiles: [];
     in-out property <[PolicyItem]> policies: [];
+    in-out property <[PolicyVersionItem]> policy-versions: [];
     in-out property <string> policy-error: "";
     in-out property <string> policy-status: "";
     in-out property <string> policy-name-input: "";
@@ -438,7 +447,7 @@ export component AppWindow inherits Window {
                         for item in root.users: HorizontalLayout {
                             spacing: 8px;
                             Text {
-                                text: item.username + " · " + (item.active ? Strings.status-active : Strings.status-inactive);
+                                text: item.username + " · " + (item.is-admin ? "ADMIN · " : "") + (item.active ? Strings.status-active : Strings.status-inactive);
                                 color: Theme.text;
                                 width: 240px;
                                 vertical-alignment: center;
@@ -448,13 +457,10 @@ export component AppWindow inherits Window {
                                 current-value: item.class;
                                 selected(value) => { root.set-class(item.id, value); }
                             }
-                            parent-entry := LineEdit {
-                                placeholder-text: Strings.parent-label;
-                                text: item.parent;
-                            }
-                            Button {
-                                text: Strings.save-button;
-                                clicked => { root.set-parent(item.id, parent-entry.text); }
+                            parent-choice := ComboBox {
+                                model: item.parent-options;
+                                current-value: item.parent;
+                                selected(value) => { root.set-parent(item.id, value); }
                             }
                             Button {
                                 text: item.active ? Strings.deactivate-button : Strings.activate-button;
@@ -652,6 +658,19 @@ export component AppWindow inherits Window {
                                     text: Strings.create-version-button;
                                     enabled: root.rules-pending > 0 && !root.policy-command-busy;
                                     clicked => { root.create-policy-version(); }
+                                }
+                            }
+                            for version in root.policy-versions: VerticalLayout {
+                                spacing: 3px;
+                                Text {
+                                    text: "v" + version.version + " · " + version.status;
+                                    color: Theme.text;
+                                    font-weight: 700;
+                                }
+                                Text {
+                                    text: version.rules;
+                                    color: Theme.text-dim;
+                                    wrap: word-wrap;
                                 }
                             }
                             for rule[index] in root.pending-rules: HorizontalLayout {
