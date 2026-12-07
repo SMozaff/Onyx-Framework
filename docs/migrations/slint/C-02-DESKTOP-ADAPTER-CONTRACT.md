@@ -116,6 +116,6 @@ The S10 Slint shell uses these eight destinations. This is navigation parity onl
 - Dashboard and Settings details remain D-06-dependent (S11).
 - Live notification behavior remains D-07-dependent (S14).
 - Messaging/connections details remain D-09-dependent (S16).
-- Mission/task list projections are not currently registered; S12 must reconcile the current repositories and approved query contracts before implementing list behavior.
+- Mission/task list projections are not currently registered. S12 implements only the source-confirmed ID lookup, aggregate detail, create, and Task Mark Ready flows; it does not add or simulate a collection/list query.
 - Approval actions must preserve expected version and session actor context; only submitted tasks are reviewable per the migration source.
 - No production cutover, deployment, D1 mutation, or Tauri removal is authorized by this adapter contract.
