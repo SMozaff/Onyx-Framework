@@ -12,7 +12,6 @@ use platform_contracts::CommandEnvelope;
 use platform_kernel::ObjectId;
 
 pub mod adapter;
-pub mod adapter;
 pub mod composition;
 pub mod device;
 
