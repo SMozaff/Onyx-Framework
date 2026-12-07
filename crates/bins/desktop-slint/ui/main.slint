@@ -273,11 +273,13 @@ export component DesktopWindow inherits Window {
                     border-color: #1747FF;
                     border-width: 1px;
                     border-radius: 8px;
-                    padding: 18px;
-                    Text {
-                        text: "Session secured in Rust · organization-scoped runtime · command/query adapter";
-                        color: #E0E5F5;
-                        wrap: word-wrap;
+                    VerticalBox {
+                        padding: 18px;
+                        Text {
+                            text: "Session secured in Rust · organization-scoped runtime · command/query adapter";
+                            color: #E0E5F5;
+                            wrap: word-wrap;
+                        }
                     }
                 }
                 Text {
