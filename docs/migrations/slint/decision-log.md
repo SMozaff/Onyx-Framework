@@ -678,3 +678,17 @@ The latest checked main run [#2538](https://github.com/SMozaff/Onyx-Framework/ac
 - **Blocker handling:** No individual blocker is closed by this decision. Existing statuses and required closure evidence remain in force.
 - **Baseline:** `a2fd0137c8744bfacf929f9ae7d48d8a5d79533a`.
 - **Controlling record:** [Gate 0b owner-directed disposition](GATE-0B-CLOSURE-2026-12-07.md).
+
+
+## S10 — Desktop Slint shell foundation started (2026-12-07)
+
+**Source baseline:** `main` at `98873da47660fd8c4024916a974be4d0b1ca9c7a`.
+
+- Added `docs/migrations/slint/C-02-DESKTOP-ADAPTER-CONTRACT.md`, derived from the current Tauri `MainLayout`, Slint adapter, `AppState` command/query registries, event bus and sync-agent status type.
+- Replaced the login-only Slint window with the S10 application shell structure: eight Tauri-source-confirmed destinations (Overview, Missions, Tasks, Approvals, Messaging, Files, Notifications, Settings), a responsive navigation drawer below 960 px, organization/user context and sync-status presentation.
+- Startup now has an in-window initialization error and retry path. Session restoration still uses the shared `SessionAuthority`; no tokens are exposed to Slint.
+- Added a five-second sync-status poll. Successful snapshots update online/pending/conflict presentation; transient adapter errors retain the last successful snapshot.
+- Operational page implementations remain assigned to S11–S16. This shell does not claim those pages are complete. No new query types, command payloads, event schema, D-06/D-07/D-09 semantics or file-transfer Local routing were invented.
+- LAN discovery is not part of this S10 shell change; PR #546 remains a separate pending integration.
+- **Verification:** not run in this work session, per the owner's instruction to build unfinished implementation before tests. Compile/runtime behavior and platform-specific responsive behavior remain unverified.
+- **Authority boundary:** no deployment, D1 mutation, production cutover, Tauri removal or release is included.
