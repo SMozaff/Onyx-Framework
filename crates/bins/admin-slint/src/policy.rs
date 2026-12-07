@@ -374,6 +374,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn policy_detail_projection_preserves_version_history() {
+        let row = json!({
+            "id": "policy-1",
+            "version": 4,
+            "lifecycle_epoch": 2,
+            "authority_epoch": 3,
+            "state": {
+                "name": "Retention",
+                "status": "Published",
+                "versions": [{
+                    "version_number": 4,
+                    "status": "Published",
+                    "rules": [{"rule_type":"Threshold","key":"retention.days","value":30}]
+                }]
+            }
+        });
+        let policy = to_policy(&row).expect("policy projection");
+        assert_eq!(policy.versions.len(), 1);
+        assert_eq!(policy.versions[0].version_number, 4);
+        assert_eq!(policy.versions[0].status, "Published");
+        assert!(policy.versions[0].rules[0].contains("retention.days"));
+    }
+
+    #[test]
     fn rule_values_parse_as_json_types() {
         assert_eq!(parse_rule_value("true"), Value::Bool(true));
         assert_eq!(parse_rule_value("false"), Value::Bool(false));
