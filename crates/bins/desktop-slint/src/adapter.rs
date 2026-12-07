@@ -16,6 +16,27 @@ use platform_kernel::{ActorContext, ObjectId};
 
 use crate::composition::SlintComposition;
 
+async fn ensure_aggregate_belongs_to_organization(
+    state: &client_composition::app_state::AppState,
+    target_id: ObjectId,
+    organization_id: ObjectId,
+) -> Result<(), String> {
+    let stored_organization = sqlx::query_scalar::<_, Vec<u8>>(
+        "SELECT organization_id FROM aggregates WHERE id = ?",
+    )
+    .bind(target_id.0.to_vec())
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(|error| format!("checking aggregate organization: {error}"))?;
+
+    if let Some(stored_organization) = stored_organization {
+        if stored_organization != organization_id.0.to_vec() {
+            return Err("aggregate belongs to a different organization".to_string());
+        }
+    }
+    Ok(())
+}
+
 /// Thin, session-bound bridge from native Slint screens to client-composition.
 #[derive(Clone)]
 pub struct DesktopCommandQueryAdapter {
@@ -73,6 +94,12 @@ impl DesktopCommandQueryAdapter {
         let summary = self.session().await?;
         Self::validate_command_actor(&envelope, &summary, self.composition.device_id())?;
         let state = self.app_state().await?;
+        ensure_aggregate_belongs_to_organization(
+            &state,
+            envelope.target.id,
+            summary.organization_id,
+        )
+        .await?;
         state
             .command_registry
             .dispatch(envelope)
@@ -86,11 +113,21 @@ impl DesktopCommandQueryAdapter {
         query_type: impl Into<String>,
         target_id: ObjectId,
     ) -> Result<serde_json::Value, String> {
+        let summary = self.session().await?;
         let state = self.app_state().await?;
+        let query_type = query_type.into();
+        if query_type == "ListNotifications" {
+            if target_id != summary.user_id {
+                return Err("ListNotifications is restricted to the active session user".to_string());
+            }
+        } else {
+            ensure_aggregate_belongs_to_organization(&state, target_id, summary.organization_id)
+                .await?;
+        }
         state
             .query_registry
             .dispatch(QueryEnvelope {
-                query_type: query_type.into(),
+                query_type,
                 target_id,
             })
             .await

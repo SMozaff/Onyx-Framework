@@ -707,6 +707,18 @@ mod desktop_login_tests {
             .expect("registered query dispatch");
         assert!(missing.is_null());
 
+        let notifications = adapter
+            .execute_query("ListNotifications", summary.user_id)
+            .await
+            .expect("list the active user's notifications");
+        assert!(notifications["aggregate"]["notifications"].is_array());
+
+        let other_user_notifications = adapter
+            .execute_query("ListNotifications", ObjectId::new_random())
+            .await
+            .expect_err("notification queries must not target another user");
+        assert!(other_user_notifications.contains("active session user"));
+
         let unknown = adapter
             .execute_query("NotARegisteredQuery", ObjectId::new_random())
             .await
