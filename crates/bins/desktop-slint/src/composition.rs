@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use client_composition::app_state::{AppState, AppStateConfig};
 use client_composition::hierarchy_cache::HierarchyCache;
-use platform_kernel::{OrganizationId, ReplicaId};
+use platform_kernel::{ObjectId, OrganizationId, ReplicaId};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use sqlx::SqlitePool;
 use sync_transport::{cloud_relay::CloudRelayTransport, placeholder_types::AuthorityProvider};

@@ -12,7 +12,7 @@ use client_composition::{
     sync_agent::SyncStatus,
 };
 use platform_contracts::CommandEnvelope;
-use platform_kernel::{ActorContext, ObjectId, OrganizationId};
+use platform_kernel::{ActorContext, ObjectId};
 
 use crate::composition::SlintComposition;
 
@@ -174,6 +174,7 @@ impl DesktopCommandQueryAdapter {
 mod tests {
     use super::*;
     use desktop_session::session_authority::SessionSummary;
+    use platform_kernel::OrganizationId;
 
     fn summary() -> SessionSummary {
         SessionSummary {
