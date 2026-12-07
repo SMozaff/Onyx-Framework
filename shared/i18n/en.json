@@ -289,7 +289,6 @@
   "common.ruleKeyToEvaluate": "rule key to evaluate",
   "common.ruleType": "Rule type",
   "common.save": "Save",
-  "common.passwordMinLength": "Password must be at least 8 characters.",
   "common.saved": "Saved.",
   "common.saving": "Saving…",
   "common.search": "Search",
