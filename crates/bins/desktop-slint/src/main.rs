@@ -526,25 +526,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     0,
                     payload,
                 );
-                let value = DesktopCommandQueryAdapter::new(composition)
-                    .execute_command(envelope)
-                    .await?;
+                let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+                let value = adapter.execute_command(envelope).await?;
                 let id_value = value.get("mission_id").cloned()
                     .ok_or_else(|| "CreateMission response did not contain mission_id".to_string())?;
                 let id: ObjectId = serde_json::from_value(id_value)
                     .map_err(|error| format!("invalid mission_id in response: {error}"))?;
-                desktop_views::object_id_wire(id)
+                let loaded = adapter.execute_query("GetMission", id).await
+                    .and_then(decode_loaded_aggregate)?;
+                Ok::<_, String>((desktop_views::object_id_wire(id)?, loaded))
             }.await;
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = weak.upgrade() {
                     ui.set_busy(false);
                     match result {
-                        Ok(id) => {
+                        Ok((id, loaded)) => {
                             ui.set_mission_id_input(id.into());
                             ui.set_mission_name_input("".into());
                             ui.set_mission_description_input("".into());
-                            ui.set_mission_detail_visible(false);
-                            ui.set_mission_detail_message("Mission created. Its ID is ready in the lookup field.".into());
+                            update_mission_view(&ui, Ok(loaded));
                         }
                         Err(error) => ui.set_mission_detail_message(format!("Mission creation failed: {error}").into()),
                     }
