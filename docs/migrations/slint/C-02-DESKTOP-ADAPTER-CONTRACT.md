@@ -59,8 +59,8 @@ Registration does not prove that a UI flow, payload schema, authorization condit
 
 `query-requested(request_id: string, query_type: string, target_id: string)`
 
-- `target_id` must parse as the platform UUID/ObjectId wire format.
-- Host dispatch uses `QueryEnvelope { query_type, target_id }` through `QueryRegistry`.
+- `target_id` is a string containing the canonical Serde wire form of `ObjectId`: a bare JSON array of exactly 16 byte values (for example, `[12,34,...]`). It is not a UUID string. This matches the Tauri frontend's `Id16` definition in `desktop-shell/ui/src/types/onyx.ts`.
+- The Slint host parses the array into `platform_kernel::ObjectId` in Rust, then dispatches `QueryEnvelope { query_type, target_id }` through `QueryRegistry`.
 - Response uses the same `adapter-response` success/error envelope and request correlation as commands.
 
 ### Registered query types
