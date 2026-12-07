@@ -15,6 +15,11 @@ pub struct OrgRow {
 }
 
 #[derive(Deserialize)]
+/// Mirrors the Admin-shell form's minimum password length.
+pub fn valid_admin_password(password: &str) -> bool {
+    password.chars().count() >= 8
+}
+
 pub struct AdminRow {
     pub id: String,
     pub username: String,
@@ -153,6 +158,12 @@ pub async fn set_admin_active(token: &str, admin_id: &str, active: bool) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn admin_password_requires_eight_characters() {
+        assert!(!valid_admin_password("short7"));
+        assert!(valid_admin_password("longpass"));
+    }
 
     #[test]
     fn admin_rows_accept_and_preserve_contact_email() {

@@ -160,6 +160,7 @@ export global Strings {
     in-out property <string> mobile-enforcement-disabled-label;
     in-out property <string> saved-label;
     in-out property <string> version-label;
+    in-out property <string> password-min-length;
 }
 
 component NavButton inherits Rectangle {
@@ -599,7 +600,7 @@ export component AppWindow inherits Window {
                                 }
                                 Button {
                                     text: Strings.create-admin-button;
-                                    enabled: root.selected-org-active && root.org-admin-username != "" && root.org-admin-email != "" && root.org-admin-password.length >= 8 && !root.users-loading;
+                                    enabled: root.selected-org-active && root.org-admin-username != "" && root.org-admin-email != "" && root.org-admin-password != "" && !root.users-loading;
                                     clicked => { root.create-org-admin(admin-username.text, admin-email.text, admin-password.text); }
                                 }
                             }
