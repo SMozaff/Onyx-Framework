@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo update -p serde_json --precise 1.0.157
-          cargo update -p rustix --precise 1.1.6
+          cargo update -p rustix@1.1.5 --precise 1.1.6
           cargo metadata --locked --format-version 1 >/dev/null
       - name: Commit lockfile and remove temporary workflow
         run: |
