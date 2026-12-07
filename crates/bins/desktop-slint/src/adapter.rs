@@ -114,9 +114,7 @@ impl DesktopCommandQueryAdapter {
         let state = self.app_state().await?;
         let query_type = query_type.into();
         if query_type == "ListNotifications" && target_id != summary.user_id {
-            return Err(
-                "ListNotifications is restricted to the active session user".to_string()
-            );
+            return Err("ListNotifications is restricted to the active session user".to_string());
         }
         if query_type != "ListNotifications" {
             ensure_aggregate_belongs_to_organization(&state, target_id, summary.organization_id)
