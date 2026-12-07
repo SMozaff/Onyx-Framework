@@ -61,7 +61,7 @@ export component DesktopWindow inherits Window {
     // adapter-response is JSON containing request_id, ok, and result/error.
     in-out property <string> adapter-response: "";
     callback command-requested(string, string); // request_id, command envelope JSON
-    callback query-requested(string, string, string); // request_id, query type, target UUID
+    callback query-requested(string, string, string); // request_id, query type, canonical 16-byte ObjectId JSON
 
     title: "ONYX Desktop" + build-label;
     width: 1280px;
