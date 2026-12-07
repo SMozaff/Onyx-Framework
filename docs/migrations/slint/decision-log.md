@@ -692,3 +692,38 @@ The latest checked main run [#2538](https://github.com/SMozaff/Onyx-Framework/ac
 - LAN peer discovery is already integrated into the Desktop Slint composition by merged PR #546; this S10 shell change builds on that current-main state.
 - **Verification:** not run in this work session, per the owner's instruction to build unfinished implementation before tests. Compile/runtime behavior and platform-specific responsive behavior remain unverified.
 - **Authority boundary:** no deployment, D1 mutation, production cutover, Tauri removal or release is included.
+
+
+## S11 — Desktop Dashboard and Settings implemented (2026-12-07)
+
+**Source baseline:** current Tauri Desktop UI on main at the S11 implementation start.
+
+- Dashboard source: crates/bins/desktop-shell/ui/src/pages/Dashboard.tsx.
+- Settings source: crates/bins/desktop-shell/ui/src/pages/Settings.tsx.
+- Shared shell sync source: crates/bins/desktop-shell/ui/src/components/Layout/MainLayout.tsx.
+- Slint target: crates/bins/desktop-slint/ui/main.slint.
+
+### Dashboard parity implemented
+
+- Displays the three source-backed Dashboard values: pending outbox count, open conflict count, and sync connectivity.
+- Values come from the S10 five-second get_sync_status adapter poll; no independent metric or invented query was added.
+- Conflict count is visually emphasized when nonzero.
+- Adds the three source-backed quick links: Missions, Tasks and Approvals. In the native shell these change the active destination.
+- No mission/task/approval counts, recent activity, or other projections are fabricated; the current Desktop registry does not expose the required generic list projections in this slice.
+
+### Settings parity implemented
+
+- Account panel displays the current signed-in username and organization context.
+- Displays the existing managed-cloud-service note.
+- Log out invokes the existing host logout callback.
+- Email and SMS remain explicitly unavailable future modules, matching the Tauri source's disabled controls.
+- No theme/language preference controls are added: Q-14 persistence direction is approved, but D-05's exact schema, storage, defaults and corruption fallback remain unresolved.
+- No mutable settings are exposed. Q-07 / D-06 (whether changing settings requires re-authentication) therefore remains unresolved and is not silently decided by this screen. The logout action is session termination, not a settings mutation.
+
+### Boundaries
+
+- No new command/query/event contract or backend endpoint was introduced.
+- Other operational destinations remain placeholders for their assigned S12–S16 stages.
+- This is source-level implementation only. Build, tests, runtime, accessibility and platform checks were not run, per the owner's standing instruction to build unfinished implementation before verification.
+- No deployment, D1 mutation, production cutover, Tauri removal or release is included.
+
