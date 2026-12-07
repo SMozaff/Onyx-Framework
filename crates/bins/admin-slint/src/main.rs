@@ -66,7 +66,6 @@ fn apply_language(ui: &AppWindow, lang: Lang) {
     );
     s.set_saved_label(text(lang, "common.saved").into());
     s.set_version_label(text(lang, "common.version").into());
-    s.set_password_min_length(text(lang, "common.passwordMinLength").into());
     s.set_mobile_save_button(text(lang, "common.save").into());
     s.set_policy_heading(text(lang, "common.policySettings").into());
     s.set_create_policy_button(text(lang, "common.createPolicy").into());
