@@ -411,7 +411,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ui.on_query_requested(move |request_id, query_type, target_id| {
         let request_id = request_id.to_string();
         let query_type = query_type.to_string();
-        let target_id = match ObjectId::from_uuid_str(target_id.as_str()) {
+        let target_id = match desktop_views::parse_object_id_wire(target_id.as_str()) {
             Ok(target_id) => target_id,
             Err(error) => {
                 send_adapter_response(
