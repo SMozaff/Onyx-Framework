@@ -66,3 +66,37 @@ pub async fn put_mobile_access(
     check(response.status())?;
     response.json().await.map_err(|_| UsersError::Failed)
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn valid_policy() -> MobileAccess {
+        MobileAccess {
+            allowed_classes: vec!["staff".into(), "team_leader".into()],
+            version: 3,
+            enforcement_status: "enabled_server_policy".into(),
+        }
+    }
+
+    #[test]
+    fn accepts_a_valid_mobile_access_projection() {
+        assert!(valid_policy().validate().is_ok());
+    }
+
+    #[test]
+    fn rejects_unknown_classes_negative_versions_and_unknown_enforcement_modes() {
+        let mut policy = valid_policy();
+        policy.allowed_classes.push("superuser".into());
+        assert!(policy.validate().is_err());
+
+        let mut policy = valid_policy();
+        policy.version = -1;
+        assert!(policy.validate().is_err());
+
+        let mut policy = valid_policy();
+        policy.enforcement_status = "unknown".into();
+        assert!(policy.validate().is_err());
+    }
+}
