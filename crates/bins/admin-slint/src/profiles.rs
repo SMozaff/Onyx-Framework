@@ -41,13 +41,45 @@ pub struct ProfileForm {
 /// authority; this check provides immediate field-level feedback in Slint.
 pub fn validate_form(form: &ProfileForm) -> Result<(), Vec<&'static str>> {
     let mut missing = Vec::new();
-    if form.owner_id.trim().is_empty() { missing.push("owner_id"); }
-    if form.full_name.trim().is_empty() { missing.push("full_name"); }
-    if form.job_title.as_deref().is_none_or(|value| value.trim().is_empty()) { missing.push("job_title"); }
-    if form.contact_email.as_deref().is_none_or(|value| value.trim().is_empty()) { missing.push("contact_email"); }
-    if form.contact_phone.as_deref().is_none_or(|value| value.trim().is_empty()) { missing.push("contact_phone"); }
-    if form.department.as_deref().is_none_or(|value| value.trim().is_empty()) { missing.push("department"); }
-    if missing.is_empty() { Ok(()) } else { Err(missing) }
+    if form.owner_id.trim().is_empty() {
+        missing.push("owner_id");
+    }
+    if form.full_name.trim().is_empty() {
+        missing.push("full_name");
+    }
+    if form
+        .job_title
+        .as_deref()
+        .is_none_or(|value| value.trim().is_empty())
+    {
+        missing.push("job_title");
+    }
+    if form
+        .contact_email
+        .as_deref()
+        .is_none_or(|value| value.trim().is_empty())
+    {
+        missing.push("contact_email");
+    }
+    if form
+        .contact_phone
+        .as_deref()
+        .is_none_or(|value| value.trim().is_empty())
+    {
+        missing.push("contact_phone");
+    }
+    if form
+        .department
+        .as_deref()
+        .is_none_or(|value| value.trim().is_empty())
+    {
+        missing.push("department");
+    }
+    if missing.is_empty() {
+        Ok(())
+    } else {
+        Err(missing)
+    }
 }
 
 fn client() -> Result<reqwest::Client, UsersError> {
@@ -177,7 +209,6 @@ pub fn save_file(bytes: &[u8], file_name: &str) -> Result<bool, UsersError> {
     std::fs::write(path, bytes).map_err(|_| UsersError::Failed)?;
     Ok(true)
 }
-
 
 #[cfg(test)]
 mod tests {

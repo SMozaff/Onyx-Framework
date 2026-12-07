@@ -434,7 +434,9 @@ fn load_policy_detail(
                         *slot = None;
                     }
                     ui.set_selected_policy_id("".into());
-                    ui.set_policy_versions(ModelRc::new(VecModel::from(Vec::<PolicyVersionItem>::new())));
+                    ui.set_policy_versions(ModelRc::new(VecModel::from(
+                        Vec::<PolicyVersionItem>::new(),
+                    )));
                     ui.set_policy_error(text(lang, "common.noPolicyFound").into());
                 }
                 Ok(policy::PolicyDetail::MissingConcurrency) => {
