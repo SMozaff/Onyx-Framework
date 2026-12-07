@@ -727,3 +727,40 @@ The latest checked main run [#2538](https://github.com/SMozaff/Onyx-Framework/ac
 - This is source-level implementation only. Build, tests, runtime, accessibility and platform checks were not run, per the owner's standing instruction to build unfinished implementation before verification.
 - No deployment, D1 mutation, production cutover, Tauri removal or release is included.
 
+
+
+## S12 — Desktop Missions and Tasks implemented (2026-12-07)
+
+**Source baseline:** Tauri Desktop Missions/Tasks pages and the shared Rust command/query registries on current main at the S12 implementation start.
+
+### Source parity scope
+
+- Missions source: crates/bins/desktop-shell/ui/src/pages/Missions.tsx.
+- Tasks source: crates/bins/desktop-shell/ui/src/pages/Tasks.tsx.
+- Interactive-element inventory: DS-I-010 through DS-I-023 in docs/audits/desktop-ui-ux-forensic-inventory/interactive-elements.csv.
+- Screen structure: DS-05 and DS-06 in docs/audits/desktop-ui-ux-forensic-inventory/screen-structure.md.
+
+### Implemented
+
+- Mission create (name and optional multiline description), ID lookup, aggregate detail, status, description, version/lifecycle/authority epochs and refresh.
+- Task create (title, optional multiline description and optional mission ID), ID lookup, aggregate detail, status, description, version/lifecycle/authority epochs and refresh.
+- Mark Ready is available only when the loaded task status is Draft. The command carries the loaded expected version and the session-derived actor/device/organization context. The screen refreshes the task after a successful command.
+- Newly created mission/task IDs are returned in the existing canonical 16-byte ObjectId JSON-array wire form and are loaded into their detail view.
+- Rust owns typed query response decoding, ObjectId validation, command envelope construction and presentation mapping. Slint receives typed fields/callback values; it does not parse adapter JSON or construct command-envelope JSON.
+- The existing DesktopCommandQueryAdapter remains the dispatch and tenant-isolation boundary. No domain handler is called directly from the UI.
+
+### ID and query contract reconciliation
+
+- The Tauri frontend's Id16 definition is number[] and documents Serde's ObjectId wire shape as a bare JSON array of 16 bytes, not a UUID string. S12 uses that canonical wire representation for editable lookup/parent IDs.
+- Corrected the generic Slint query callback to parse that canonical JSON-array form into ObjectId in Rust. Corrected C-02 §3 accordingly; the prior UUID-string wording did not match the Tauri Id16/Serde contract.
+- Q-16's display-only Latin-digit decision is not used to rewrite IDs. No hex/UUID display format or byte-order conversion is introduced. The separate 16-byte-ID open item remains an exception; this stage preserves the existing source wire contract.
+- The current QueryRegistry supports GetMission/GetTask aggregate-by-ID only. It has no mission/task list, search, filter or paging projection. The Slint screens therefore implement lookup/detail and do not invent a collection query or fake list.
+
+### Explicit boundaries
+
+- Mission/task command payloads and actions mirror the current Tauri pages: CreateMission, CreateTask and MarkReady. No additional lifecycle actions were invented.
+- Optional Task mission ID behavior matches the Tauri page: an omitted value uses a new random ObjectId; a supplied value must parse as the canonical 16-byte JSON array.
+- No new query type, backend route, database schema, event schema or persistence behavior was added.
+- Build, tests, runtime, accessibility and platform checks were not run, per the owner's standing instruction to complete implementation before verification.
+- No deployment, D1 mutation, production cutover, Tauri removal or release is included.
+
