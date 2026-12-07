@@ -24,6 +24,7 @@ impl MobileAccess {
             "staff",
         ];
         if self.version < 0
+            || self.version > i64::from(i32::MAX)
             || self
                 .allowed_classes
                 .iter()
@@ -123,6 +124,10 @@ mod tests {
 
         let mut policy = valid_policy();
         policy.version = -1;
+        assert!(policy.validate().is_err());
+
+        let mut policy = valid_policy();
+        policy.version = i64::from(i32::MAX) + 1;
         assert!(policy.validate().is_err());
 
         let mut policy = valid_policy();
