@@ -368,11 +368,8 @@ export component DesktopWindow inherits Window {
                         padding: 18px;
                         spacing: 10px;
                         Text { text: "Notification channels"; color: #F2F5FC; font-size: 18px; }
-                        Text { text: "Email"; color: #E0E5F5; }
-                        Text { text: "Future module, not yet active"; color: #59657A; font-size: 11px; }
-                        Rectangle { height: 1px; background: #1747FF; }
-                        Text { text: "SMS"; color: #E0E5F5; }
-                        Text { text: "Future module, not yet active"; color: #59657A; font-size: 11px; }
+                        Button { text: "Email — Future module, not yet active"; enabled: false; }
+                        Button { text: "SMS — Future module, not yet active"; enabled: false; }
                     }
                 }
                 Text {
