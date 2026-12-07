@@ -598,6 +598,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let task_create_state = Arc::clone(&composition);
     let task_create_handle = runtime.handle().clone();
     let task_create_weak = ui.as_weak();
+    let task_create_detail = Arc::clone(&task_detail_state);
     ui.on_task_create_requested(move |title, description, mission_id_raw| {
         let title = title.to_string();
         let description = description.to_string();
@@ -633,6 +634,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ui.set_task_detail_message("Creating task…".into());
         }
         let weak = task_create_weak.clone();
+        let detail_state = Arc::clone(&task_create_detail);
         task_create_handle.spawn(async move {
             let result = async {
                 let summary = composition.current_summary().await
@@ -654,25 +656,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     0,
                     payload,
                 );
-                let value = DesktopCommandQueryAdapter::new(composition)
-                    .execute_command(envelope)
-                    .await?;
+                let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+                let value = adapter.execute_command(envelope).await?;
                 let id_value = value.get("task_id").cloned()
                     .ok_or_else(|| "CreateTask response did not contain task_id".to_string())?;
                 let id: ObjectId = serde_json::from_value(id_value)
                     .map_err(|error| format!("invalid task_id in response: {error}"))?;
-                desktop_views::object_id_wire(id)
+                let loaded = adapter.execute_query("GetTask", id).await
+                    .and_then(decode_loaded_aggregate)?;
+                Ok::<_, String>((desktop_views::object_id_wire(id)?, id, loaded))
             }.await;
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = weak.upgrade() {
                     ui.set_busy(false);
                     match result {
-                        Ok(id) => {
-                            ui.set_task_id_input(id.into());
+                        Ok((wire_id, id, loaded)) => {
+                            ui.set_task_id_input(wire_id.into());
                             ui.set_task_title_input("".into());
                             ui.set_task_description_input("".into());
-                            ui.set_task_detail_visible(false);
-                            ui.set_task_detail_message("Task created. Its ID is ready in the lookup field.".into());
+                            update_task_view(&ui, &detail_state, id, Ok(loaded));
                         }
                         Err(error) => ui.set_task_detail_message(format!("Task creation failed: {error}").into()),
                     }
