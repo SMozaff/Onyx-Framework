@@ -702,7 +702,7 @@ export component AppWindow inherits Window {
                             }
                             Button {
                                 text: Strings.create-policy-button;
-                                enabled: root.policy-name-input != "" && !root.policy-command-busy;
+                                enabled: root.policy-name-input != "" && !root.policy-command-busy && !root.users-loading;
                                 clicked => { root.create-policy(root.policy-name-input); }
                             }
                         }
