@@ -2264,6 +2264,7 @@ dependencies = [
  "desktop-session",
  "futures-util",
  "keyring-core",
+ "lan-discovery",
  "platform-contracts",
  "platform-kernel",
  "relay-websocket-adapter",
@@ -4830,6 +4831,7 @@ dependencies = [
  "socket2 0.5.10",
  "sync-transport",
  "tokio",
+ "tokio-util",
  "tracing",
  "uuid",
 ]

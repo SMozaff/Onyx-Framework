@@ -379,13 +379,8 @@ impl SlintComposition {
             }
         };
 
-        let local_discovery = match LanDiscovery::start(
-            self.replica,
-            org,
-            3000,
-            hostname_or_none(),
-        )
-        .await
+        let local_discovery = match LanDiscovery::start(self.replica, org, 3000, hostname_or_none())
+            .await
         {
             Ok(discovery) => Some(Arc::new(discovery) as Arc<dyn sync_transport::Discovery>),
             Err(error) => {
