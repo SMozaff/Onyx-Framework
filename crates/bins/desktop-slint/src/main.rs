@@ -6,13 +6,43 @@
 
 use std::sync::Arc;
 
+use adapter::DesktopCommandQueryAdapter;
 use composition::{LoginFailure, PasswordFailure};
+use platform_contracts::CommandEnvelope;
+use platform_kernel::ObjectId;
 
+pub mod adapter;
 pub mod adapter;
 pub mod composition;
 pub mod device;
 
 slint::include_modules!();
+
+fn send_adapter_response(
+    weak: slint::Weak<DesktopWindow>,
+    request_id: String,
+    result: Result<serde_json::Value, String>,
+) {
+    let response = match result {
+        Ok(value) => serde_json::json!({
+            "request_id": request_id,
+            "ok": true,
+            "result": value,
+        }),
+        Err(error) => serde_json::json!({
+            "request_id": request_id,
+            "ok": false,
+            "error": error,
+        }),
+    };
+    let serialized = serde_json::to_string(&response)
+        .unwrap_or_else(|error| format!(r#"{{"ok":false,"error":"response serialization failed: {error}"}}"#));
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(ui) = weak.upgrade() {
+            ui.set_adapter_response(serialized.into());
+        }
+    });
+}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -143,6 +173,59 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             });
+        });
+    });
+
+    // Generic host bridge used by operational Slint screens. Responses carry
+    // the caller's request ID so concurrent screen requests can be correlated.
+    let command_adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+    let command_handle = runtime.handle().clone();
+    let command_weak = ui.as_weak();
+    ui.on_command_requested(move |request_id, envelope_json| {
+        let request_id = request_id.to_string();
+        let envelope = match serde_json::from_str::<CommandEnvelope<serde_json::Value>>(
+            envelope_json.as_str(),
+        ) {
+            Ok(envelope) => envelope,
+            Err(error) => {
+                send_adapter_response(
+                    command_weak.clone(),
+                    request_id,
+                    Err(format!("invalid command envelope: {error}")),
+                );
+                return;
+            }
+        };
+        let adapter = command_adapter.clone();
+        let weak = command_weak.clone();
+        command_handle.spawn(async move {
+            let result = adapter.execute_command(envelope).await;
+            send_adapter_response(weak, request_id, result);
+        });
+    });
+
+    let query_adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+    let query_handle = runtime.handle().clone();
+    let query_weak = ui.as_weak();
+    ui.on_query_requested(move |request_id, query_type, target_id| {
+        let request_id = request_id.to_string();
+        let query_type = query_type.to_string();
+        let target_id = match ObjectId::from_uuid_str(target_id.as_str()) {
+            Ok(target_id) => target_id,
+            Err(error) => {
+                send_adapter_response(
+                    query_weak.clone(),
+                    request_id,
+                    Err(format!("invalid query target ID: {error}")),
+                );
+                return;
+            }
+        };
+        let adapter = query_adapter.clone();
+        let weak = query_weak.clone();
+        query_handle.spawn(async move {
+            let result = adapter.execute_query(query_type, target_id).await;
+            send_adapter_response(weak, request_id, result);
         });
     });
 

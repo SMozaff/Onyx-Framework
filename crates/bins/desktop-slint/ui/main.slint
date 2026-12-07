@@ -15,6 +15,11 @@ export component DesktopWindow inherits Window {
     callback login-requested(string, string, string);
     callback change-password-requested(string, string);
     callback logout-requested();
+    // Operational screens send canonical JSON envelopes through the Rust host.
+    // adapter-response is JSON containing request_id, ok, and result/error.
+    in-out property <string> adapter-response: "";
+    callback command-requested(string, string); // request_id, command envelope JSON
+    callback query-requested(string, string, string); // request_id, query type, target UUID
 
     title: "ONYX Desktop — Feasibility" + build-label;
     width: 720px;
