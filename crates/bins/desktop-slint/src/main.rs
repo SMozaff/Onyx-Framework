@@ -739,7 +739,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_busy(false);
                     match result {
                         Ok(view) => {
-                            update_task_view(&ui, &task_state, target_id, view);
+                            update_task_view(&ui, &task_state, target_id, Ok(view));
                             ui.set_task_detail_message("Task updated.".into());
                         }
                         Err(error) => ui.set_task_detail_message(
