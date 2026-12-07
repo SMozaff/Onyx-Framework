@@ -36,25 +36,23 @@ Out of scope for this documentation audit: application implementation, database/
 
 ### Major risks and critical blockers
 
-1. Gate 0b has not been signed; production migration implementation is prohibited until the formal gate is satisfied.
-2. B-01 C-01/C-03/C-09 artifacts remain drafts or incompletely approved/frozen.
-3. Security/license CI failure recorded in B-01 evidence requires a security/policy-owner disposition and a fresh green required-check run; do not weaken the policy.
-4. P-01 real keyring/device and two-host coexistence evidence is incomplete.
-5. Persian translation quality review and manual IME/RTL/accessibility evidence are outstanding.
-6. File-transfer route selection cadence is now clarified as per file, but the exact Local transport semantics remain unresolved across source documents.
-7. Backend O-1–O-6 decisions are recorded under delegated authority; they are not six fresh owner questions, but they must not be misrepresented as direct owner-approved decisions.
-8. The referenced governing BOUND plan and Phase 0.5 localization decision file are missing at their documented repository paths; their contents/authority cannot be independently checked.
+ 1. Security/license CI failure recorded in B-01 evidence requires a security/policy-owner disposition and a fresh green required-check run; do not weaken the policy.
+ 2. P-01 real keyring/device and two-host coexistence evidence is incomplete.
+ 3. Persian translation quality review and manual IME/RTL/accessibility evidence are outstanding. File-transfer route selection cadence is now clarified as per file, but the exact Local transport semantics remain unresolved across source documents.
+ 4. Backend O-1–O-6 decisions are recorded under delegated authority; they are not six fresh owner questions, but they must not be misrepresented as direct owner-approved decisions.
+ 5. The referenced governing BOUND plan and Phase 0.5 localization decision file are missing at their documented repository paths; their contents/authority cannot be independently checked.
 
 ### Next actions
 
-1. Keep Gate 0b blocked; reconcile every gate blocker against current evidence and preserve the formal approval requirements.
-2. Update stale backend and P-01 status statements with dated amendments.
-3. Resolve the remaining Local route transport/relay/P2P scope from source evidence or an explicit owner decision.
-4. Obtain Persian-speaker review and the required manual/device evidence.
-5. Complete B-01 contract approvals, source baseline and CI/security disposition.
-6. Obtain signed Contract Freeze v1 with exact baseline, accepted evidence, frozen contract versions, fallbacks, approver/date and scoped authorization before any production implementation.
-7. Restore or locate the authoritative BOUND plan and Phase 0.5 localization decision record, or obtain approval to update their dangling references.
-8. Continue to consult this record before asking the owner to repeat a decision.
+
+
+ 1.Update stale backend and P-01 status statements with dated amendments.
+2. Resolve the remaining Local route transport/relay/P2P scope from source evidence or an explicit owner decision.
+3. Obtain Persian-speaker review and the required manual/device evidence.
+4. Complete B-01 contract approvals, source baseline and CI/security disposition.
+5. Obtain signed Contract Freeze v1 with exact baseline, accepted evidence, frozen contract versions, fallbacks, approver/date and scoped authorization before any production implementation.
+6. Restore or locate the authoritative BOUND plan and Phase 0.5 localization decision record, or obtain approval to update their dangling references.
+7. Continue to consult this record before asking the owner to repeat a decision.
 
 ## 2. Documentation governance and authority model
 

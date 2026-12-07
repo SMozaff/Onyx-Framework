@@ -3,7 +3,7 @@ name = "desktop-slint"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
-description = "ONYX Desktop Slint host feasibility spike; not a production replacement for desktop-shell."
+description = "ONYX native Slint desktop host and command/query adapter."
 
 [[bin]]
 name = "desktop-slint"
@@ -23,6 +23,7 @@ reqwest = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
 platform-kernel = { workspace = true }
+platform-contracts = { workspace = true }
 futures-util = { workspace = true }
 tokio-tungstenite = { workspace = true }
 uuid = { workspace = true }
