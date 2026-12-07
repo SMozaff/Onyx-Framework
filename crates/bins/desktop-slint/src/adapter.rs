@@ -193,9 +193,9 @@ mod tests {
         target_organization_id: OrganizationId,
     ) -> CommandEnvelope<serde_json::Value> {
         use platform_kernel::{
-            ActorContext, AuthorityEpoch, AuthorityProof, AuthorityScope, CommandId,
-            CorrelationId, DomainObjectRef, LifecycleEpoch, ObjectVersion, OperationId,
-            ProofType, SchemaVersion, Timestamp, VectorClock,
+            ActorContext, AuthorityEpoch, AuthorityProof, AuthorityScope, CommandId, CorrelationId,
+            DomainObjectRef, LifecycleEpoch, ObjectVersion, OperationId, ProofType, SchemaVersion,
+            Timestamp, VectorClock,
         };
         CommandEnvelope {
             command_id: CommandId::new_random(),
@@ -246,18 +246,56 @@ mod tests {
             device,
             summary.organization_id,
         );
-        assert!(DesktopCommandQueryAdapter::validate_command_actor(&valid, &summary, device).is_ok());
+        assert!(
+            DesktopCommandQueryAdapter::validate_command_actor(&valid, &summary, device).is_ok()
+        );
 
-        let wrong_user = envelope(ObjectId([9; 16]), summary.organization_id, device, summary.organization_id);
-        assert!(DesktopCommandQueryAdapter::validate_command_actor(&wrong_user, &summary, device).is_err());
+        let wrong_user = envelope(
+            ObjectId([9; 16]),
+            summary.organization_id,
+            device,
+            summary.organization_id,
+        );
+        assert!(
+            DesktopCommandQueryAdapter::validate_command_actor(&wrong_user, &summary, device)
+                .is_err()
+        );
 
-        let wrong_org = envelope(summary.user_id, ObjectId([8; 16]), device, summary.organization_id);
-        assert!(DesktopCommandQueryAdapter::validate_command_actor(&wrong_org, &summary, device).is_err());
+        let wrong_org = envelope(
+            summary.user_id,
+            ObjectId([8; 16]),
+            device,
+            summary.organization_id,
+        );
+        assert!(
+            DesktopCommandQueryAdapter::validate_command_actor(&wrong_org, &summary, device)
+                .is_err()
+        );
 
-        let wrong_device = envelope(summary.user_id, summary.organization_id, ObjectId([7; 16]), summary.organization_id);
-        assert!(DesktopCommandQueryAdapter::validate_command_actor(&wrong_device, &summary, device).is_err());
+        let wrong_device = envelope(
+            summary.user_id,
+            summary.organization_id,
+            ObjectId([7; 16]),
+            summary.organization_id,
+        );
+        assert!(DesktopCommandQueryAdapter::validate_command_actor(
+            &wrong_device,
+            &summary,
+            device
+        )
+        .is_err());
 
-        let wrong_target_tenant = envelope(summary.user_id, summary.organization_id, device, ObjectId([6; 16]));
-        assert!(DesktopCommandQueryAdapter::validate_command_actor(&wrong_target_tenant, &summary, device).is_err());
+        let wrong_target_tenant = envelope(
+            summary.user_id,
+            summary.organization_id,
+            device,
+            ObjectId([6; 16]),
+        );
+        assert!(DesktopCommandQueryAdapter::validate_command_actor(
+            &wrong_target_tenant,
+            &summary,
+            device
+        )
+        .is_err());
     }
 }

@@ -212,7 +212,11 @@ impl SlintComposition {
             Ok(Some(stored)) => {
                 if let Some(summary) = self.session.restore(stored).await {
                     if let Some(token) = self.session.current_access_token().await {
-                        if let Err(error) = self.hierarchy_cache.refresh(&summary.server_address, &token).await {
+                        if let Err(error) = self
+                            .hierarchy_cache
+                            .refresh(&summary.server_address, &token)
+                            .await
+                        {
                             tracing::warn!(error = %error, "failed to refresh approval-authority cache after session restore; owner-gated commands remain denied");
                         }
                     }
@@ -273,7 +277,11 @@ impl SlintComposition {
         }
         let summary = outcome.summary;
         if let Some(token) = self.session.current_access_token().await {
-            if let Err(error) = self.hierarchy_cache.refresh(&summary.server_address, &token).await {
+            if let Err(error) = self
+                .hierarchy_cache
+                .refresh(&summary.server_address, &token)
+                .await
+            {
                 tracing::warn!(error = %error, "failed to refresh approval-authority cache after login; owner-gated commands remain denied");
             }
         }
@@ -394,10 +402,7 @@ impl SlintComposition {
                 let state = Arc::new(state);
                 let agent = Arc::clone(&state.sync_agent);
                 let task = tokio::spawn(async move { agent.run().await });
-                *self.outbox.lock().await = Some(OutboxRuntime {
-                    state,
-                    task,
-                });
+                *self.outbox.lock().await = Some(OutboxRuntime { state, task });
             }
             Err(e) => tracing::warn!(error = %e, "outbox not started"),
         }
