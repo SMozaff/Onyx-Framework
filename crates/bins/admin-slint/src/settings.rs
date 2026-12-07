@@ -14,6 +14,30 @@ pub struct MobileAccess {
     pub enforcement_status: String,
 }
 
+impl MobileAccess {
+    fn validate(&self) -> Result<(), UsersError> {
+        const CLASSES: [&str; 5] = [
+            "top_level_manager",
+            "senior_manager",
+            "team_leader",
+            "supervisor",
+            "staff",
+        ];
+        if self.version < 0
+            || self.allowed_classes.iter().any(|class| !CLASSES.contains(&class.as_str()))
+            || !matches!(
+                self.enforcement_status.as_str(),
+                "disabled_untrusted_client_type"
+                    | "enabled_attested_client"
+                    | "enabled_server_policy"
+            )
+        {
+            return Err(UsersError::Failed);
+        }
+        Ok(())
+    }
+}
+
 #[derive(Serialize)]
 struct SaveBody<'a> {
     allowed_classes: &'a [String],
@@ -45,7 +69,9 @@ pub async fn get_mobile_access(token: &str) -> Result<MobileAccess, UsersError> 
         .await
         .map_err(|_| UsersError::Failed)?;
     check(response.status())?;
-    response.json().await.map_err(|_| UsersError::Failed)
+    let policy: MobileAccess = response.json().await.map_err(|_| UsersError::Failed)?;
+    policy.validate()?;
+    Ok(policy)
 }
 
 pub async fn put_mobile_access(
@@ -64,7 +90,9 @@ pub async fn put_mobile_access(
         .await
         .map_err(|_| UsersError::Failed)?;
     check(response.status())?;
-    response.json().await.map_err(|_| UsersError::Failed)
+    let policy: MobileAccess = response.json().await.map_err(|_| UsersError::Failed)?;
+    policy.validate()?;
+    Ok(policy)
 }
 
 

@@ -69,6 +69,24 @@ fn map_status(status: reqwest::StatusCode) -> Result<(), UsersError> {
     }
 }
 
+/// Human-readable parent option that still carries the UUID needed by the Worker.
+pub fn parent_display_label(username: &str, id: &str) -> String {
+    format!("{username} · {id}")
+}
+
+/// Extracts the UUID suffix from a displayed parent option. Empty clears the
+/// assignment; malformed labels are rejected rather than sent.
+pub fn parent_id_from_display(value: &str) -> Option<String> {
+    let value = value.trim();
+    if value.is_empty() {
+        return None;
+    }
+    value
+        .rsplit_once(" · ")
+        .map(|(_, id)| id.trim().to_string())
+        .filter(|id| !id.is_empty())
+}
+
 pub async fn list_users(access_token: &str) -> Result<Vec<UserRow>, UsersError> {
     let response = client()?
         .get(format!("{API_BASE}/api/admin/users"))
@@ -151,6 +169,15 @@ pub async fn set_active(access_token: &str, user_id: &str, active: bool) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parent_labels_round_trip_without_exposing_raw_ids_in_the_picker() {
+        let label = parent_display_label("Ada", "user-uuid");
+        assert_eq!(label, "Ada · user-uuid");
+        assert_eq!(parent_id_from_display(&label).as_deref(), Some("user-uuid"));
+        assert_eq!(parent_id_from_display(""), None);
+        assert_eq!(parent_id_from_display("invalid"), None);
+    }
 
     #[test]
     fn status_mapping_distinguishes_forbidden_from_other_failures() {

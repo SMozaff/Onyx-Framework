@@ -58,7 +58,12 @@ fn apply_language(ui: &AppWindow, lang: Lang) {
     s.set_create_admin_button(text(lang, "common.createOrganizationAdmin").into());
     s.set_organization_label(text(lang, "common.organizations").into());
     s.set_admins_heading(text(lang, "common.organizationAdmins").into());
-    s.set_mobile_heading(text(lang, "nav.settings").into());
+    s.set_mobile_heading(text(lang, "common.mobileAccess").into());
+    s.set_mobile_description(text(lang, "settings.mobileAccessPolicyDescription").into());
+    s.set_mobile_scope(text(lang, "settings.mobileAccessPolicyScope").into());
+    s.set_mobile_enforcement_disabled_label(text(lang, "settings.mobileAccessEnforcementDisabled").into());
+    s.set_saved_label(text(lang, "common.saved").into());
+    s.set_version_label(text(lang, "common.version").into());
     s.set_mobile_save_button(text(lang, "common.save").into());
     s.set_policy_heading(text(lang, "common.policySettings").into());
     s.set_create_policy_button(text(lang, "common.createPolicy").into());
@@ -95,6 +100,16 @@ fn apply_language(ui: &AppWindow, lang: Lang) {
     s.set_show_details(text(lang, "common.showDetails").into());
     s.set_hide_details(text(lang, "common.hideDetails").into());
     s.set_remove_rule(text(lang, "settings.removeRule").into());
+    s.set_confirm_label(text(lang, "common.confirm").into());
+    s.set_cancel_label(text(lang, "common.cancel").into());
+    s.set_confirm_org_activate(text(lang, "common.confirmActivateOrganization").into());
+    s.set_confirm_org_deactivate(text(lang, "common.confirmDeactivateOrganization").into());
+    s.set_confirm_admin_deactivate(text(lang, "common.confirmDeactivateOrganizationAdmin").into());
+    s.set_organization_inactive(text(lang, "common.organizationInactive").into());
+    s.set_no_org_admins(text(lang, "common.noOrganizationAdminsYet").into());
+    s.set_no_legal_holds(text(lang, "common.noData").into());
+    s.set_no_versions(text(lang, "common.noVersionsYet").into());
+    s.set_admin_label(text(lang, "common.admin").into());
     s.set_confirm_label(text(lang, "common.confirm").into());
     s.set_cancel_label(text(lang, "common.cancel").into());
     s.set_confirm_org_activate(text(lang, "common.confirmActivateOrganization").into());
@@ -342,7 +357,10 @@ fn load_mobile_access(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: 
             let Some(ui) = weak.upgrade() else { return };
             match result {
                 Ok(policy) => apply_mobile_access(&ui, &policy),
-                Err(error) => show_error(&ui, lang, error),
+                Err(error) => {
+                    ui.set_mobile_load_failed(true);
+                    ui.set_mobile_error(error_message(lang, error).into());
+                }
             }
         },
     );
@@ -357,6 +375,8 @@ fn apply_mobile_access(ui: &AppWindow, policy: &settings::MobileAccess) {
     ui.set_mobile_staff(has("staff"));
     ui.set_mobile_version(policy.version as i32);
     ui.set_mobile_status(policy.enforcement_status.clone().into());
+    ui.set_mobile_load_failed(false);
+    ui.set_mobile_saved(false);
 }
 
 /// Organization of the signed-in admin; policy calls are scoped to it.
@@ -1386,8 +1406,15 @@ fn main() -> Result<(), slint::PlatformError> {
             move |weak, _session, lang, result| {
                 let Some(ui) = weak.upgrade() else { return };
                 match result {
-                    Ok(policy) => apply_mobile_access(&ui, &policy),
-                    Err(error) => show_error(&ui, lang, error),
+                    Ok(policy) => {
+                        apply_mobile_access(&ui, &policy);
+                        ui.set_mobile_error("".into());
+                        ui.set_mobile_saved(true);
+                    }
+                    Err(error) => {
+                        ui.set_mobile_error(error_message(lang, error).into());
+                        load_mobile_access(weak.clone(), session.clone(), lang);
+                    }
                 }
             },
         );

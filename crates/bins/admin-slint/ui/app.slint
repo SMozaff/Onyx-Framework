@@ -45,6 +45,7 @@ export struct OrgItem {
 export struct AdminItem {
     id: string,
     username: string,
+    email: string,
     active: bool,
 }
 
@@ -144,6 +145,21 @@ export global Strings {
     in-out property <string> show-details;
     in-out property <string> hide-details;
     in-out property <string> remove-rule;
+    in-out property <string> confirm-label;
+    in-out property <string> cancel-label;
+    in-out property <string> confirm-org-activate;
+    in-out property <string> confirm-org-deactivate;
+    in-out property <string> confirm-admin-deactivate;
+    in-out property <string> organization-inactive;
+    in-out property <string> no-org-admins;
+    in-out property <string> no-legal-holds;
+    in-out property <string> no-versions;
+    in-out property <string> admin-label;
+    in-out property <string> mobile-description;
+    in-out property <string> mobile-scope;
+    in-out property <string> mobile-enforcement-disabled-label;
+    in-out property <string> saved-label;
+    in-out property <string> version-label;
 }
 
 component NavButton inherits Rectangle {
@@ -182,6 +198,8 @@ export component AppWindow inherits Window {
     in-out property <string> signed-in-as: "";
     in-out property <[UserItem]> users: [];
     in-out property <string> users-error: "";
+    in-out property <string> org-error: "";
+    in-out property <string> profiles-error: "";
     in-out property <bool> users-loading: false;
     in-out property <string> create-user-username: "";
     in-out property <string> create-user-email: "";
@@ -193,6 +211,9 @@ export component AppWindow inherits Window {
     in-out property <bool> mobile-staff: false;
     in-out property <int> mobile-version: 0;
     in-out property <string> mobile-status: "";
+    in-out property <string> mobile-error: "";
+    in-out property <bool> mobile-load-failed: false;
+    in-out property <bool> mobile-saved: false;
     in-out property <[ProfileItem]> profiles: [];
     in-out property <[PolicyItem]> policies: [];
     in-out property <[PolicyVersionItem]> policy-versions: [];
@@ -453,7 +474,7 @@ export component AppWindow inherits Window {
                         for item in root.users: HorizontalLayout {
                             spacing: 8px;
                             Text {
-                                text: item.username + " · " + (item.is-admin ? "ADMIN · " : "") + (item.active ? Strings.status-active : Strings.status-inactive);
+                                text: item.username + " · " + (item.is-admin ? Strings.admin-label + " · " : "") + (item.active ? Strings.status-active : Strings.status-inactive);
                                 color: Theme.text;
                                 width: 240px;
                                 vertical-alignment: center;
@@ -519,9 +540,13 @@ export component AppWindow inherits Window {
                         }
                         if root.org-confirm-visible: HorizontalLayout {
                             spacing: 8px;
-                            Text { text: "Confirm organization status change?"; color: Theme.text; }
+                            Text {
+                                text: root.pending-org-active ? Strings.confirm-org-activate : Strings.confirm-org-deactivate;
+                                color: Theme.text;
+                                wrap: word-wrap;
+                            }
                             Button {
-                                text: "Confirm";
+                                text: Strings.confirm-label;
                                 clicked => {
                                     root.toggle-org(root.pending-org-id, root.pending-org-active);
                                     root.org-confirm-visible = false;
@@ -529,7 +554,7 @@ export component AppWindow inherits Window {
                                 }
                             }
                             Button {
-                                text: "Cancel";
+                                text: Strings.cancel-label;
                                 clicked => { root.org-confirm-visible = false; root.pending-org-id = ""; }
                             }
                         }
@@ -564,7 +589,7 @@ export component AppWindow inherits Window {
                             for admin in root.org-admins: HorizontalLayout {
                                 spacing: 8px;
                                 Text {
-                                    text: admin.username + " · " + (admin.active ? Strings.status-active : Strings.status-inactive);
+                                    text: admin.username + (admin.email != "" ? " · " + admin.email : "") + " · " + (admin.active ? Strings.status-active : Strings.status-inactive);
                                     color: Theme.text;
                                     width: 260px;
                                     vertical-alignment: center;
@@ -573,15 +598,23 @@ export component AppWindow inherits Window {
                                     text: admin.active ? Strings.deactivate-button : Strings.activate-button;
                                     enabled: !root.users-loading;
                                     clicked => {
-                                        root.pending-admin-id = admin.id;
-                                        root.pending-admin-active = !admin.active;
-                                        root.admin-confirm-visible = true;
+                                        if (admin.active) {
+                                            root.pending-admin-id = admin.id;
+                                            root.pending-admin-active = false;
+                                            root.admin-confirm-visible = true;
+                                        } else {
+                                            root.toggle-admin(admin.id, true);
+                                        }
                                     }
                                 }
                             }
+                            if root.org-admins.length == 0: Text {
+                                text: Strings.no-org-admins;
+                                color: Theme.text-dim;
+                            }
                             if root.admin-confirm-visible: HorizontalLayout {
                                 spacing: 8px;
-                                Text { text: "Confirm organization-admin status change?"; color: Theme.text; }
+                                Text { text: Strings.confirm-admin-deactivate; color: Theme.text; wrap: word-wrap; }
                                 Button {
                                     text: "Confirm";
                                     clicked => {
@@ -605,18 +638,28 @@ export component AppWindow inherits Window {
                             font-size: 18px;
                             font-weight: 700;
                         }
-                        Text {
-                            text: root.mobile-status;
-                            color: Theme.text-dim;
+                        Text { text: Strings.mobile-description; color: Theme.text-dim; wrap: word-wrap; }
+                        Text { text: Strings.mobile-scope; color: Theme.text-dim; wrap: word-wrap; }
+                        Text { text: Strings.version-label + " " + root.mobile-version; color: Theme.text-dim; }
+                        if root.mobile-status == "disabled_untrusted_client_type": Text {
+                            text: Strings.mobile-enforcement-disabled-label;
+                            color: Theme.danger;
+                            wrap: word-wrap;
                         }
-                        CheckBox { text: "top_level_manager"; checked: root.mobile-top; toggled => { root.mobile-top = self.checked; } }
-                        CheckBox { text: "senior_manager"; checked: root.mobile-senior; toggled => { root.mobile-senior = self.checked; } }
-                        CheckBox { text: "team_leader"; checked: root.mobile-team; toggled => { root.mobile-team = self.checked; } }
-                        CheckBox { text: "supervisor"; checked: root.mobile-supervisor; toggled => { root.mobile-supervisor = self.checked; } }
-                        CheckBox { text: "staff"; checked: root.mobile-staff; toggled => { root.mobile-staff = self.checked; } }
+                        if root.mobile-error != "": Text {
+                            text: root.mobile-error;
+                            color: Theme.danger;
+                            wrap: word-wrap;
+                        }
+                        if root.mobile-saved: Text { text: Strings.saved-label; color: Theme.text-dim; }
+                        CheckBox { text: "top_level_manager"; checked: root.mobile-top; enabled: !root.mobile-load-failed && !root.users-loading; toggled => { root.mobile-top = self.checked; root.mobile-saved = false; } }
+                        CheckBox { text: "senior_manager"; checked: root.mobile-senior; enabled: !root.mobile-load-failed && !root.users-loading; toggled => { root.mobile-senior = self.checked; root.mobile-saved = false; } }
+                        CheckBox { text: "team_leader"; checked: root.mobile-team; enabled: !root.mobile-load-failed && !root.users-loading; toggled => { root.mobile-team = self.checked; root.mobile-saved = false; } }
+                        CheckBox { text: "supervisor"; checked: root.mobile-supervisor; enabled: !root.mobile-load-failed && !root.users-loading; toggled => { root.mobile-supervisor = self.checked; root.mobile-saved = false; } }
+                        CheckBox { text: "staff"; checked: root.mobile-staff; enabled: !root.mobile-load-failed && !root.users-loading; toggled => { root.mobile-staff = self.checked; root.mobile-saved = false; } }
                         Button {
                             text: Strings.mobile-save-button;
-                            enabled: !root.users-loading;
+                            enabled: !root.users-loading && !root.mobile-load-failed;
                             clicked => {
                                 root.save-mobile-access(root.mobile-top, root.mobile-senior, root.mobile-team, root.mobile-supervisor, root.mobile-staff);
                             }
@@ -706,6 +749,10 @@ export component AppWindow inherits Window {
                                     clicked => { root.create-policy-version(); }
                                 }
                             }
+                            if root.policy-versions.length == 0: Text {
+                                text: Strings.no-versions;
+                                color: Theme.text-dim;
+                            }
                             for version in root.policy-versions: VerticalLayout {
                                 spacing: 3px;
                                 Text {
@@ -774,6 +821,10 @@ export component AppWindow inherits Window {
                         }
                         Text {
                             text: root.legal-hold-error;
+                            color: Theme.text-dim;
+                        }
+                        if root.legal-holds.length == 0: Text {
+                            text: Strings.no-legal-holds;
                             color: Theme.text-dim;
                         }
                         for hold in root.legal-holds: HorizontalLayout {
