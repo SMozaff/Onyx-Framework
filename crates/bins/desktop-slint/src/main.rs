@@ -11,10 +11,12 @@ use adapter::DesktopCommandQueryAdapter;
 use composition::{LoginFailure, PasswordFailure, SlintComposition};
 use platform_contracts::CommandEnvelope;
 use platform_kernel::ObjectId;
+use serde_json::Value;
 
 pub mod adapter;
 pub mod composition;
 pub mod device;
+pub mod desktop_views;
 
 slint::include_modules!();
 
@@ -141,6 +143,83 @@ fn start_sync_monitor(
     });
 }
 
+
+fn update_mission_view(
+    ui: &DesktopWindow,
+    result: Result<Option<desktop_views::LoadedAggregateView>, String>,
+) {
+    match result {
+        Ok(Some(view)) => {
+            ui.set_mission_detail_title(
+                desktop_views::aggregate_string(&view.aggregate, "name", "Unnamed mission").into(),
+            );
+            ui.set_mission_detail_status(
+                desktop_views::aggregate_string(&view.aggregate, "status", "Unknown").into(),
+            );
+            ui.set_mission_detail_description(
+                desktop_views::aggregate_optional_string(&view.aggregate, "description").into(),
+            );
+            ui.set_mission_detail_version(view.version.to_string().into());
+            ui.set_mission_detail_lifecycle(view.lifecycle_epoch.to_string().into());
+            ui.set_mission_detail_authority(view.authority_epoch.to_string().into());
+            ui.set_mission_detail_visible(true);
+            ui.set_mission_detail_message("Mission loaded.".into());
+        }
+        Ok(None) => {
+            ui.set_mission_detail_visible(false);
+            ui.set_mission_detail_message("No mission was found for this ID.".into());
+        }
+        Err(error) => {
+            ui.set_mission_detail_visible(false);
+            ui.set_mission_detail_message(format!("Could not load mission: {error}").into());
+        }
+    }
+}
+
+fn update_task_view(
+    ui: &DesktopWindow,
+    task_state: &Arc<Mutex<Option<(ObjectId, u64)>>>,
+    target_id: ObjectId,
+    result: Result<Option<desktop_views::LoadedAggregateView>, String>,
+) {
+    match result {
+        Ok(Some(view)) => {
+            *task_state.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
+                Some((target_id, view.version));
+            ui.set_task_detail_title(
+                desktop_views::aggregate_string(&view.aggregate, "title", "(untitled)").into(),
+            );
+            ui.set_task_detail_status(
+                desktop_views::aggregate_string(&view.aggregate, "status", "Unknown").into(),
+            );
+            ui.set_task_detail_description(
+                desktop_views::aggregate_optional_string(&view.aggregate, "description").into(),
+            );
+            ui.set_task_detail_version(view.version.to_string().into());
+            ui.set_task_detail_lifecycle(view.lifecycle_epoch.to_string().into());
+            ui.set_task_detail_authority(view.authority_epoch.to_string().into());
+            ui.set_task_detail_visible(true);
+            ui.set_task_detail_message("Task loaded.".into());
+        }
+        Ok(None) => {
+            *task_state.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            ui.set_task_detail_visible(false);
+            ui.set_task_detail_message("No task was found for this ID.".into());
+        }
+        Err(error) => {
+            *task_state.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            ui.set_task_detail_visible(false);
+            ui.set_task_detail_message(format!("Could not load task: {error}").into());
+        }
+    }
+}
+
+fn decode_loaded_aggregate(
+    value: Value,
+) -> Result<Option<desktop_views::LoadedAggregateView>, String> {
+    serde_json::from_value(value).map_err(|error| format!("invalid aggregate response: {error}"))
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -151,6 +230,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let composition: SharedComposition = Arc::new(Mutex::new(None));
+    let task_detail_state: Arc<Mutex<Option<(ObjectId, u64)>>> = Arc::new(Mutex::new(None));
 
     let startup_state = Arc::clone(&composition);
     let startup_handle = runtime.handle().clone();
@@ -331,7 +411,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ui.on_query_requested(move |request_id, query_type, target_id| {
         let request_id = request_id.to_string();
         let query_type = query_type.to_string();
-        let target_id = match ObjectId::from_uuid_str(target_id.as_str()) {
+        let target_id = match desktop_views::parse_object_id_wire(target_id.as_str()) {
             Ok(target_id) => target_id,
             Err(error) => {
                 send_adapter_response(
@@ -358,10 +438,318 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     });
 
+
+    // S12 Missions and Tasks use typed host callbacks. The Slint layer sends
+    // canonical 16-byte ObjectId JSON arrays and receives presentation fields;
+    // it never parses adapter JSON or assembles command envelopes.
+
+    let mission_query_state = Arc::clone(&composition);
+    let mission_query_handle = runtime.handle().clone();
+    let mission_query_weak = ui.as_weak();
+    ui.on_mission_lookup_requested(move |raw_id| {
+        let target_id = match desktop_views::parse_object_id_wire(raw_id.as_str()) {
+            Ok(id) => id,
+            Err(error) => {
+                if let Some(ui) = mission_query_weak.upgrade() {
+                    ui.set_mission_detail_visible(false);
+                    ui.set_mission_detail_message(error.into());
+                }
+                return;
+            }
+        };
+        if let Some(ui) = mission_query_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_mission_detail_message("Loading mission…".into());
+        }
+        let Some(composition) = current_composition(&mission_query_state) else {
+            if let Some(ui) = mission_query_weak.upgrade() {
+                ui.set_busy(false);
+                ui.set_mission_detail_message("The secure workspace is not initialized.".into());
+            }
+            return;
+        };
+        let weak = mission_query_weak.clone();
+        mission_query_handle.spawn(async move {
+            let result = DesktopCommandQueryAdapter::new(composition)
+                .execute_query("GetMission", target_id)
+                .await
+                .and_then(decode_loaded_aggregate);
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    update_mission_view(&ui, result);
+                }
+            });
+        });
+    });
+
+    let mission_create_state = Arc::clone(&composition);
+    let mission_create_handle = runtime.handle().clone();
+    let mission_create_weak = ui.as_weak();
+    ui.on_mission_create_requested(move |name, description| {
+        let name = name.to_string();
+        let description = description.to_string();
+        if name.trim().is_empty() {
+            if let Some(ui) = mission_create_weak.upgrade() {
+                ui.set_mission_detail_message("Mission name is required.".into());
+            }
+            return;
+        }
+        let Some(composition) = current_composition(&mission_create_state) else {
+            if let Some(ui) = mission_create_weak.upgrade() {
+                ui.set_mission_detail_message("The secure workspace is not initialized.".into());
+            }
+            return;
+        };
+        if let Some(ui) = mission_create_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_mission_detail_message("Creating mission…".into());
+        }
+        let weak = mission_create_weak.clone();
+        mission_create_handle.spawn(async move {
+            let result = async {
+                let summary = composition.current_summary().await
+                    .ok_or_else(|| "an authenticated session is required".to_string())?;
+                let payload = serde_json::json!({
+                    "CreateMission": {
+                        "name": name,
+                        "description": if description.trim().is_empty() { Value::Null } else { Value::String(description) },
+                        "owner_id": summary.user_id,
+                    }
+                });
+                let envelope = desktop_views::command_envelope(
+                    &summary,
+                    composition.device_id(),
+                    "CreateMission",
+                    "mission",
+                    ObjectId::new_random(),
+                    0,
+                    payload,
+                );
+                let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+                let value = adapter.execute_command(envelope).await?;
+                let id_value = value.get("mission_id").cloned()
+                    .ok_or_else(|| "CreateMission response did not contain mission_id".to_string())?;
+                let id: ObjectId = serde_json::from_value(id_value)
+                    .map_err(|error| format!("invalid mission_id in response: {error}"))?;
+                let loaded = adapter.execute_query("GetMission", id).await
+                    .and_then(decode_loaded_aggregate)?;
+                Ok::<_, String>((desktop_views::object_id_wire(id)?, loaded))
+            }.await;
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    match result {
+                        Ok((id, loaded)) => {
+                            ui.set_mission_id_input(id.into());
+                            ui.set_mission_name_input("".into());
+                            ui.set_mission_description_input("".into());
+                            update_mission_view(&ui, Ok(loaded));
+                        }
+                        Err(error) => ui.set_mission_detail_message(format!("Mission creation failed: {error}").into()),
+                    }
+                }
+            });
+        });
+    });
+
+    let task_query_state = Arc::clone(&composition);
+    let task_query_handle = runtime.handle().clone();
+    let task_query_weak = ui.as_weak();
+    let task_query_detail = Arc::clone(&task_detail_state);
+    ui.on_task_lookup_requested(move |raw_id| {
+        let target_id = match desktop_views::parse_object_id_wire(raw_id.as_str()) {
+            Ok(id) => id,
+            Err(error) => {
+                if let Some(ui) = task_query_weak.upgrade() {
+                    ui.set_task_detail_visible(false);
+                    ui.set_task_detail_message(error.into());
+                }
+                return;
+            }
+        };
+        if let Some(ui) = task_query_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_task_detail_message("Loading task…".into());
+        }
+        let Some(composition) = current_composition(&task_query_state) else {
+            if let Some(ui) = task_query_weak.upgrade() {
+                ui.set_busy(false);
+                ui.set_task_detail_message("The secure workspace is not initialized.".into());
+            }
+            return;
+        };
+        let weak = task_query_weak.clone();
+        let task_state = Arc::clone(&task_query_detail);
+        task_query_handle.spawn(async move {
+            let result = DesktopCommandQueryAdapter::new(composition)
+                .execute_query("GetTask", target_id)
+                .await
+                .and_then(decode_loaded_aggregate);
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    update_task_view(&ui, &task_state, target_id, result);
+                }
+            });
+        });
+    });
+
+    let task_create_state = Arc::clone(&composition);
+    let task_create_handle = runtime.handle().clone();
+    let task_create_weak = ui.as_weak();
+    let task_create_detail = Arc::clone(&task_detail_state);
+    ui.on_task_create_requested(move |title, description, mission_id_raw| {
+        let title = title.to_string();
+        let description = description.to_string();
+        let mission_id_raw = mission_id_raw.to_string();
+        if title.trim().is_empty() {
+            if let Some(ui) = task_create_weak.upgrade() {
+                ui.set_task_detail_message("Task title is required.".into());
+            }
+            return;
+        }
+        let mission_id = if mission_id_raw.trim().is_empty() {
+            Ok(ObjectId::new_random())
+        } else {
+            desktop_views::parse_object_id_wire(mission_id_raw.trim())
+        };
+        let mission_id = match mission_id {
+            Ok(id) => id,
+            Err(error) => {
+                if let Some(ui) = task_create_weak.upgrade() {
+                    ui.set_task_detail_message(format!("Invalid mission ID: {error}").into());
+                }
+                return;
+            }
+        };
+        let Some(composition) = current_composition(&task_create_state) else {
+            if let Some(ui) = task_create_weak.upgrade() {
+                ui.set_task_detail_message("The secure workspace is not initialized.".into());
+            }
+            return;
+        };
+        if let Some(ui) = task_create_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_task_detail_message("Creating task…".into());
+        }
+        let weak = task_create_weak.clone();
+        let detail_state = Arc::clone(&task_create_detail);
+        task_create_handle.spawn(async move {
+            let result = async {
+                let summary = composition.current_summary().await
+                    .ok_or_else(|| "an authenticated session is required".to_string())?;
+                let payload = serde_json::json!({
+                    "CreateTask": {
+                        "mission_id": mission_id,
+                        "title": title,
+                        "description": if description.trim().is_empty() { Value::Null } else { Value::String(description) },
+                        "owner_id": summary.user_id,
+                    }
+                });
+                let envelope = desktop_views::command_envelope(
+                    &summary,
+                    composition.device_id(),
+                    "CreateTask",
+                    "task",
+                    ObjectId::new_random(),
+                    0,
+                    payload,
+                );
+                let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+                let value = adapter.execute_command(envelope).await?;
+                let id_value = value.get("task_id").cloned()
+                    .ok_or_else(|| "CreateTask response did not contain task_id".to_string())?;
+                let id: ObjectId = serde_json::from_value(id_value)
+                    .map_err(|error| format!("invalid task_id in response: {error}"))?;
+                let loaded = adapter.execute_query("GetTask", id).await
+                    .and_then(decode_loaded_aggregate)?;
+                Ok::<_, String>((desktop_views::object_id_wire(id)?, id, loaded))
+            }.await;
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    match result {
+                        Ok((wire_id, id, loaded)) => {
+                            ui.set_task_id_input(wire_id.into());
+                            ui.set_task_title_input("".into());
+                            ui.set_task_description_input("".into());
+                            update_task_view(&ui, &detail_state, id, Ok(loaded));
+                        }
+                        Err(error) => ui.set_task_detail_message(format!("Task creation failed: {error}").into()),
+                    }
+                }
+            });
+        });
+    });
+
+    let mark_ready_state = Arc::clone(&composition);
+    let mark_ready_handle = runtime.handle().clone();
+    let mark_ready_weak = ui.as_weak();
+    let mark_ready_detail = Arc::clone(&task_detail_state);
+    ui.on_task_mark_ready_requested(move || {
+        let Some((target_id, expected_version)) = *mark_ready_detail
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        else {
+            if let Some(ui) = mark_ready_weak.upgrade() {
+                ui.set_task_detail_message("Load a task before marking it ready.".into());
+            }
+            return;
+        };
+        let Some(composition) = current_composition(&mark_ready_state) else {
+            if let Some(ui) = mark_ready_weak.upgrade() {
+                ui.set_task_detail_message("The secure workspace is not initialized.".into());
+            }
+            return;
+        };
+        if let Some(ui) = mark_ready_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_task_detail_message("Marking task ready…".into());
+        }
+        let weak = mark_ready_weak.clone();
+        let task_state = Arc::clone(&mark_ready_detail);
+        mark_ready_handle.spawn(async move {
+            let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+            let result = async {
+                let summary = composition.current_summary().await
+                    .ok_or_else(|| "an authenticated session is required".to_string())?;
+                let payload = serde_json::json!({
+                    "MarkReady": { "reason": "Marked ready from desktop shell" }
+                });
+                let envelope = desktop_views::command_envelope(
+                    &summary,
+                    composition.device_id(),
+                    "MarkReady",
+                    "task",
+                    target_id,
+                    expected_version,
+                    payload,
+                );
+                adapter.execute_command(envelope).await?;
+                adapter.execute_query("GetTask", target_id).await.and_then(decode_loaded_aggregate)
+            }.await;
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    match result {
+                        Ok(view) => {
+                            update_task_view(&ui, &task_state, target_id, view);
+                            ui.set_task_detail_message("Task updated.".into());
+                        }
+                        Err(error) => ui.set_task_detail_message(format!("Could not mark task ready: {error}").into()),
+                    }
+                }
+            });
+        });
+    });
+
     let logout_state = Arc::clone(&composition);
+    let logout_task_detail = Arc::clone(&task_detail_state);
     let logout_handle = runtime.handle().clone();
     let logout_weak = ui.as_weak();
     ui.on_logout_requested(move || {
+        *logout_task_detail.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         if let Some(ui) = logout_weak.upgrade() {
             ui.set_busy(true);
             ui.set_status("Signing out…".into());
@@ -391,6 +779,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_sync_status_text("Waiting for session".into());
                     ui.set_sync_pending_count("0".into());
                     ui.set_sync_conflict_count("0".into());
+                    ui.set_mission_id_input("".into());
+                    ui.set_mission_name_input("".into());
+                    ui.set_mission_description_input("".into());
+                    ui.set_mission_detail_title("".into());
+                    ui.set_mission_detail_status("".into());
+                    ui.set_mission_detail_description("".into());
+                    ui.set_mission_detail_visible(false);
+                    ui.set_mission_detail_message("Sign in to load a mission.".into());
+                    ui.set_task_id_input("".into());
+                    ui.set_task_title_input("".into());
+                    ui.set_task_description_input("".into());
+                    ui.set_task_mission_id_input("".into());
+                    ui.set_task_detail_title("".into());
+                    ui.set_task_detail_status("".into());
+                    ui.set_task_detail_description("".into());
+                    ui.set_task_detail_visible(false);
+                    ui.set_task_detail_message("Sign in to load a task.".into());
                     ui.set_status("Signed out.".into());
                 }
             });

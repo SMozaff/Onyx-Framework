@@ -1,4 +1,4 @@
-import { Button, HorizontalBox, LineEdit, VerticalBox } from "std-widgets.slint";
+import { Button, HorizontalBox, LineEdit, TextEdit, VerticalBox } from "std-widgets.slint";
 
 export component DesktopWindow inherits Window {
     in-out property <string> organization: "";
@@ -23,11 +23,40 @@ export component DesktopWindow inherits Window {
     in-out property <string> sync-status-text: "Waiting for session";
     in-out property <string> sync-pending-count: "0";
     in-out property <string> sync-conflict-count: "0";
+    in-out property <string> mission-id-input: "";
+    in-out property <string> mission-name-input: "";
+    in-out property <string> mission-description-input: "";
+    in-out property <string> mission-detail-title: "";
+    in-out property <string> mission-detail-status: "";
+    in-out property <string> mission-detail-description: "";
+    in-out property <string> mission-detail-version: "";
+    in-out property <string> mission-detail-lifecycle: "";
+    in-out property <string> mission-detail-authority: "";
+    in-out property <string> mission-detail-message: "Load a mission by its 16-byte ID.";
+    in-out property <bool> mission-detail-visible: false;
+    in-out property <string> task-id-input: "";
+    in-out property <string> task-title-input: "";
+    in-out property <string> task-description-input: "";
+    in-out property <string> task-mission-id-input: "";
+    in-out property <string> task-detail-title: "";
+    in-out property <string> task-detail-status: "";
+    in-out property <string> task-detail-description: "";
+    in-out property <string> task-detail-version: "";
+    in-out property <string> task-detail-lifecycle: "";
+    in-out property <string> task-detail-authority: "";
+    in-out property <string> task-detail-message: "Load a task by its 16-byte ID.";
+    in-out property <bool> task-detail-visible: false;
+
 
     callback login-requested(string, string, string);
     callback change-password-requested(string, string);
     callback logout-requested();
     callback startup-retry-requested();
+    callback mission-lookup-requested(string);
+    callback mission-create-requested(string, string);
+    callback task-lookup-requested(string);
+    callback task-create-requested(string, string, string);
+    callback task-mark-ready-requested();
 
     // Operational screens send canonical JSON envelopes through the Rust host.
     // adapter-response is JSON containing request_id, ok, and result/error.
@@ -379,44 +408,102 @@ export component DesktopWindow inherits Window {
                 }
             }
 
-            if root.active-page != "Overview" && root.active-page != "Settings": VerticalBox {
+            if root.active-page == "Missions": VerticalBox {
                 padding: 28px;
-                spacing: 18px;
-
-                Text {
-                    text: "Workspace";
-                    color: #F2F5FC;
-                    font-size: 26px;
-                }
-                Text {
-                    text: root.active-page;
-                    color: #39D9FF;
-                    font-size: 18px;
-                }
-                Text {
-                    text: "The native Desktop shell is active. This module's operational screen is being implemented in its assigned migration stage.";
-                    color: #E0E5F5;
-                    wrap: word-wrap;
+                spacing: 14px;
+                Text { text: "Missions"; color: #F2F5FC; font-size: 26px; }
+                Text { text: "Create a mission or load one by its existing 16-byte ObjectId."; color: #AAB5CC; wrap: word-wrap; }
+                Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px; spacing: 10px;
+                        Text { text: "Create mission"; color: #F2F5FC; font-size: 17px; }
+                        LineEdit { placeholder-text: "Mission name"; text <=> root.mission-name-input; enabled: !root.busy; }
+                        TextEdit { placeholder-text: "Description (optional)"; text <=> root.mission-description-input; enabled: !root.busy; height: 72px; wrap: word-wrap; }
+                        Button { text: root.busy ? "Creating…" : "Create mission"; enabled: !root.busy && root.mission-name-input != ""; clicked => { root.mission-create-requested(root.mission-name-input, root.mission-description-input); } }
+                    }
                 }
                 Rectangle {
-                    background: #020728;
-                    border-color: #1747FF;
-                    border-width: 1px;
-                    border-radius: 8px;
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
                     VerticalBox {
-                        padding: 18px;
-                        Text {
-                            text: "Session secured in Rust · organization-scoped runtime · command/query adapter";
-                            color: #E0E5F5;
-                            wrap: word-wrap;
+                        padding: 16px; spacing: 10px;
+                        Text { text: "Find mission"; color: #F2F5FC; font-size: 17px; }
+                        LineEdit { placeholder-text: "16-byte ID JSON array: [12, 34, …]"; text <=> root.mission-id-input; enabled: !root.busy; }
+                        Button { text: root.busy ? "Loading…" : "View mission"; enabled: !root.busy && root.mission-id-input != ""; clicked => { root.mission-lookup-requested(root.mission-id-input); } }
+                    }
+                }
+                if root.mission-detail-visible: Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px; spacing: 8px;
+                        Text { text: root.mission-detail-title; color: #F2F5FC; font-size: 18px; }
+                        Text { text: root.mission-detail-status; color: #39D9FF; }
+                        Text { text: root.mission-detail-description; color: #AAB5CC; wrap: word-wrap; }
+                        Text { text: "Version " + root.mission-detail-version + " · Lifecycle " + root.mission-detail-lifecycle + " · Authority " + root.mission-detail-authority; color: #59657A; font-size: 11px; }
+                        Button { text: "Refresh"; enabled: !root.busy; clicked => { root.mission-lookup-requested(root.mission-id-input); } }
+                    }
+                }
+                Text { text: root.mission-detail-message; color: #AAB5CC; wrap: word-wrap; }
+                Text { text: root.status; color: #59657A; wrap: word-wrap; }
+            }
+
+            if root.active-page == "Tasks": VerticalBox {
+                padding: 28px;
+                spacing: 14px;
+                Text { text: "Tasks"; color: #F2F5FC; font-size: 26px; }
+                Text { text: "Create a task or load one by its existing 16-byte ObjectId."; color: #AAB5CC; wrap: word-wrap; }
+                Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px; spacing: 10px;
+                        Text { text: "Create task"; color: #F2F5FC; font-size: 17px; }
+                        LineEdit { placeholder-text: "Task title"; text <=> root.task-title-input; enabled: !root.busy; }
+                        TextEdit { placeholder-text: "Description (optional)"; text <=> root.task-description-input; enabled: !root.busy; height: 72px; wrap: word-wrap; }
+                        LineEdit { placeholder-text: "Mission ID JSON array (optional)"; text <=> root.task-mission-id-input; enabled: !root.busy; }
+                        Button { text: root.busy ? "Creating…" : "Create task"; enabled: !root.busy && root.task-title-input != ""; clicked => { root.task-create-requested(root.task-title-input, root.task-description-input, root.task-mission-id-input); } }
+                    }
+                }
+                Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px; spacing: 10px;
+                        Text { text: "Find task"; color: #F2F5FC; font-size: 17px; }
+                        LineEdit { placeholder-text: "16-byte ID JSON array: [12, 34, …]"; text <=> root.task-id-input; enabled: !root.busy; }
+                        Button { text: root.busy ? "Loading…" : "View task"; enabled: !root.busy && root.task-id-input != ""; clicked => { root.task-lookup-requested(root.task-id-input); } }
+                    }
+                }
+                if root.task-detail-visible: Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px; spacing: 8px;
+                        Text { text: root.task-detail-title; color: #F2F5FC; font-size: 18px; }
+                        Text { text: root.task-detail-status; color: #39D9FF; }
+                        Text { text: root.task-detail-description; color: #AAB5CC; wrap: word-wrap; }
+                        Text { text: "Version " + root.task-detail-version + " · Lifecycle " + root.task-detail-lifecycle + " · Authority " + root.task-detail-authority; color: #59657A; font-size: 11px; }
+                        HorizontalBox {
+                            spacing: 8px;
+                            if root.task-detail-status == "Draft": Button { text: "Mark ready"; enabled: !root.busy; clicked => { root.task-mark-ready-requested(); } }
+                            Button { text: "Refresh"; enabled: !root.busy; clicked => { root.task-lookup-requested(root.task-id-input); } }
                         }
                     }
                 }
-                Text {
-                    text: root.status;
-                    color: #59657A;
-                    wrap: word-wrap;
+                Text { text: root.task-detail-message; color: #AAB5CC; wrap: word-wrap; }
+                Text { text: root.status; color: #59657A; wrap: word-wrap; }
+            }
+
+            if root.active-page != "Overview" && root.active-page != "Settings" && root.active-page != "Missions" && root.active-page != "Tasks": VerticalBox {
+                padding: 28px; spacing: 18px;
+                Text { text: "Workspace"; color: #F2F5FC; font-size: 26px; }
+                Text { text: root.active-page; color: #39D9FF; font-size: 18px; }
+                Text { text: "The native Desktop shell is active. This module's operational screen is being implemented in its assigned migration stage."; color: #E0E5F5; wrap: word-wrap; }
+                Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 18px;
+                        Text { text: "Session secured in Rust · organization-scoped runtime · command/query adapter"; color: #E0E5F5; wrap: word-wrap; }
+                    }
                 }
+                Text { text: root.status; color: #59657A; wrap: word-wrap; }
             }
         }
     }
