@@ -44,11 +44,10 @@ impl DesktopCommandQueryAdapter {
     }
 
     fn validate_command_actor(
-        &self,
         envelope: &CommandEnvelope<serde_json::Value>,
         summary: &desktop_session::session_authority::SessionSummary,
+        expected_device: ObjectId,
     ) -> Result<(), String> {
-        let expected_device = self.composition.device_id();
         if envelope.actor.user_id != summary.user_id
             || envelope.actor.organization_id != summary.organization_id
             || envelope.actor.device_id != expected_device
@@ -72,7 +71,7 @@ impl DesktopCommandQueryAdapter {
         envelope: CommandEnvelope<serde_json::Value>,
     ) -> Result<serde_json::Value, String> {
         let summary = self.session().await?;
-        self.validate_command_actor(&envelope, &summary)?;
+        Self::validate_command_actor(&envelope, &summary, self.composition.device_id())?;
         let state = self.app_state().await?;
         state
             .command_registry
@@ -240,14 +239,6 @@ mod tests {
     #[test]
     fn command_actor_must_match_user_organization_device_and_target_tenant() {
         let summary = summary();
-        let composition = unsafe {
-            // The helper is not used by the validation function; a minimal
-            // composition is supplied by the separate adapter integration tests.
-            std::mem::MaybeUninit::<SlintComposition>::zeroed().assume_init()
-        };
-        let adapter = DesktopCommandQueryAdapter {
-            composition: Arc::new(composition),
-        };
         let device = ObjectId([3; 16]);
         let valid = envelope(
             summary.user_id,
@@ -255,6 +246,18 @@ mod tests {
             device,
             summary.organization_id,
         );
-        assert!(adapter.validate_command_actor(&valid, &summary).is_err());
+        assert!(DesktopCommandQueryAdapter::validate_command_actor(&valid, &summary, device).is_ok());
+
+        let wrong_user = envelope(ObjectId([9; 16]), summary.organization_id, device, summary.organization_id);
+        assert!(DesktopCommandQueryAdapter::validate_command_actor(&wrong_user, &summary, device).is_err());
+
+        let wrong_org = envelope(summary.user_id, ObjectId([8; 16]), device, summary.organization_id);
+        assert!(DesktopCommandQueryAdapter::validate_command_actor(&wrong_org, &summary, device).is_err());
+
+        let wrong_device = envelope(summary.user_id, summary.organization_id, ObjectId([7; 16]), summary.organization_id);
+        assert!(DesktopCommandQueryAdapter::validate_command_actor(&wrong_device, &summary, device).is_err());
+
+        let wrong_target_tenant = envelope(summary.user_id, summary.organization_id, device, ObjectId([6; 16]));
+        assert!(DesktopCommandQueryAdapter::validate_command_actor(&wrong_target_tenant, &summary, device).is_err());
     }
 }
