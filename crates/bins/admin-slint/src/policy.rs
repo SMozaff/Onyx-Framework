@@ -12,6 +12,29 @@ use std::time::Duration;
 
 pub(crate) const API_BASE: &str = "https://onyx-framework.soheil-mozaffari.workers.dev";
 
+/// Retained idempotency data for a policy create whose response may have been lost.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CreateRequest {
+    pub name: String,
+    pub idempotency_key: String,
+}
+
+/// Reuses the same key for retries of the same policy name; a changed name is a
+/// distinct create operation and receives a fresh key.
+pub fn prepare_create(
+    previous: Option<&CreateRequest>,
+    name: &str,
+    new_key: impl FnOnce() -> String,
+) -> CreateRequest {
+    if let Some(previous) = previous.filter(|previous| previous.name == name) {
+        return previous.clone();
+    }
+    CreateRequest {
+        name: name.to_string(),
+        idempotency_key: new_key(),
+    }
+}
+
 #[derive(Clone)]
 pub struct PolicyRow {
     pub id: String,
@@ -160,7 +183,23 @@ fn to_policy(row: &Value) -> Option<PolicyRow> {
                         rules: version
                             .get("rules")
                             .and_then(Value::as_array)
-                            .map(|rules| rules.iter().map(|rule| rule.to_string()).collect())
+                            .map(|rules| {
+                                rules
+                                    .iter()
+                                    .map(|rule| {
+                                        let key =
+                                            rule.get("key").and_then(Value::as_str).unwrap_or("");
+                                        let rule_type = rule
+                                            .get("rule_type")
+                                            .and_then(Value::as_str)
+                                            .unwrap_or("");
+                                        let value = rule_value_text(
+                                            rule.get("value").unwrap_or(&Value::Null),
+                                        );
+                                        format!("{key} = {value} ({rule_type})")
+                                    })
+                                    .collect()
+                            })
                             .unwrap_or_default(),
                     })
                     .collect()
@@ -372,6 +411,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn policy_create_retries_reuse_key_only_for_the_same_name() {
+        let first = prepare_create(None, "Retention", || "key-1".into());
+        let retry = prepare_create(Some(&first), "Retention", || "unused".into());
+        let changed = prepare_create(Some(&first), "Security", || "key-2".into());
+        assert_eq!(retry, first);
+        assert_eq!(changed.name, "Security");
+        assert_eq!(changed.idempotency_key, "key-2");
+    }
+
+    #[test]
     fn policy_detail_projection_preserves_version_history() {
         let row = json!({
             "id": "policy-1",
@@ -392,7 +441,10 @@ mod tests {
         assert_eq!(policy.versions.len(), 1);
         assert_eq!(policy.versions[0].version_number, 4);
         assert_eq!(policy.versions[0].status, "Published");
-        assert!(policy.versions[0].rules[0].contains("retention.days"));
+        assert_eq!(
+            policy.versions[0].rules[0],
+            "retention.days = 30 (Threshold)"
+        );
     }
 
     #[test]

@@ -58,7 +58,14 @@ fn apply_language(ui: &AppWindow, lang: Lang) {
     s.set_create_admin_button(text(lang, "common.createOrganizationAdmin").into());
     s.set_organization_label(text(lang, "common.organizations").into());
     s.set_admins_heading(text(lang, "common.organizationAdmins").into());
-    s.set_mobile_heading(text(lang, "nav.settings").into());
+    s.set_mobile_heading(text(lang, "common.mobileAccess").into());
+    s.set_mobile_description(text(lang, "settings.mobileAccessPolicyDescription").into());
+    s.set_mobile_scope(text(lang, "settings.mobileAccessPolicyScope").into());
+    s.set_mobile_enforcement_disabled_label(
+        text(lang, "settings.mobileAccessEnforcementDisabled").into(),
+    );
+    s.set_saved_label(text(lang, "common.saved").into());
+    s.set_version_label(text(lang, "common.version").into());
     s.set_mobile_save_button(text(lang, "common.save").into());
     s.set_policy_heading(text(lang, "common.policySettings").into());
     s.set_create_policy_button(text(lang, "common.createPolicy").into());
@@ -95,6 +102,26 @@ fn apply_language(ui: &AppWindow, lang: Lang) {
     s.set_show_details(text(lang, "common.showDetails").into());
     s.set_hide_details(text(lang, "common.hideDetails").into());
     s.set_remove_rule(text(lang, "settings.removeRule").into());
+    s.set_confirm_label(text(lang, "common.confirm").into());
+    s.set_cancel_label(text(lang, "common.cancel").into());
+    s.set_confirm_org_activate(text(lang, "common.confirmActivateOrganization").into());
+    s.set_confirm_org_deactivate(text(lang, "common.confirmDeactivateOrganization").into());
+    s.set_confirm_admin_deactivate(text(lang, "common.confirmDeactivateOrganizationAdmin").into());
+    s.set_organization_inactive(text(lang, "common.organizationInactive").into());
+    s.set_no_org_admins(text(lang, "common.noOrganizationAdminsYet").into());
+    s.set_no_legal_holds(text(lang, "common.noData").into());
+    s.set_no_versions(text(lang, "common.noVersionsYet").into());
+    s.set_admin_label(text(lang, "common.admin").into());
+    s.set_confirm_label(text(lang, "common.confirm").into());
+    s.set_cancel_label(text(lang, "common.cancel").into());
+    s.set_confirm_org_activate(text(lang, "common.confirmActivateOrganization").into());
+    s.set_confirm_org_deactivate(text(lang, "common.confirmDeactivateOrganization").into());
+    s.set_confirm_admin_deactivate(text(lang, "common.confirmDeactivateOrganizationAdmin").into());
+    s.set_organization_inactive(text(lang, "common.organizationInactive").into());
+    s.set_no_org_admins(text(lang, "common.noOrganizationAdminsYet").into());
+    s.set_no_legal_holds(text(lang, "common.noData").into());
+    s.set_no_versions(text(lang, "common.noVersionsYet").into());
+    s.set_admin_label(text(lang, "common.admin").into());
 }
 
 /// Maps a failure to catalog text. Network and server failures use existing
@@ -242,8 +269,9 @@ fn load_orgs(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: Lang) {
                         })
                         .collect();
                     ui.set_orgs(ModelRc::new(VecModel::from(items)));
+                    ui.set_org_error("".into());
                 }
-                Err(error) => show_error(&ui, lang, error),
+                Err(error) => ui.set_org_error(error_message(lang, error).into()),
             }
         },
     );
@@ -277,12 +305,14 @@ fn load_org_admins(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: Lan
                         .map(|row| AdminItem {
                             id: row.id.into(),
                             username: row.username.into(),
+                            email: row.email.unwrap_or_default().into(),
                             active: row.is_active,
                         })
                         .collect();
                     ui.set_org_admins(ModelRc::new(VecModel::from(items)));
+                    ui.set_org_error("".into());
                 }
-                Err(error) => show_error(&ui, lang, error),
+                Err(error) => ui.set_org_error(error_message(lang, error).into()),
             }
         },
     );
@@ -312,7 +342,7 @@ fn org_write<F, Fut>(
                     Some(org_id) => load_org_admins(weak.clone(), session, lang, org_id),
                     None => load_orgs(weak.clone(), session, lang),
                 },
-                Err(error) => show_error(&ui, lang, error),
+                Err(error) => ui.set_org_error(error_message(lang, error).into()),
             }
         },
     );
@@ -329,7 +359,10 @@ fn load_mobile_access(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: 
             let Some(ui) = weak.upgrade() else { return };
             match result {
                 Ok(policy) => apply_mobile_access(&ui, &policy),
-                Err(error) => show_error(&ui, lang, error),
+                Err(error) => {
+                    ui.set_mobile_load_failed(true);
+                    ui.set_mobile_error(error_message(lang, error).into());
+                }
             }
         },
     );
@@ -344,6 +377,8 @@ fn apply_mobile_access(ui: &AppWindow, policy: &settings::MobileAccess) {
     ui.set_mobile_staff(has("staff"));
     ui.set_mobile_version(policy.version as i32);
     ui.set_mobile_status(policy.enforcement_status.clone().into());
+    ui.set_mobile_load_failed(false);
+    ui.set_mobile_saved(false);
 }
 
 /// Organization of the signed-in admin; policy calls are scoped to it.
@@ -662,8 +697,9 @@ fn load_profiles(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: Lang)
                         })
                         .collect();
                     ui.set_profiles(ModelRc::new(VecModel::from(items)));
+                    ui.set_profiles_error("".into());
                 }
-                Err(error) => show_error(&ui, lang, error),
+                Err(error) => ui.set_profiles_error(error_message(lang, error).into()),
             }
         },
     );
@@ -711,13 +747,26 @@ fn load_users(weak: slint::Weak<AppWindow>, session: Arc<Mutex<Option<AdminSessi
                             id: row.id.clone().into(),
                             username: row.username.clone().into(),
                             class: row.class.clone().unwrap_or_default().into(),
-                            parent: row.parent_user_id.clone().unwrap_or_default().into(),
+                            parent: row
+                                .parent_user_id
+                                .as_ref()
+                                .and_then(|parent_id| {
+                                    rows.iter().find(|candidate| &candidate.id == parent_id)
+                                })
+                                .map(|parent| {
+                                    users::parent_display_label(&parent.username, &parent.id).into()
+                                })
+                                .unwrap_or_default(),
                             parent_options: std::iter::once(slint::SharedString::from(""))
-                                .chain(
-                                    rows.iter()
-                                        .filter(|candidate| candidate.id != row.id)
-                                        .map(|candidate| candidate.id.clone().into()),
-                                )
+                                .chain(rows.iter().filter(|candidate| candidate.id != row.id).map(
+                                    |candidate| {
+                                        users::parent_display_label(
+                                            &candidate.username,
+                                            &candidate.id,
+                                        )
+                                        .into()
+                                    },
+                                ))
                                 .collect::<Vec<slint::SharedString>>()
                                 .into(),
                             is_admin: row.is_admin,
@@ -887,10 +936,22 @@ fn main() -> Result<(), slint::PlatformError> {
     let lang_parent = write_lang.clone();
     ui.on_set_parent(move |user_id, parent| {
         let (user_id, parent) = (user_id.to_string(), parent.trim().to_string());
-        let parent = if parent.is_empty() { None } else { Some(parent) };
-        run_user_write(weak_parent.clone(), session_parent.clone(), lang_parent.get(), move |token| async move {
-            users::set_parent(&token, &user_id, parent.as_deref()).await
-        });
+        let parent = if parent.is_empty() {
+            None
+        } else {
+            let Some(parent_id) = users::parent_id_from_display(&parent) else {
+                return;
+            };
+            Some(parent_id)
+        };
+        run_user_write(
+            weak_parent.clone(),
+            session_parent.clone(),
+            lang_parent.get(),
+            move |token| async move {
+                users::set_parent(&token, &user_id, parent.as_deref()).await
+            },
+        );
     });
 
     let weak_active = ui.as_weak();
@@ -961,6 +1022,10 @@ fn main() -> Result<(), slint::PlatformError> {
             email.to_string(),
             password.to_string(),
         );
+        if !orgs::valid_admin_password(&password) {
+            ui.set_org_error(text(lang.get(), "common.passwordMinLength").into());
+            return;
+        }
         org_write(
             weak.clone(),
             session.clone(),
@@ -1017,17 +1082,46 @@ fn main() -> Result<(), slint::PlatformError> {
         );
     });
 
-    let (weak, session, lang) = (ui.as_weak(), write_session.clone(), write_lang.clone());
+    let pending_policy_create: Arc<Mutex<Option<policy::CreateRequest>>> =
+        Arc::new(Mutex::new(None));
+    let (weak, session, lang, selected, pending) = (
+        ui.as_weak(),
+        write_session.clone(),
+        write_lang.clone(),
+        selected_policy.clone(),
+        pending_policy_create.clone(),
+    );
     ui.on_create_policy(move |name| {
-        let name = name.to_string();
-        let key = new_request_id();
+        let name = name.trim().to_string();
+        if name.is_empty() {
+            return;
+        }
+        let previous = pending.lock().ok().and_then(|slot| slot.clone());
+        let request = policy::prepare_create(previous.as_ref(), &name, new_request_id);
+        if let Ok(mut slot) = pending.lock() {
+            *slot = Some(request.clone());
+        }
+        let selected = selected.clone();
+        let pending_done = pending.clone();
         run_org_call(
             weak.clone(),
             session.clone(),
             lang.get(),
-            move |token| async move { policy::create_policy(&token, &name, &key).await.map(|_| ()) },
+            move |token| async move {
+                policy::create_policy(&token, &request.name, &request.idempotency_key).await
+            },
             move |weak, session, lang, result| match result {
-                Ok(()) => load_policies(weak, session, lang),
+                Ok(policy_id) => {
+                    if let Ok(mut slot) = pending_done.lock() {
+                        *slot = None;
+                    }
+                    if let Some(ui) = weak.upgrade() {
+                        ui.set_policy_name_input("".into());
+                        ui.set_policy_error("".into());
+                    }
+                    load_policies(weak.clone(), session.clone(), lang);
+                    load_policy_detail(weak, session, lang, policy_id, selected);
+                }
                 Err(error) => {
                     if let Some(ui) = weak.upgrade() {
                         show_policy_error(&ui, lang, error);
@@ -1318,8 +1412,15 @@ fn main() -> Result<(), slint::PlatformError> {
             move |weak, _session, lang, result| {
                 let Some(ui) = weak.upgrade() else { return };
                 match result {
-                    Ok(policy) => apply_mobile_access(&ui, &policy),
-                    Err(error) => show_error(&ui, lang, error),
+                    Ok(policy) => {
+                        apply_mobile_access(&ui, &policy);
+                        ui.set_mobile_error("".into());
+                        ui.set_mobile_saved(true);
+                    }
+                    Err(error) => {
+                        ui.set_mobile_error(error_message(lang, error).into());
+                        load_mobile_access(weak.clone(), session.clone(), lang);
+                    }
                 }
             },
         );
@@ -1351,6 +1452,7 @@ fn main() -> Result<(), slint::PlatformError> {
             return;
         }
         ui.set_import_status("".into());
+        ui.set_profiles_error("".into());
         run_org_call(
             weak.clone(),
             session.clone(),
@@ -1360,7 +1462,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 Ok(()) => load_profiles(weak, session, lang),
                 Err(error) => {
                     if let Some(ui) = weak.upgrade() {
-                        show_error(&ui, lang, error);
+                        ui.set_profiles_error(error_message(lang, error).into());
                     }
                 }
             },
@@ -1393,6 +1495,7 @@ fn main() -> Result<(), slint::PlatformError> {
             move |weak, session, lang, result| match result {
                 Ok(Some(summary)) => {
                     if let Some(ui) = weak.upgrade() {
+                        ui.set_profiles_error("".into());
                         ui.set_import_status(summary.into());
                     }
                     load_profiles(weak, session, lang)
@@ -1400,7 +1503,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 Ok(None) => {}
                 Err(error) => {
                     if let Some(ui) = weak.upgrade() {
-                        show_error(&ui, lang, error);
+                        ui.set_profiles_error(error_message(lang, error).into());
                     }
                 }
             },
@@ -1423,8 +1526,11 @@ fn main() -> Result<(), slint::PlatformError> {
                     .map(|_| ())
             },
             move |weak, _session, lang, result| {
-                if let (Some(ui), Err(error)) = (weak.upgrade(), result) {
-                    show_error(&ui, lang, error);
+                if let Some(ui) = weak.upgrade() {
+                    match result {
+                        Ok(()) => ui.set_profiles_error("".into()),
+                        Err(error) => ui.set_profiles_error(error_message(lang, error).into()),
+                    }
                 }
             },
         );

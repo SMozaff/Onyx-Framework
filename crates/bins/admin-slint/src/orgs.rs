@@ -15,9 +15,16 @@ pub struct OrgRow {
 }
 
 #[derive(Deserialize)]
+/// Mirrors the Admin-shell form's minimum password length.
+pub fn valid_admin_password(password: &str) -> bool {
+    password.chars().count() >= 8
+}
+
 pub struct AdminRow {
     pub id: String,
     pub username: String,
+    #[serde(default)]
+    pub email: Option<String>,
     pub is_active: bool,
 }
 
@@ -151,6 +158,32 @@ pub async fn set_admin_active(token: &str, admin_id: &str, active: bool) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn admin_password_requires_eight_characters() {
+        assert!(!valid_admin_password("short7"));
+        assert!(valid_admin_password("longpass"));
+    }
+
+    #[test]
+    fn admin_rows_accept_and_preserve_contact_email() {
+        let row: AdminRow = serde_json::from_value(serde_json::json!({
+            "id": "admin-1",
+            "username": "admin",
+            "email": "admin@example.test",
+            "is_active": true
+        }))
+        .expect("admin row with email");
+        assert_eq!(row.email.as_deref(), Some("admin@example.test"));
+
+        let older: AdminRow = serde_json::from_value(serde_json::json!({
+            "id": "admin-2",
+            "username": "legacy",
+            "is_active": false
+        }))
+        .expect("older admin row without email");
+        assert_eq!(older.email, None);
+    }
 
     #[test]
     fn status_mapping_distinguishes_forbidden_from_other_failures() {
