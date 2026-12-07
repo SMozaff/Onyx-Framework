@@ -1,0 +1,47 @@
+name: Repair generated Rust CI files
+
+on:
+  push:
+    branches:
+      - fix/ci-lockfile-and-rustfmt
+
+permissions:
+  contents: write
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/ci-lockfile-and-rustfmt
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.97.1"
+          components: rustfmt
+      - name: Reconcile workspace lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! cargo update --workspace; then
+            cargo generate-lockfile
+          fi
+          cargo metadata --locked --format-version 1 > /dev/null
+      - name: Apply rustfmt
+        run: cargo fmt --all
+      - name: Commit generated corrections and remove temporary workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/repair-ci-generated.yml
+          git add Cargo.lock crates/bins/desktop-slint/src/composition.rs crates/bins/desktop-slint/src/main.rs
+          if git diff --cached --quiet; then
+            echo "No generated corrections were needed."
+            exit 0
+          fi
+          git commit -m "fix(ci): reconcile Cargo.lock and Rust formatting"
+          git push origin HEAD:fix/ci-lockfile-and-rustfmt
