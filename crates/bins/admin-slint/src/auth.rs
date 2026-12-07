@@ -170,6 +170,13 @@ mod tests {
     }
 
     #[test]
+    fn preserves_non_admin_status_for_the_ui_entry_gate() {
+        let body = ALLFATHER_BODY.replace("\"is_admin\": true", "\"is_admin\": false");
+        let session = session_from_body(&body).expect("valid non-admin session");
+        assert!(!session.is_admin);
+    }
+
+    #[test]
     fn rejects_unknown_role() {
         let body = ALLFATHER_BODY.replace("ALL_FATHER", "GUEST");
         assert_eq!(

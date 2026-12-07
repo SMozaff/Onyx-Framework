@@ -18,8 +18,16 @@ pub struct PolicyRow {
     pub name: String,
     pub status: String,
     pub version: i64,
+    pub versions: Vec<PolicyVersion>,
     pub lifecycle_epoch: i64,
     pub authority_epoch: i64,
+}
+
+#[derive(Clone)]
+pub struct PolicyVersion {
+    pub version_number: i64,
+    pub status: String,
+    pub rules: Vec<String>,
 }
 
 impl PolicyRow {
@@ -133,6 +141,33 @@ fn to_policy(row: &Value) -> Option<PolicyRow> {
             .unwrap_or("")
             .to_string(),
         version: int(row, "version")?,
+        versions: state
+            .get("versions")
+            .and_then(Value::as_array)
+            .map(|versions| {
+                versions
+                    .iter()
+                    .map(|version| PolicyVersion {
+                        version_number: version
+                            .get("version_number")
+                            .and_then(Value::as_i64)
+                            .unwrap_or_default(),
+                        status: version
+                            .get("status")
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string(),
+                        rules: version
+                            .get("rules")
+                            .and_then(Value::as_array)
+                            .map(|rules| {
+                                rules.iter().map(|rule| rule.to_string()).collect()
+                            })
+                            .unwrap_or_default(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
         lifecycle_epoch: int(row, "lifecycle_epoch")?,
         authority_epoch: int(row, "authority_epoch")?,
     })
@@ -337,6 +372,30 @@ pub fn evaluation_view(lang: Lang, response: &Value) -> Option<EvaluationView> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn policy_detail_projection_preserves_version_history() {
+        let row = json!({
+            "id": "policy-1",
+            "version": 4,
+            "lifecycle_epoch": 2,
+            "authority_epoch": 3,
+            "state": {
+                "name": "Retention",
+                "status": "Published",
+                "versions": [{
+                    "version_number": 4,
+                    "status": "Published",
+                    "rules": [{"rule_type":"Threshold","key":"retention.days","value":30}]
+                }]
+            }
+        });
+        let policy = to_policy(&row).expect("policy projection");
+        assert_eq!(policy.versions.len(), 1);
+        assert_eq!(policy.versions[0].version_number, 4);
+        assert_eq!(policy.versions[0].status, "Published");
+        assert!(policy.versions[0].rules[0].contains("retention.days"));
+    }
 
     #[test]
     fn rule_values_parse_as_json_types() {

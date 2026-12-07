@@ -37,6 +37,19 @@ pub struct ProfileForm {
     pub team_memberships: Vec<String>,
 }
 
+/// Mirrors the Admin-shell mandatory-field contract. The Worker remains the
+/// authority; this check provides immediate field-level feedback in Slint.
+pub fn validate_form(form: &ProfileForm) -> Result<(), Vec<&'static str>> {
+    let mut missing = Vec::new();
+    if form.owner_id.trim().is_empty() { missing.push("owner_id"); }
+    if form.full_name.trim().is_empty() { missing.push("full_name"); }
+    if form.job_title.as_deref().is_none_or(|value| value.trim().is_empty()) { missing.push("job_title"); }
+    if form.contact_email.as_deref().is_none_or(|value| value.trim().is_empty()) { missing.push("contact_email"); }
+    if form.contact_phone.as_deref().is_none_or(|value| value.trim().is_empty()) { missing.push("contact_phone"); }
+    if form.department.as_deref().is_none_or(|value| value.trim().is_empty()) { missing.push("department"); }
+    if missing.is_empty() { Ok(()) } else { Err(missing) }
+}
+
 fn client() -> Result<reqwest::Client, UsersError> {
     reqwest::Client::builder()
         .timeout(Duration::from_secs(60))
@@ -163,4 +176,57 @@ pub fn save_file(bytes: &[u8], file_name: &str) -> Result<bool, UsersError> {
     };
     std::fs::write(path, bytes).map_err(|_| UsersError::Failed)?;
     Ok(true)
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn valid_form() -> ProfileForm {
+        ProfileForm {
+            owner_id: "user-1".into(),
+            full_name: "Ada Lovelace".into(),
+            job_title: Some("Engineer".into()),
+            contact_email: Some("ada@example.test".into()),
+            contact_phone: Some("+10000000000".into()),
+            department: Some("Engineering".into()),
+            photo_blob_key: None,
+            class_label: None,
+            parent_display_name: None,
+            team_memberships: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn accepts_a_complete_profile_form() {
+        assert!(validate_form(&valid_form()).is_ok());
+    }
+
+    #[test]
+    fn reports_every_missing_mandatory_profile_field() {
+        let form = ProfileForm {
+            owner_id: " ".into(),
+            full_name: String::new(),
+            job_title: None,
+            contact_email: Some(" ".into()),
+            contact_phone: None,
+            department: Some(String::new()),
+            photo_blob_key: None,
+            class_label: None,
+            parent_display_name: None,
+            team_memberships: Vec::new(),
+        };
+        assert_eq!(
+            validate_form(&form),
+            Err(vec![
+                "owner_id",
+                "full_name",
+                "job_title",
+                "contact_email",
+                "contact_phone",
+                "department",
+            ])
+        );
+    }
 }

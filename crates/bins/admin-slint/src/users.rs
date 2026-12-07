@@ -6,10 +6,11 @@ use std::time::Duration;
 
 const API_BASE: &str = "https://onyx-framework.soheil-mozaffari.workers.dev";
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 pub struct UserRow {
     pub id: String,
     pub username: String,
+    pub is_admin: bool,
     pub class: Option<String>,
     pub parent_user_id: Option<String>,
     pub is_active: bool,

@@ -30,6 +30,12 @@ export struct PolicyItem {
     version: int,
 }
 
+export struct PolicyVersionItem {
+    version: int,
+    status: string,
+    rules: string,
+}
+
 export struct OrgItem {
     id: string,
     name: string,
@@ -47,6 +53,8 @@ export struct UserItem {
     username: string,
     class: string,
     parent: string,
+    parent-options: [string],
+    is-admin: bool,
     active: bool,
 }
 
@@ -187,6 +195,7 @@ export component AppWindow inherits Window {
     in-out property <string> mobile-status: "";
     in-out property <[ProfileItem]> profiles: [];
     in-out property <[PolicyItem]> policies: [];
+    in-out property <[PolicyVersionItem]> policy-versions: [];
     in-out property <string> policy-error: "";
     in-out property <string> policy-status: "";
     in-out property <string> policy-name-input: "";
@@ -229,6 +238,12 @@ export component AppWindow inherits Window {
     in-out property <string> selected-org-id: "";
     in-out property <string> selected-org-name: "";
     in-out property <bool> selected-org-active: false;
+    in-out property <string> pending-org-id: "";
+    in-out property <bool> pending-org-active: false;
+    in-out property <bool> org-confirm-visible: false;
+    in-out property <string> pending-admin-id: "";
+    in-out property <bool> pending-admin-active: false;
+    in-out property <bool> admin-confirm-visible: false;
     in-out property <string> org-create-name: "";
     in-out property <string> org-admin-username: "";
     in-out property <string> org-admin-email: "";
@@ -438,7 +453,7 @@ export component AppWindow inherits Window {
                         for item in root.users: HorizontalLayout {
                             spacing: 8px;
                             Text {
-                                text: item.username + " · " + (item.active ? Strings.status-active : Strings.status-inactive);
+                                text: item.username + " · " + (item.is-admin ? "ADMIN · " : "") + (item.active ? Strings.status-active : Strings.status-inactive);
                                 color: Theme.text;
                                 width: 240px;
                                 vertical-alignment: center;
@@ -448,13 +463,10 @@ export component AppWindow inherits Window {
                                 current-value: item.class;
                                 selected(value) => { root.set-class(item.id, value); }
                             }
-                            parent-entry := LineEdit {
-                                placeholder-text: Strings.parent-label;
-                                text: item.parent;
-                            }
-                            Button {
-                                text: Strings.save-button;
-                                clicked => { root.set-parent(item.id, parent-entry.text); }
+                            parent-choice := ComboBox {
+                                model: item.parent-options;
+                                current-value: item.parent;
+                                selected(value) => { root.set-parent(item.id, value); }
                             }
                             Button {
                                 text: item.active ? Strings.deactivate-button : Strings.activate-button;
@@ -493,12 +505,32 @@ export component AppWindow inherits Window {
                             Button {
                                 text: org.active ? Strings.deactivate-button : Strings.activate-button;
                                 enabled: !root.users-loading;
-                                clicked => { root.toggle-org(org.id, !org.active); }
+                                clicked => {
+                                    root.pending-org-id = org.id;
+                                    root.pending-org-active = !org.active;
+                                    root.org-confirm-visible = true;
+                                }
                             }
                             Button {
                                 text: Strings.admins-heading;
                                 enabled: !root.users-loading;
                                 clicked => { root.select-org(org.id); }
+                            }
+                        }
+                        if root.org-confirm-visible: HorizontalLayout {
+                            spacing: 8px;
+                            Text { text: "Confirm organization status change?"; color: Theme.text; }
+                            Button {
+                                text: "Confirm";
+                                clicked => {
+                                    root.toggle-org(root.pending-org-id, root.pending-org-active);
+                                    root.org-confirm-visible = false;
+                                    root.pending-org-id = "";
+                                }
+                            }
+                            Button {
+                                text: "Cancel";
+                                clicked => { root.org-confirm-visible = false; root.pending-org-id = ""; }
                             }
                         }
                         if root.selected-org-id != "": VerticalLayout {
@@ -540,7 +572,27 @@ export component AppWindow inherits Window {
                                 Button {
                                     text: admin.active ? Strings.deactivate-button : Strings.activate-button;
                                     enabled: !root.users-loading;
-                                    clicked => { root.toggle-admin(admin.id, !admin.active); }
+                                    clicked => {
+                                        root.pending-admin-id = admin.id;
+                                        root.pending-admin-active = !admin.active;
+                                        root.admin-confirm-visible = true;
+                                    }
+                                }
+                            }
+                            if root.admin-confirm-visible: HorizontalLayout {
+                                spacing: 8px;
+                                Text { text: "Confirm organization-admin status change?"; color: Theme.text; }
+                                Button {
+                                    text: "Confirm";
+                                    clicked => {
+                                        root.toggle-admin(root.pending-admin-id, root.pending-admin-active);
+                                        root.admin-confirm-visible = false;
+                                        root.pending-admin-id = "";
+                                    }
+                                }
+                                Button {
+                                    text: "Cancel";
+                                    clicked => { root.admin-confirm-visible = false; root.pending-admin-id = ""; }
                                 }
                             }
                         }
@@ -652,6 +704,19 @@ export component AppWindow inherits Window {
                                     text: Strings.create-version-button;
                                     enabled: root.rules-pending > 0 && !root.policy-command-busy;
                                     clicked => { root.create-policy-version(); }
+                                }
+                            }
+                            for version in root.policy-versions: VerticalLayout {
+                                spacing: 3px;
+                                Text {
+                                    text: "v" + version.version + " · " + version.status;
+                                    color: Theme.text;
+                                    font-weight: 700;
+                                }
+                                Text {
+                                    text: version.rules;
+                                    color: Theme.text-dim;
+                                    wrap: word-wrap;
                                 }
                             }
                             for rule[index] in root.pending-rules: HorizontalLayout {
