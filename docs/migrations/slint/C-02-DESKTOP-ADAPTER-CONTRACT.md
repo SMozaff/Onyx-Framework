@@ -1,0 +1,121 @@
+# C-02 — Desktop Slint host adapter contract
+
+**Status:** Source-derived implementation contract for S10; not a freeze of unresolved domain contracts.  
+**Source baseline:** `main` at `ceea9a27657d2fc00edc930200360fddffa6ced7` (2026-12-07).  
+**Purpose:** document the native Slint host boundary from the current Tauri host, Slint adapter, and shared client-composition registries before implementing operational UI.
+
+## 1. Ownership and security boundary
+
+- Rust owns `SlintComposition`, `SessionAuthority`, the OS-keyring adapter, SQLite, `AppState`, the command/query registries, event bus, sync agent, and file coordinator.
+- Slint receives non-secret presentation data only. Access/refresh tokens, passwords after submission, keyring values, and bearer headers must never be exposed as Slint properties or view-model fields.
+- The active session is authoritative for user, organization, device, and server identity. UI-provided identity values must not override those values.
+- The Slint `DesktopCommandQueryAdapter` is the enforcement boundary: it checks command actor user/org/device and target organization against the active session; it checks local aggregate tenant ownership before dispatch; `ListNotifications` is restricted to the active session user.
+- Do not add a parallel command model or dispatch directly to domain handlers from the UI.
+
+## 2. Command request / response
+
+### UI-to-host callback
+
+`command-requested(request_id: string, envelope_json: string)`
+
+The JSON string must deserialize as `platform_contracts::CommandEnvelope<serde_json::Value>`. The envelope fields are the Rust contract fields:
+
+- `command_id`, `operation_id`, `command_type`, `schema_version`
+- `target` (aggregate id, type, organization id)
+- `expected_version`, `expected_lifecycle_epoch`, `expected_authority_epoch`
+- `actor` (user id, device id, organization id)
+- `authority_proof`
+- `issued_at`, `vector_clock`, `correlation_id`, `causation_id`
+- `payload`
+
+The UI must construct the canonical envelope using the existing shared contract/view-model helpers. It must not synthesize missing epochs, authority proofs, actor identity, or concurrency values. If a required source is unavailable, the action is unavailable rather than sending a guessed envelope.
+
+### Host-to-UI response
+
+The `adapter-response` property receives JSON:
+
+- success: `{ request_id, ok: true, result }`
+- failure: `{ request_id, ok: false, error }`
+
+The request id correlates concurrent requests. Error strings are display diagnostics; UI behavior must not infer authorization or concurrency policy from free-form text.
+
+### Registered command types
+
+The current `AppState` registry contains these command types (exact source names):
+
+- Mission: `CreateMission`, `CreateBlueprintRevision`, `SubmitBlueprint`, `RequestApproval`, `RejectApproval`, `ActivateMission`, `PauseMission`, `OperationalHaltMission`, `ResumeMission`, `RestartMission`, `TriggerReview`, `CloseMission`, `ArchiveMission`, `CancelMission`.
+- Task: `CreateTask`, `MarkReady`, `AssignOwner`, `ChangePriority`, `AddDependency`, `StartTask`, `PauseTask`, `BlockTask`, `ResumeTask`, `UnblockTask`, `SubmitCompletion`, `RejectTask`, `ApproveTask`, `CloseTask`, `ReopenTask`, `CancelTask`.
+- Conversation: `CreateConversation`, `AddMember`, `ArchiveConversation`.
+- Message: `PostMessage`, `EditMessage`, `RedactMessage`, `AddReaction`, `RemoveReaction`.
+- File asset/upload: `CreateFileAsset`, `CreateVersion`, `GrantFileAccess`, `RevokeFileAccess`, `QuarantineFile`, `ArchiveFile`, `StartUpload`, `AppendChunk`, `FinalizeUpload`.
+- Policy/legal hold: `CreatePolicy`, `CreatePolicyVersion`, `PublishPolicyVersion`, `EvaluatePolicy`, `RegisterViolation`, `RetirePolicy`, `ApplyLegalHold`, `ReleaseLegalHold`.
+- Connections/notifications: `SendConnectionRequest`, `AcceptConnectionRequest`, `DeclineConnectionRequest`, `RevokeConnectionRequest`, `Acknowledge`.
+
+Registration does not prove that a UI flow, payload schema, authorization condition, or backend deployment is ready. Each screen must use the matching domain command contract and existing handler semantics.
+
+## 3. Query request / response
+
+### UI-to-host callback
+
+`query-requested(request_id: string, query_type: string, target_id: string)`
+
+- `target_id` must parse as the platform UUID/ObjectId wire format.
+- Host dispatch uses `QueryEnvelope { query_type, target_id }` through `QueryRegistry`.
+- Response uses the same `adapter-response` success/error envelope and request correlation as commands.
+
+### Registered query types
+
+The current `QueryRegistry` registers:
+
+`GetMission`, `GetTask`, `GetConversation`, `GetMessage`, `GetFileAsset`, `GetUploadSession`, `GetPolicy`, `GetLegalHold`, `GetConnectionRequest`, `GetNotification`, `ListNotifications`.
+
+These are aggregate-by-id queries except `ListNotifications`, which returns the active user's notification collection. The current registry does **not** provide general list/search/filter/paging projections for missions, tasks, conversations, files, or approvals. Do not invent those query types or represent aggregate-by-id as a collection endpoint.
+
+## 4. Event stream
+
+- Host subscription: `DesktopCommandQueryAdapter::subscribe_events()`.
+- Subscription filter is the active session's organization id and all event types.
+- Each event is a JSON `DomainEventEnvelope`-shaped value. Tenant filtering reads `audit_metadata.tenant_isolation_key`; event names are in `event_type`.
+- Event delivery is best-effort broadcast. A lagging subscriber may miss intermediate events; affected screens must re-query authoritative local state after a notification rather than treating events as durable history.
+- Event subscriptions must be scoped to the current session and stopped/replaced on logout or session replacement.
+- This contract records the existing event bus shape; it does not define D-07 notification UX or a new event schema.
+
+## 5. Sync status
+
+The existing `SyncAgent::status()` snapshot serializes:
+
+- `online: bool`
+- `pending_outbox_count: u64`
+- `open_conflict_count: usize`
+- `last_sync_attempt: Option<Timestamp>`
+- `last_sync_result: Option<String>`
+
+The S10 shell polls the snapshot every 5 seconds. A transient adapter failure must not erase the last successfully displayed status. The shell must not claim a successful sync merely because the local app is authenticated.
+
+## 6. File operations boundary
+
+The adapter exposes Rust methods for upload and download through the existing `FileUploadCoordinator`. The current Slint UI does not yet expose native file dialogs or a complete file screen. S15 must implement the specified 100 MiB limit, native path selection, persistence, OS path permissions, and error states. Local-vs-relay file transport semantics remain unresolved (FILE-LOCAL-01); do not implement a guessed direct-transfer route.
+
+## 7. Shell navigation parity source
+
+The current Tauri Desktop `MainLayout` registers exactly eight primary destinations:
+
+1. Overview / Dashboard (`/`)
+2. Missions (`/missions`)
+3. Tasks (`/tasks`)
+4. Approvals (`/approvals`)
+5. Messaging (`/messaging`)
+6. Files (`/files`)
+7. Notifications (`/notifications`)
+8. Settings (`/settings`)
+
+The S10 Slint shell uses these eight destinations. This is navigation parity only; individual operational screens are delivered in S11–S16.
+
+## 8. Explicit gaps and non-decisions
+
+- Dashboard and Settings details remain D-06-dependent (S11).
+- Live notification behavior remains D-07-dependent (S14).
+- Messaging/connections details remain D-09-dependent (S16).
+- Mission/task list projections are not currently registered; S12 must reconcile the current repositories and approved query contracts before implementing list behavior.
+- Approval actions must preserve expected version and session actor context; only submitted tasks are reviewable per the migration source.
+- No production cutover, deployment, D1 mutation, or Tauri removal is authorized by this adapter contract.
