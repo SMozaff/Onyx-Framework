@@ -1,6 +1,6 @@
 # ONYX Slint: Contract Freeze v1 (DRAFT)
 
-> **Current-reading notice (2026-12-06):** This document's original body is an October-era snapshot and contains source paths and behavior descriptions that are stale against current `main`. Do not treat it as a frozen contract. Read the dated source-reconciliation amendment at the end before relying on any C-02/C-07/C-08 statement. Gate 0b was closed by project-owner direction on 2026-12-07 with open technical exceptions; this is not a technical pass. Contract Freeze v1 remains DRAFT / NOT FROZEN.
+> **Current-reading notice (2026-12-07):** This document's original body is an October-era snapshot and contains source paths and behavior descriptions that are stale against current `main`. Do not treat it as a frozen contract. Read the dated source-reconciliation amendment at the end before relying on any C-02/C-07/C-08 statement. Gate 0b was administratively closed by project-owner direction on 2026-12-07 with open technical exceptions; its technical exit criteria are not certified as passed. Contract Freeze v1 remains DRAFT / NOT FROZEN.
 
 
 Status: DRAFT. Not frozen. Gate 0b is NOT passed. This document records what the merged code does today, plus the gaps that block freezing. Freezing requires owner approval (see section 6).
