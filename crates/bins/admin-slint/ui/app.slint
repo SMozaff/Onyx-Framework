@@ -538,6 +538,15 @@ export component AppWindow inherits Window {
                                 clicked => { root.select-org(org.id); }
                             }
                         }
+                        if root.org-error != "": Text {
+                            text: root.org-error;
+                            color: Theme.danger;
+                            wrap: word-wrap;
+                        }
+                        if root.orgs.length == 0 && !root.users-loading: Text {
+                            text: Strings.no-data;
+                            color: Theme.text-dim;
+                        }
                         if root.org-confirm-visible: HorizontalLayout {
                             spacing: 8px;
                             Text {
@@ -565,18 +574,26 @@ export component AppWindow inherits Window {
                                 color: Theme.text;
                                 font-weight: 700;
                             }
+                            if !root.selected-org-active: Text {
+                                text: Strings.organization-inactive;
+                                color: Theme.danger;
+                                wrap: word-wrap;
+                            }
                             HorizontalLayout {
                                 spacing: 8px;
                                 admin-username := LineEdit {
                                     placeholder-text: Strings.username-label;
+                                    enabled: root.selected-org-active && !root.users-loading;
                                     text <=> root.org-admin-username;
                                 }
                                 admin-email := LineEdit {
                                     placeholder-text: Strings.email-label;
+                                    enabled: root.selected-org-active && !root.users-loading;
                                     text <=> root.org-admin-email;
                                 }
                                 admin-password := LineEdit {
                                     placeholder-text: Strings.password-label;
+                                    enabled: root.selected-org-active && !root.users-loading;
                                     input-type: InputType.password;
                                     text <=> root.org-admin-password;
                                 }
@@ -585,6 +602,10 @@ export component AppWindow inherits Window {
                                     enabled: root.selected-org-active && root.org-admin-username != "" && root.org-admin-email != "" && root.org-admin-password != "" && !root.users-loading;
                                     clicked => { root.create-org-admin(admin-username.text, admin-email.text, admin-password.text); }
                                 }
+                            }
+                            if root.org-admins.length == 0: Text {
+                                text: Strings.no-org-admins;
+                                color: Theme.text-dim;
                             }
                             for admin in root.org-admins: HorizontalLayout {
                                 spacing: 8px;
@@ -896,16 +917,24 @@ export component AppWindow inherits Window {
                             spacing: 8px;
                             Button {
                                 text: Strings.export-csv-button;
+                                enabled: !root.users-loading;
                                 clicked => { root.export-profiles("csv"); }
                             }
                             Button {
                                 text: Strings.export-json-button;
+                                enabled: !root.users-loading;
                                 clicked => { root.export-profiles("json"); }
                             }
                             Button {
                                 text: Strings.import-from-excel;
+                                enabled: !root.users-loading;
                                 clicked => { root.import-profiles(); }
                             }
+                        }
+                        if root.profiles-error != "": Text {
+                            text: root.profiles-error;
+                            color: Theme.danger;
+                            wrap: word-wrap;
                         }
                         if root.import-status != "": Text {
                             text: root.import-status;
@@ -935,6 +964,7 @@ export component AppWindow inherits Window {
                         }
                         Button {
                             text: Strings.save-profile-button;
+                            enabled: !root.users-loading;
                             clicked => { root.save-profile(); }
                         }
                         for profile in root.profiles: HorizontalLayout {
