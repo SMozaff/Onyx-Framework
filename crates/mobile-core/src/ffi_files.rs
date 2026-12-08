@@ -1,6 +1,6 @@
 //! `mobile_core_upload_file`/`mobile_core_download_file` — mobile's
-//! counterpart to `desktop-shell`'s `upload_file`/`download_file` Tauri
-//! commands (`crates/bins/desktop-shell/src/lib.rs`). Both clients share
+//! counterpart to Desktop Slint's `DesktopCommandQueryAdapter` upload/download
+//! operations (`crates/bins/desktop-slint/src/adapter.rs`). Both clients share
 //! the same `client_composition::file_upload::FileUploadCoordinator`
 //! through their own `AppState`, so the split here mirrors that file's
 //! reasoning exactly rather than reinventing it: a file **path** in,
@@ -22,7 +22,7 @@ use crate::{cstr_to_string, string_to_cstr, MobileApp};
 /// or a coordinator error.
 ///
 /// MIME type is hardcoded to `"application/octet-stream"`, matching
-/// `desktop-shell::upload_file`'s own documented choice: no MIME-sniffing
+/// Desktop Slint's documented `upload_file` choice: no MIME-sniffing
 /// library is a workspace dependency, and guessing from the file
 /// extension alone would be a half-measure that silently mislabels
 /// files. A real content-type detector is a follow-up for both clients,
@@ -103,7 +103,7 @@ pub unsafe extern "C" fn mobile_core_upload_file(
 /// `destination_path` on the local filesystem. Returns the number of
 /// bytes written, or `-1` on any failure (invalid arguments, no stored
 /// content for that hash, or a write error) -- mirrors
-/// `desktop-shell::download_file`'s `u64`-bytes-written /
+/// Desktop Slint's `download_file` `u64`-bytes-written /
 /// `InvalidArgument` contract, adapted to a C-ABI-friendly `i64` sentinel
 /// since FFI has no `Result` to return through.
 ///
