@@ -764,3 +764,16 @@ The latest checked main run [#2538](https://github.com/SMozaff/Onyx-Framework/ac
 - Build, tests, runtime, accessibility and platform checks were not run, per the owner's standing instruction to complete implementation before verification.
 - No deployment, D1 mutation, production cutover, Tauri removal or release is included.
 
+
+
+## Owner-approved Desktop cutover decisions — 2026-12-08
+
+The owner approved all five recommended defaults in `CUTOVER-DECISION-PROPOSALS-2026-12-08.md`:
+
+- **D-07:** in-app notifications backed by `ListNotifications`, explicit refresh and `Acknowledge`; defer OS-native notifications.
+- **FILE-LOCAL-01:** coordinator-managed transfers, native file dialogs, 100 MiB upload cap, explicit path selection and no direct peer-to-peer route.
+- **D-09:** isolated client compositions/device IDs/SQLite stores; use local deterministic tests until a dedicated non-production Worker test environment exists. Production D1 is excluded.
+- **D-08:** unsigned preview artifacts only; no stable Windows distribution until signing is available. Installer technology and channel naming remain unresolved.
+- **S17:** no custom animation until an approved visual specification; unknown reduced-motion preference means reduced motion.
+
+The owner also authorized removing the Tauri Admin and Desktop applications. PR #557 implements the Slint-only workspace transition and removes the legacy shell trees on its branch. This does not authorize production deployment, D1 mutation, DNS changes, user-data migration or a stable signed release.
