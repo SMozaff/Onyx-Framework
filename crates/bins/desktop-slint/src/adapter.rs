@@ -1,8 +1,8 @@
 //! Native Slint bridge to ONYX's shared client composition.
 //!
-//! This adapter intentionally delegates to the same registries, event bus,
-//! sync agent and file coordinator as the existing desktop-shell. It does not
-//! create a parallel command model or expose session bearer tokens to the UI.
+//! This adapter delegates to the shared client-composition registries, event bus,
+//! sync agent and file coordinator. It does not create a parallel command model
+//! or expose session bearer tokens to the UI.
 
 use std::{path::Path, sync::Arc};
 
