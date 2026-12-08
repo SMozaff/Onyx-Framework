@@ -126,7 +126,7 @@ jobs:
 
           These raw Linux/Windows Slint binaries are unsigned preview artifacts.
           They are not installers and are not Authenticode-signed. The compiled
-          Desktop API origin is `https://api.example.invalid`. Set the runtime
+          Desktop and Admin API origins default to `https://api.example.invalid`. Set the runtime
           `ONYX_API_ORIGIN` environment variable to a dedicated non-production
           Worker endpoint before using the preview.
 
