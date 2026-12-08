@@ -6,6 +6,16 @@
 
 use std::{path::Path, sync::Arc};
 
+const MAX_FILE_SIZE_BYTES: u64 = 100 * 1024 * 1024;
+
+fn ensure_file_size(size: u64) -> Result<(), String> {
+    if size > MAX_FILE_SIZE_BYTES {
+        Err("file exceeds the 100 MiB upload limit".to_string())
+    } else {
+        Ok(())
+    }
+}
+
 use client_composition::{
     event_bus::{EventFilter, Subscription},
     query_registry::QueryEnvelope,
