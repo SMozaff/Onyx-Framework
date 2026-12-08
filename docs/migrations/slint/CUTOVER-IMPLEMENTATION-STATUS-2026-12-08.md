@@ -63,7 +63,7 @@ This is an implementation status record, not a runtime parity certificate or rel
 - No Slint GUI runtime, manual Persian/IME/RTL/accessibility, or physical OS-keyring round-trip verification is claimed.
 - macOS build/package coverage is not present in the new preview workflow.
 - D-09 has a local two-client isolation/reconnect harness baseline; end-to-end cross-client event delivery and synchronized aggregate visibility are not implemented or verified.
-- CI for the latest branch revision is pending; the workspace lockfile is being regenerated after removal of the Tauri workspace members.
+- Cargo.lock was regenerated after removal of the Tauri workspace members; the regenerated lock contains no Tauri packages or legacy shell package entries. Latest PR workflow runs are awaiting maintainer approval (GitHub `action_required`), so current-head compile/test results are not yet available.
 - No production Worker deployment, D1 mutation, DNS change, user-data migration, or stable release is included.
 
 ## Cutover sequencing
