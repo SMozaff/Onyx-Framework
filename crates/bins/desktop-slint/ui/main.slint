@@ -60,7 +60,6 @@ export component DesktopWindow inherits Window {
     in-out property <string> messaging-parent-supergroup-id: "";
     in-out property <string> messaging-conversation-id: "";
     in-out property <string> messaging-member-user-id: "";
-    in-out property <bool> messaging-member-is-parent: false;
     in-out property <string> messaging-message-text: "";
     in-out property <string> messaging-message-id: "";
     in-out property <string> messaging-message-secondary: "";
@@ -547,8 +546,8 @@ export component DesktopWindow inherits Window {
                             Button { text: "Post message"; enabled: !root.busy && root.messaging-message-text != ""; clicked => { root.messaging-action-requested("post-message", root.messaging-conversation-id, root.messaging-message-text, ""); } }
                         }
                         LineEdit { placeholder-text: "Member user ID (16-byte JSON array)"; text <=> root.messaging-member-user-id; enabled: !root.busy; }
-                        CheckBox { text: "Member is already in parent Supergroup (SubTeam only)"; checked <=> root.messaging-member-is-parent; enabled: !root.busy; }
-                        Button { text: "Add member"; enabled: !root.busy && root.messaging-conversation-id != "" && root.messaging-member-user-id != ""; clicked => { root.messaging-action-requested("add-member", root.messaging-conversation-id, root.messaging-member-user-id, root.messaging-member-is-parent ? "true" : "false"); } }
+                        Text { text: "For SubTeams, parent Supergroup membership is verified from the local aggregate; it cannot be asserted here."; color: #AAB5CC; wrap: word-wrap; }
+                        Button { text: "Add member"; enabled: !root.busy && root.messaging-conversation-id != "" && root.messaging-member-user-id != ""; clicked => { root.messaging-action-requested("add-member", root.messaging-conversation-id, root.messaging-member-user-id, ""); } }
                         TextEdit { placeholder-text: "Message text"; text <=> root.messaging-message-text; enabled: !root.busy; height: 64px; }
                     }
                 }
