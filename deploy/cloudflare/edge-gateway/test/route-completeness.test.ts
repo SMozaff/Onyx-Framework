@@ -8,39 +8,43 @@ const read = (path: string) => readFileSync(root + "/" + path, "utf8");
 type Route = { method: string; pattern: string };
 type RequiredRoute = { method: string; path: string; source: string };
 
-const settings = read("crates/bins/admin-shell/ui/src/pages/Settings.tsx");
-const users = read("crates/bins/admin-shell/ui/src/pages/Users.tsx");
+const settings = read("crates/bins/admin-slint/src/settings.rs");
+const policy = read("crates/bins/admin-slint/src/policy.rs");
+const legalHolds = read("crates/bins/admin-slint/src/legal_hold.rs");
+const users = read("crates/bins/admin-slint/src/users.rs");
+const organizations = read("crates/bins/admin-slint/src/orgs.rs");
+const profiles = read("crates/bins/admin-slint/src/profiles.rs");
 const worker = read("deploy/cloudflare/edge-gateway/src/index.ts");
 const apiContract = read("docs/production/api-contract.md");
 
 const REQUIRED_ROUTES: RequiredRoute[] = [
-  { method: "GET", path: "/api/admin/mobile-access", source: "Settings.tsx MobileAccessPanel" },
-  { method: "PUT", path: "/api/admin/mobile-access", source: "Settings.tsx MobileAccessPanel" },
-  { method: "POST", path: "/api/admin/policies", source: "Settings.tsx CreatePolicyForm" },
-  { method: "POST", path: "/api/admin/legal-holds", source: "Settings.tsx LegalHoldPanel" },
-  { method: "POST", path: "/api/command", source: "Settings.tsx PolicyPanel" },
-  { method: "GET", path: "/api/admin/users", source: "Admin Users screen" },
-  { method: "GET", path: "/api/allfather/organizations", source: "Organizations.tsx" },
-  { method: "POST", path: "/api/allfather/organizations", source: "Organizations.tsx" },
-  { method: "PATCH", path: "/api/allfather/organizations/:id", source: "Organizations.tsx" },
-  { method: "POST", path: "/api/allfather/organizations/:id/activate", source: "Organizations.tsx" },
-  { method: "POST", path: "/api/allfather/organizations/:id/deactivate", source: "Organizations.tsx" },
-  { method: "GET", path: "/api/allfather/admins", source: "Organizations.tsx" },
-  { method: "POST", path: "/api/allfather/admins", source: "Organizations.tsx" },
-  { method: "POST", path: "/api/allfather/admins/:id/reactivate", source: "Organizations.tsx" },
-  { method: "POST", path: "/api/admin/users", source: "Admin Users create screen" },
-  { method: "POST", path: "/api/admin/users/:id/class", source: "Admin Users screen" },
-  { method: "POST", path: "/api/admin/users/:id/password", source: "Admin Users screen" },
-  { method: "POST", path: "/api/admin/users/:id/parent", source: "Admin Users screen" },
-  { method: "PUT", path: "/api/admin/profiles", source: "Profiles.tsx" },
-  { method: "GET", path: "/api/profiles", source: "Profiles.tsx" },
+  { method: "GET", path: "/api/admin/mobile-access", source: "Admin Slint settings.rs" },
+  { method: "PUT", path: "/api/admin/mobile-access", source: "Admin Slint settings.rs" },
+  { method: "POST", path: "/api/admin/policies", source: "Admin Slint policy.rs" },
+  { method: "POST", path: "/api/admin/legal-holds", source: "Admin Slint legal_hold.rs" },
+  { method: "POST", path: "/api/command", source: "Admin Slint policy.rs" },
+  { method: "GET", path: "/api/admin/users", source: "Admin Slint users.rs" },
+  { method: "GET", path: "/api/allfather/organizations", source: "Admin Slint orgs.rs" },
+  { method: "POST", path: "/api/allfather/organizations", source: "Admin Slint orgs.rs" },
+  { method: "PATCH", path: "/api/allfather/organizations/:id", source: "Admin Slint orgs.rs" },
+  { method: "POST", path: "/api/allfather/organizations/:id/activate", source: "Admin Slint orgs.rs" },
+  { method: "POST", path: "/api/allfather/organizations/:id/deactivate", source: "Admin Slint orgs.rs" },
+  { method: "GET", path: "/api/allfather/admins", source: "Admin Slint orgs.rs" },
+  { method: "POST", path: "/api/allfather/admins", source: "Admin Slint orgs.rs" },
+  { method: "POST", path: "/api/allfather/admins/:id/reactivate", source: "Admin Slint orgs.rs" },
+  { method: "POST", path: "/api/admin/users", source: "Admin Slint users.rs" },
+  { method: "POST", path: "/api/admin/users/:id/class", source: "Admin Slint users.rs" },
+  { method: "POST", path: "/api/admin/users/:id/password", source: "Admin Slint users.rs" },
+  { method: "POST", path: "/api/admin/users/:id/parent", source: "Admin Slint users.rs" },
+  { method: "PUT", path: "/api/admin/profiles", source: "Admin Slint profiles.rs" },
+  { method: "GET", path: "/api/profiles", source: "Admin Slint profiles.rs" },
   { method: "GET", path: "/api/users/hierarchy", source: "Rust/Android hierarchy contract" },
   { method: "POST", path: "/api/relay-ticket", source: "Staff relay client" },
   { method: "POST", path: "/api/sync/outbox", source: "Desktop/Android outbox uploader (cloud_outbox.rs)" },
   { method: "POST", path: "/api/auth/login", source: "Admin/Staff login" },
   { method: "POST", path: "/api/auth/refresh", source: "HTTP client interceptor" },
-  { method: "POST", path: "/api/auth/logout", source: "All shells logout" },
-  { method: "GET", path: "/api/query", source: "useQuery hook" },
+  { method: "POST", path: "/api/auth/logout", source: "Admin and Desktop Slint session services" },
+  { method: "GET", path: "/api/query", source: "registered query adapter" },
   { method: "POST", path: "/api/todo/lists", source: "Staff todo creation" },
   { method: "GET", path: "/api/events", source: "Realtime client" },
   { method: "GET", path: "/api/relay/:target_id", source: "Relay WebSocket client" },
@@ -114,33 +118,45 @@ describe("Admin API route completeness", () => {
     expect(REQUIRED_ROUTES.some((route) => route.path === "/api/auth/supabase")).toBe(false);
   });
 
-  it("keeps every required Admin Settings endpoint registered with its expected method", () => {
-    for (const [method, path] of [
-      ["GET", "/api/admin/mobile-access"],
-      ["PUT", "/api/admin/mobile-access"],
-      ["POST", "/api/admin/policies"],
-      ["POST", "/api/admin/legal-holds"],
-    ] as const) {
-      expect(settings, "Admin Settings must call " + method + " " + path).toContain(path);
-    }
+  it("keeps the Admin Slint mobile-access settings endpoints registered with their expected methods", () => {
+    expect(settings).toContain("/api/admin/mobile-access");
+    expect(settings).toContain(".get(format!(");
+    expect(settings).toContain(".put(format!(");
+  });
+
+  it("keeps policy creation and lifecycle commands on the registered Admin contract", () => {
+    expect(policy).toContain("/api/admin/policies");
+    expect(policy).toContain("/api/command");
+  });
+
+  it("keeps legal-hold creation explicit about target ID, type and reason", () => {
+    expect(legalHolds).toContain("/api/admin/legal-holds");
+    expect(legalHolds).toContain('"target_id": target_id');
+    expect(legalHolds).toContain('"target_type": target_type');
+    expect(legalHolds).toContain('"reason": reason');
   });
 
   it("registers the tenant-scoped Admin users list and create endpoints", () => {
-    expect(users).toContain('apiClient.get<UserRow[]>("/api/admin/users")');
+    expect(users).toContain("/api/admin/users");
     expect(worker).toContain('url.pathname==="/api/admin/users"&&request.method==="GET"');
     expect(worker).toContain('url.pathname==="/api/admin/users"&&request.method==="POST"');
     expect(worker).toContain("async function listAdminUsers");
   });
 
-  it("implements the class-assignment endpoint used by the Admin Users screen", () => {
-    expect(users).toContain("/api/admin/users/${user.id}/class");
+  it("implements the class-assignment endpoint used by Admin Slint", () => {
+    expect(users).toContain("/api/admin/users/{user_id}/class");
     expect(worker).toContain("^\\/api\\/admin\\/users\\/[^/]+\\/class$");
     expect(worker).toContain("async function assignUserClass");
   });
 
-  it("defaults legal-hold creation to a supported UUID-backed aggregate, not a hash-keyed file asset", () => {
-    expect(settings).toContain('useState("task")');
-    expect(settings).not.toContain('useState("file_asset")');
+  it("keeps All-Father organization/admin endpoints wired through Admin Slint", () => {
+    expect(organizations).toContain("/api/allfather/organizations");
+    expect(organizations).toContain("/api/allfather/admins");
+  });
+
+  it("keeps profile endpoints wired through Admin Slint", () => {
+    expect(profiles).toContain("/api/profiles");
+    expect(profiles).toContain("/api/admin/profiles");
   });
 
   it("preserves the canonical hierarchy JSON-array response and client parser contracts", () => {
