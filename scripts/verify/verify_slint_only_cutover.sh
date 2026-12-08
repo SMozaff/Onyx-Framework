@@ -11,13 +11,13 @@ for retired in crates/bins/desktop-shell crates/bins/admin-shell; do
   fi
 done
 
-tauri_config="$(find crates/bins \\( -name tauri.conf.json -o -name Tauri.toml \\) -print -quit)"
+tauri_config="$(find crates/bins \( -name tauri.conf.json -o -name Tauri.toml \) -print -quit)"
 if [[ -n "$tauri_config" ]]; then
   echo "::error::Tauri application configuration remains: $tauri_config"
   exit 1
 fi
 
-if grep -R -ni -E '(@tauri-apps|tauri-action|tauri-build|tauri-plugin|tauri\\.conf|tauri-cli)' Cargo.toml crates/bins/desktop-slint crates/bins/admin-slint .github/workflows .github/dependabot.yml; then
+if grep -R -ni -E '(@tauri-apps|tauri-action|tauri-build|tauri-plugin|tauri\.conf|tauri-cli)' Cargo.toml crates/bins/desktop-slint crates/bins/admin-slint .github/workflows .github/dependabot.yml; then
   echo "::error::Active Slint application/build configuration still references Tauri."
   exit 1
 fi
