@@ -168,11 +168,20 @@ impl DesktopCommandQueryAdapter {
         let summary = self.session().await?;
         let state = self.app_state().await?;
         let path = path.as_ref();
-        let metadata = tokio::fs::metadata(path)
+        use tokio::io::AsyncReadExt;
+
+        let file = tokio::fs::File::open(path)
+            .await
+            .map_err(|error| format!("opening {}: {error}", path.display()))?;
+        let metadata = file
+            .metadata()
             .await
             .map_err(|error| format!("reading metadata for {}: {error}", path.display()))?;
         ensure_file_size(metadata.len())?;
-        let content = tokio::fs::read(path)
+        let mut limited_reader = file.take(MAX_FILE_SIZE_BYTES + 1);
+        let mut content = Vec::with_capacity(metadata.len().min(MAX_FILE_SIZE_BYTES) as usize);
+        limited_reader
+            .read_to_end(&mut content)
             .await
             .map_err(|error| format!("reading {}: {error}", path.display()))?;
         ensure_file_size(content.len() as u64)?;
