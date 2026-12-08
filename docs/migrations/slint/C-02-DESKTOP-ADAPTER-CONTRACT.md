@@ -119,3 +119,21 @@ The S10 Slint shell uses these eight destinations. This is navigation parity onl
 - Mission/task list projections are not currently registered. S12 implements only the source-confirmed ID lookup, aggregate detail, create, and Task Mark Ready flows; it does not add or simulate a collection/list query.
 - Approval actions must preserve expected version and session actor context; only submitted tasks are reviewable per the migration source.
 - No production cutover, deployment, D1 mutation, or Tauri removal is authorized by this adapter contract.
+
+
+## Cutover amendment — 2026-12-08
+
+The Tauri Desktop host and React frontend referenced in the original source baseline have been removed from PR #557's implementation branch. This document's Tauri-derived source descriptions remain historical evidence only.
+
+Current implementation details for S13–S16:
+
+- The Slint UI sends typed callback values. Rust validates ObjectIds, reads the active session, loads expected aggregate versions/lifecycle epochs, constructs command envelopes and dispatches through `DesktopCommandQueryAdapter`.
+- S13 Approvals uses `GetTask`, `ApproveTask` and `RejectTask`.
+- S14 Notifications uses `ListNotifications` and `Acknowledge`, with explicit refresh.
+- S15 Files uses the existing coordinator and `GetFileAsset`, plus the registered access/quarantine/archive commands. Native dialogs supply local paths; uploads are capped at 100 MiB.
+- S16 Messaging/Connections uses registered ID-based queries and commands. The registry does not expose a conversation/message collection query; no list or scrolling thread is fabricated.
+- No new backend query, route or domain command was introduced by these screens.
+
+The current adapter and host source are `crates/bins/desktop-slint/src/adapter.rs`, `crates/bins/desktop-slint/src/main.rs`, and `crates/bins/desktop-slint/ui/main.slint`. The branch also includes a local two-client isolation/reconnect test baseline, but not cross-client event delivery or synchronized visibility.
+
+**Status:** C-02 remains a source-derived implementation contract, not a frozen contract or runtime parity certificate. CI, GUI runtime, OS-keyring, localization, accessibility and platform evidence remain separate acceptance requirements.
