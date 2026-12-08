@@ -511,7 +511,8 @@ The project owner authorized removal of the Tauri Admin/Desktop applications and
 
 - Legacy `crates/bins/admin-shell/` and `crates/bins/desktop-shell/` trees are removed from the branch.
 - Workspace membership, CI, security, release, debug, localization generation and active route-contract tests are being reconciled to the Slint-only Admin/Desktop applications.
-- S13–S16 source implementation and an unsigned Linux/Windows preview-artifact workflow are included in the branch.
+- S13–S16 source implementation is included. S14 uses organization-filtered event-bus invalidation hints followed by a fresh `ListNotifications` query.
+- S18 includes unsigned Linux/Windows preview prereleases with build manifests, SHA-256 checksums and a CycloneDX SBOM. Preview binaries default to an invalid API origin and support a runtime non-production `ONYX_API_ORIGIN` override; stable Desktop/Admin artifacts remain excluded from `v*` releases.
 - D-09 has a local two-client isolation/reconnect baseline using distinct SQLite pools, replica/device identities and blob roots. It proves local isolation only; it does not prove remote cross-client event delivery or synchronized aggregate visibility.
 - The Slint Desktop keyring namespace `com.onyx.platform.slint` is retained to avoid invalidating existing Slint sessions.
 
