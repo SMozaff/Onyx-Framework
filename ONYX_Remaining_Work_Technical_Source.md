@@ -359,3 +359,10 @@ Only after Gate 15 and one full Slint release. Tag the last Tauri release; remov
 ## Appendix B — Source documents
 
 `docs/migrations/slint/MASTER-MIGRATION-RECORD.md`, `docs/migrations/slint/decision-log.md`, `docs/migrations/slint/spike-results.md`, `docs/migrations/slint/backend-accounts-current-state.md`, `docs/production/api-contract.md`, `docs/audits/desktop-ui-ux-forensic-inventory/`; Onyx project docs: `ONYX_Slint_Migration_BOUND_Plan_Revised.md` (the revised plan, phases/briefs/gates), `claude/admin-slint-migration-plan.md` (dated 2026-10-26, stale in places), `ONYX_Slint_BOUND_Implementation_Readiness_Matrix_2026-10-27.md`, `ONYX_Desktop_UI_UX_Forensic_Inventory_Report.md`.
+
+
+## 2026-12-08 Slint-only cutover update
+
+The former Tauri/React Admin and Desktop shells are removed on PR #557's implementation branch. The active native applications are `crates/bins/admin-slint/` and `crates/bins/desktop-slint/`. The owner approved D-07, FILE-LOCAL-01, D-09, D-08 and S17 recommended defaults for implementation. See `docs/migrations/slint/CUTOVER-IMPLEMENTATION-STATUS-2026-12-08.md` for stage scope and evidence limitations.
+
+Do not use the historical Tauri source paths in this document as current build inputs. The Cloudflare Worker, D1, relay and Supabase service integrations are separate backend components and must remain.
