@@ -842,7 +842,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 ui.set_busy(false);
                 match result {
                     Ok(new_session) if !new_session.is_admin => {
-                        // Match the Tauri Admin entry gate. The Worker remains the
+                        // Match the Admin authorization boundary. The Worker remains the
                         // authorization boundary; no non-admin session is retained.
                         ui.set_signed_in(false);
                         ui.set_is_all_father(false);
