@@ -11,7 +11,7 @@ for retired in crates/bins/desktop-shell crates/bins/admin-shell; do
   fi
 done
 
-tauri_config="$(find crates/bins \\( -name tauri.conf.json -o -name Tauri.toml \\) -print -quit)"
+tauri_config="$(find crates/bins \( -name tauri.conf.json -o -name Tauri.toml \) -print -quit)"
 if [[ -n "$tauri_config" ]]; then
   echo "::error::Tauri application configuration remains: $tauri_config"
   exit 1
