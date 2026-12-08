@@ -69,7 +69,9 @@ fn start_startup(
     handle.spawn(async move {
         match SlintComposition::open().await {
             Ok(composition) => {
-                let summary = composition.current_summary().await;
+                let summary = composition
+                    .current_summary()
+                    .await;
                 *state
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(composition);
@@ -218,7 +220,6 @@ fn update_task_view(
     }
 }
 
-
 fn update_approval_view(
     ui: &DesktopWindow,
     approval_state: &Arc<Mutex<Option<(ObjectId, u64)>>>,
@@ -229,7 +230,8 @@ fn update_approval_view(
         Ok(Some(view)) => {
             let title = desktop_views::aggregate_string(&view.aggregate, "title", "(untitled)");
             let status = desktop_views::aggregate_string(&view.aggregate, "status", "Unknown");
-            let description = desktop_views::aggregate_optional_string(&view.aggregate, "description");
+            let description =
+                desktop_views::aggregate_optional_string(&view.aggregate, "description");
             *approval_state
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) =
@@ -792,7 +794,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     });
 
-
     // S13 Approvals: only a task loaded by canonical ID and currently in
     // Submitted state is offered for review. The command carries the loaded
     // aggregate version and session-derived actor/device/organization.
@@ -875,7 +876,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(ui) = approval_decision_weak.upgrade() {
             ui.set_busy(true);
             ui.set_approval_detail_message(
-                if command_type == "ApproveTask" { "Approving task…" } else { "Rejecting task…" }.into()
+                if command_type == "ApproveTask" {
+                    "Approving task…"
+                } else {
+                    "Rejecting task…"
+                }
+                .into()
             );
         }
         let weak = approval_decision_weak.clone();
@@ -900,7 +906,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     payload,
                 );
                 adapter.execute_command(envelope).await?;
-                adapter.execute_query("GetTask", target_id).await
+                adapter
+                    .execute_query("GetTask", target_id)
+                    .await
                     .and_then(decode_loaded_aggregate)
             }.await;
             let _ = slint::invoke_from_event_loop(move || {
@@ -910,7 +918,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         Ok(view) => {
                             update_approval_view(&ui, &state, target_id, Ok(view));
                             ui.set_approval_reason_input("".into());
-                            ui.set_approval_detail_message("Decision recorded. Task refreshed.".into());
+                            ui.set_approval_detail_message(
+                                "Decision recorded. Task refreshed.".into(),
+                            );
                         }
                         Err(error) => {
                             ui.set_approval_detail_message(format!("Could not record decision: {error}").into());
