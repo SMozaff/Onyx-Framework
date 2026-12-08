@@ -67,7 +67,7 @@ impl EventFilter {
 }
 
 /// Identifies one active subscription. Returned by `subscribe()` so the
-/// Tauri command / FFI function has something to hand back to the caller,
+/// native host adapter / FFI function has something to hand back to the caller,
 /// per Team Prompt 5 §3.2's `subscribe_events -> EventStreamId`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EventStreamId(pub Uuid);
