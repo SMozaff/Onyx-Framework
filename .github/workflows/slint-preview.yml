@@ -62,6 +62,13 @@ jobs:
         env:
           ONYX_API_ORIGIN: "https://api.example.invalid"
         run: cargo test --locked --release --target ${{ matrix.target }} -p desktop-slint -p admin-slint
+      - name: Generate CycloneDX 1.5 SBOM
+        env:
+          CARGO_BUILD_TARGET: ${{ matrix.target }}
+          ONYX_API_ORIGIN: "https://api.example.invalid"
+        run: |
+          node scripts/generate-cargo-sbom.mjs artifacts/onyx-slint-sbom.cdx.json
+          mv artifacts/onyx-slint-sbom.cdx.json "artifacts/onyx-slint-sbom-${{ matrix.suffix }}.cdx.json"
       - name: Create unsigned preview manifest and checksums
         shell: bash
         run: |
@@ -69,18 +76,19 @@ jobs:
           mkdir -p artifacts
           cp "target/${{ matrix.target }}/release/desktop-slint${{ matrix.binary_suffix }}" "artifacts/onyx-desktop-slint-${{ matrix.suffix }}${{ matrix.binary_suffix }}"
           cp "target/${{ matrix.target }}/release/admin-slint${{ matrix.binary_suffix }}" "artifacts/onyx-admin-slint-${{ matrix.suffix }}${{ matrix.binary_suffix }}"
-          cat > artifacts/BUILD-MANIFEST.txt <<EOF
+          cat > "artifacts/BUILD-MANIFEST-${{ matrix.suffix }}.txt" <<EOF
           ONYX Slint preview — UNSIGNED / NOT A STABLE RELEASE
           Source commit: ${{ github.sha }}
           Ref: ${{ github.ref }}
           Target: ${{ matrix.target }}
           Build OS: ${{ matrix.os }}
           API origin: https://api.example.invalid (placeholder; configure a non-production Worker endpoint before use)
+          SBOM: onyx-slint-sbom-${{ matrix.suffix }}.cdx.json
           Desktop binary: onyx-desktop-slint-${{ matrix.suffix }}${{ matrix.binary_suffix }}
           Admin binary: onyx-admin-slint-${{ matrix.suffix }}${{ matrix.binary_suffix }}
           EOF
           if [[ "${{ matrix.os }}" == "ubuntu-24.04" ]]; then
-            (cd artifacts && sha256sum * > SHA256SUMS)
+            (cd artifacts && sha256sum * > "SHA256SUMS-${{ matrix.suffix }}")
           fi
       - name: Create Windows checksums
         if: matrix.os == 'windows-2022'
@@ -88,7 +96,7 @@ jobs:
         run: |
           Get-ChildItem artifacts -File | Get-FileHash -Algorithm SHA256 |
             ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))" } |
-            Set-Content artifacts/SHA256SUMS
+            Set-Content "artifacts/SHA256SUMS-${{ matrix.suffix }}"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
@@ -96,3 +104,41 @@ jobs:
           path: artifacts/*
           if-no-files-found: error
           retention-days: 30
+
+  publish-preview:
+    name: Publish unsigned preview release
+    if: startsWith(github.ref, 'refs/tags/slint-preview-')
+    needs: [build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          path: release-assets
+      - name: Publish tag-gated GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'EOF'
+          **UNSIGNED PREVIEW — NOT A STABLE RELEASE**
+
+          These raw Linux/Windows Slint binaries are unsigned preview artifacts.
+          They are not installers and are not Authenticode-signed. The compiled
+          Desktop API origin is `https://api.example.invalid`; configure a
+          dedicated non-production Worker endpoint before using the preview.
+
+          Do not use production D1 or production credentials for preview testing.
+          Stable Windows distribution remains blocked until signing and installer
+          decisions are approved. Each platform artifact includes a build
+          manifest, SHA-256 checksums and a CycloneDX SBOM.
+          EOF
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" $(find release-assets -type f -print) --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" $(find release-assets -type f -print) \
+              --verify-tag --prerelease \
+              --title "ONYX Slint Preview $GITHUB_REF_NAME" \
+              --notes-file release-notes.md
+          fi
