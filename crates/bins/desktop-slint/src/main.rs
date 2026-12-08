@@ -304,6 +304,226 @@ fn update_notification_inbox(
     }
 }
 
+
+async fn run_messaging_action(
+    composition: Arc<SlintComposition>,
+    action: &str,
+    first: &str,
+    second: &str,
+    third: &str,
+) -> Result<String, String> {
+    let summary = composition
+        .current_summary()
+        .await
+        .ok_or_else(|| "an authenticated session is required".to_string())?;
+    let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+    let parse_id = |raw: &str, field: &str| {
+        desktop_views::parse_object_id_wire(raw)
+            .map_err(|error| format!("invalid {field}: {error}"))
+    };
+    match action {
+        "create-conversation" => {
+            let parent = if second.trim().is_empty() {
+                Value::Null
+            } else {
+                serde_json::to_value(parse_id(second, "parent Supergroup ID")?)
+                    .map_err(|error| error.to_string())?
+            };
+            let target_id = ObjectId::new_random();
+            let envelope = desktop_views::command_envelope(
+                &summary,
+                composition.device_id(),
+                "CreateConversation",
+                "conversation",
+                target_id,
+                0,
+                serde_json::json!({
+                    "CreateConversation": {
+                        "conversation_type": first,
+                        "parent_supergroup": parent
+                    }
+                }),
+            );
+            let result = adapter.execute_command(envelope).await?;
+            let id = result
+                .get("conversation_id")
+                .cloned()
+                .ok_or_else(|| "CreateConversation returned no conversation_id".to_string())?;
+            Ok(format!("Conversation created. ID: {}", serde_json::to_string(&id).unwrap_or_default()))
+        }
+        "lookup-conversation" => {
+            let id = parse_id(first, "conversation ID")?;
+            let view = adapter
+                .execute_query("GetConversation", id)
+                .await
+                .and_then(decode_loaded_aggregate)?
+                .ok_or_else(|| "no conversation found for this ID".to_string())?;
+            let kind = desktop_views::aggregate_string(&view.aggregate, "conversation_type", "Unknown");
+            let members = view.aggregate.get("members").and_then(Value::as_array).map(Vec::len).unwrap_or(0);
+            Ok(format!("Conversation: {kind}\nMembers: {members}\nVersion: {}\nLifecycle: {}\nID: {}", view.version, view.lifecycle_epoch, serde_json::to_string(&id).unwrap_or_default()))
+        }
+        "add-member" => {
+            let id = parse_id(first, "conversation ID")?;
+            let user_id = parse_id(second, "member user ID")?;
+            let parent_member = third == "true";
+            let view = adapter
+                .execute_query("GetConversation", id)
+                .await
+                .and_then(decode_loaded_aggregate)?
+                .ok_or_else(|| "no conversation found for this ID".to_string())?;
+            let mut envelope = desktop_views::command_envelope(
+                &summary,
+                composition.device_id(),
+                "AddMember",
+                "conversation",
+                id,
+                view.version,
+                serde_json::json!({
+                    "AddMember": {
+                        "user_id": user_id,
+                        "is_parent_supergroup_member": parent_member
+                    }
+                }),
+            );
+            envelope.expected_lifecycle_epoch = platform_kernel::LifecycleEpoch(view.lifecycle_epoch);
+            adapter.execute_command(envelope).await?;
+            Ok("Member added. Re-open the conversation to confirm the updated membership.".to_string())
+        }
+        "post-message" => {
+            let conversation_id = parse_id(first, "conversation ID")?;
+            if second.trim().is_empty() {
+                return Err("message text cannot be empty".to_string());
+            }
+            let envelope = desktop_views::command_envelope(
+                &summary,
+                composition.device_id(),
+                "PostMessage",
+                "message",
+                ObjectId::new_random(),
+                0,
+                serde_json::json!({
+                    "PostMessage": {
+                        "conversation_id": conversation_id,
+                        "body": second
+                    }
+                }),
+            );
+            let result = adapter.execute_command(envelope).await?;
+            let id = result
+                .get("message_id")
+                .cloned()
+                .ok_or_else(|| "PostMessage returned no message_id".to_string())?;
+            Ok(format!("Message posted. ID: {}", serde_json::to_string(&id).unwrap_or_default()))
+        }
+        "lookup-message" => {
+            let id = parse_id(first, "message ID")?;
+            let view = adapter
+                .execute_query("GetMessage", id)
+                .await
+                .and_then(decode_loaded_aggregate)?
+                .ok_or_else(|| "no message found for this ID".to_string())?;
+            let status = desktop_views::aggregate_string(&view.aggregate, "status", "Unknown");
+            let body = desktop_views::aggregate_optional_string(&view.aggregate, "body");
+            Ok(format!("Message status: {status}\nVersion: {}\n{body}", view.version))
+        }
+        "edit-message" | "redact-message" | "add-reaction" | "remove-reaction" => {
+            let id = parse_id(first, "message ID")?;
+            let view = adapter
+                .execute_query("GetMessage", id)
+                .await
+                .and_then(decode_loaded_aggregate)?
+                .ok_or_else(|| "no message found for this ID".to_string())?;
+            let (command, payload) = match action {
+                "edit-message" if !second.trim().is_empty() => (
+                    "EditMessage",
+                    serde_json::json!({"EditMessage": {"new_body": second}}),
+                ),
+                "edit-message" => return Err("new message text cannot be empty".to_string()),
+                "redact-message" if !second.trim().is_empty() => (
+                    "RedactMessage",
+                    serde_json::json!({"RedactMessage": {"reason": second}}),
+                ),
+                "redact-message" => return Err("a redaction reason is required".to_string()),
+                "add-reaction" if !second.trim().is_empty() => (
+                    "AddReaction",
+                    serde_json::json!({"AddReaction": {"emoji_code": second}}),
+                ),
+                "remove-reaction" if !second.trim().is_empty() => (
+                    "RemoveReaction",
+                    serde_json::json!({"RemoveReaction": {"emoji_code": second}}),
+                ),
+                _ => return Err("a reaction code is required".to_string()),
+            };
+            let mut envelope = desktop_views::command_envelope(
+                &summary,
+                composition.device_id(),
+                command,
+                "message",
+                id,
+                view.version,
+                payload,
+            );
+            envelope.expected_lifecycle_epoch = platform_kernel::LifecycleEpoch(view.lifecycle_epoch);
+            adapter.execute_command(envelope).await?;
+            Ok(format!("{command} completed. Refresh the message to confirm its state."))
+        }
+        "send-connection" => {
+            let recipient_id = parse_id(first, "recipient user ID")?;
+            let envelope = desktop_views::command_envelope(
+                &summary,
+                composition.device_id(),
+                "SendConnectionRequest",
+                "connection_request",
+                ObjectId::new_random(),
+                0,
+                serde_json::json!({"SendConnectionRequest": {"recipient_id": recipient_id}}),
+            );
+            let result = adapter.execute_command(envelope).await?;
+            let id = result
+                .get("connection_request_id")
+                .cloned()
+                .ok_or_else(|| "SendConnectionRequest returned no connection_request_id".to_string())?;
+            Ok(format!("Connection request sent. ID: {}", serde_json::to_string(&id).unwrap_or_default()))
+        }
+        "lookup-connection" => {
+            let id = parse_id(first, "connection request ID")?;
+            let view = adapter
+                .execute_query("GetConnectionRequest", id)
+                .await
+                .and_then(decode_loaded_aggregate)?
+                .ok_or_else(|| "no connection request found for this ID".to_string())?;
+            let status = desktop_views::aggregate_string(&view.aggregate, "status", "Unknown");
+            Ok(format!("Connection request status: {status}\nVersion: {}\nID: {}", view.version, serde_json::to_string(&id).unwrap_or_default()))
+        }
+        "accept-connection" | "decline-connection" | "revoke-connection" => {
+            let id = parse_id(first, "connection request ID")?;
+            let view = adapter
+                .execute_query("GetConnectionRequest", id)
+                .await
+                .and_then(decode_loaded_aggregate)?
+                .ok_or_else(|| "no connection request found for this ID".to_string())?;
+            let (command, payload) = match action {
+                "accept-connection" => ("AcceptConnectionRequest", serde_json::json!({"AcceptConnectionRequest": null})),
+                "decline-connection" => ("DeclineConnectionRequest", serde_json::json!({"DeclineConnectionRequest": null})),
+                _ => ("RevokeConnectionRequest", serde_json::json!({"RevokeConnectionRequest": null})),
+            };
+            let mut envelope = desktop_views::command_envelope(
+                &summary,
+                composition.device_id(),
+                command,
+                "connection_request",
+                id,
+                view.version,
+                payload,
+            );
+            envelope.expected_lifecycle_epoch = platform_kernel::LifecycleEpoch(view.lifecycle_epoch);
+            adapter.execute_command(envelope).await?;
+            Ok(format!("{command} completed. Refresh the request to confirm its state."))
+        }
+        _ => Err("unsupported messaging action".to_string()),
+    }
+}
+
 fn decode_loaded_aggregate(
     value: Value,
 ) -> Result<Option<desktop_views::LoadedAggregateView>, String> {
@@ -1087,6 +1307,42 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     });
 
+
+
+    // S16 Messaging and Connections: every operation uses the registered
+    // aggregate queries and session-bound command adapter. No list query is invented.
+    let messaging_state = Arc::clone(&composition);
+    let messaging_handle = runtime.handle().clone();
+    let messaging_weak = ui.as_weak();
+    ui.on_messaging_action_requested(move |action, first, second, third| {
+        let action = action.to_string();
+        let first = first.to_string();
+        let second = second.to_string();
+        let third = third.to_string();
+        let Some(composition) = current_composition(&messaging_state) else {
+            if let Some(ui) = messaging_weak.upgrade() {
+                ui.set_messaging_action_result("Sign in to use Messaging and Connections.".into());
+            }
+            return;
+        };
+        if let Some(ui) = messaging_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_messaging_action_result("Working…".into());
+        }
+        let weak = messaging_weak.clone();
+        messaging_handle.spawn(async move {
+            let result = run_messaging_action(composition, &action, &first, &second, &third).await;
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    ui.set_messaging_action_result(match result {
+                        Ok(message) => message.into(),
+                        Err(error) => format!("Operation failed: {error}").into(),
+                    });
+                }
+            });
+        });
+    });
 
     // S15 Files: native dialogs are the only source of local paths. The
     // coordinator remains the transport boundary; the UI cannot choose a route.
