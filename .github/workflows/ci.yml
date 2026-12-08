@@ -193,6 +193,8 @@ jobs:
           sudo apt-get install -y libgtk-3-dev libfontconfig1-dev libxkbcommon-dev \
             libxkbcommon-x11-dev libwayland-dev libxcb1-dev libxcb-xfixes0-dev \
             libxcb-shape0-dev libx11-dev libegl1-mesa-dev libgl1-mesa-dev
+      - name: Verify Tauri removal and Slint-only dependency graph
+        run: bash scripts/verify/verify_slint_only_cutover.sh
       - name: Verify native Slint applications
         run: cargo test --locked -p desktop-slint -p admin-slint
       - name: Build native Slint applications
