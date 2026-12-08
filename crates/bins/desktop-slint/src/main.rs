@@ -1108,9 +1108,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .map_err(|error| format!("file picker failed: {error}"));
             let result = match selected {
                 Ok(Some(path)) => {
-                    let Some(composition) = current_composition(&state) else {
-                        Err("the secure workspace is not initialized".to_string())
-                    };
                     if let Some(composition) = current_composition(&state) {
                         let adapter = DesktopCommandQueryAdapter::new(composition);
                         adapter.upload_file(&path).await.map(|outcome| {
