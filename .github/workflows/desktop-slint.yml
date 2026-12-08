@@ -15,7 +15,6 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "crates/bins/desktop-slint/**"
-      - "crates/bins/desktop-shell/src/lib.rs"
       - "crates/transports/relay-websocket-adapter/**"
       - ".github/workflows/desktop-slint.yml"
 
