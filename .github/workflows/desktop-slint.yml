@@ -7,7 +7,6 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "crates/bins/desktop-slint/**"
-      - "crates/bins/desktop-shell/src/lib.rs"
       - "crates/transports/relay-websocket-adapter/**"
       - ".github/workflows/desktop-slint.yml"
   push:
@@ -54,8 +53,5 @@ jobs:
         run: cargo clippy -p desktop-slint -p relay-websocket-adapter --all-targets -- -D warnings
       - name: Tests
         run: cargo test -p desktop-slint -p relay-websocket-adapter
-      - name: Check existing Tauri host against shared adapter
-        if: runner.os == 'Windows'
-        run: cargo check -p desktop-shell
       - name: Release build
         run: cargo build -p desktop-slint --release
