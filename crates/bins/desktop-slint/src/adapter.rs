@@ -26,6 +26,43 @@ fn ensure_file_size(size: u64) -> Result<(), String> {
     }
 }
 
+fn validate_file_download_access(
+    aggregate: &serde_json::Value,
+    user_id: ObjectId,
+    content_hash: &str,
+) -> Result<(), String> {
+    let status = aggregate
+        .get("status")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| "file asset status is missing".to_string())?;
+    if status != "Active" {
+        return Err("file is not available for download in its current state".to_string());
+    }
+
+    let access = aggregate
+        .get("access")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| "file asset access list is missing".to_string())?;
+    let user_id = serde_json::to_value(user_id).map_err(|error| error.to_string())?;
+    if !access.contains(&user_id) {
+        return Err("the active user is not authorized to download this file".to_string());
+    }
+
+    let versions = aggregate
+        .get("versions")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| "file asset versions are missing".to_string())?;
+    if !versions.iter().any(|version| {
+        version
+            .get("content_hash")
+            .and_then(serde_json::Value::as_str)
+            == Some(content_hash)
+    }) {
+        return Err("content hash is not a recorded version of this file asset".to_string());
+    }
+    Ok(())
+}
+
 async fn ensure_aggregate_belongs_to_organization(
     state: &client_composition::app_state::AppState,
     target_id: ObjectId,
@@ -210,9 +247,17 @@ impl DesktopCommandQueryAdapter {
     /// Downloads a content-addressed file into a native filesystem destination.
     pub async fn download_file(
         &self,
+        file_asset_id: ObjectId,
         content_hash: &str,
         destination_path: impl AsRef<Path>,
     ) -> Result<u64, String> {
+        let summary = self.session().await?;
+        let file_asset = self.execute_query("GetFileAsset", file_asset_id).await?;
+        let aggregate = file_asset
+            .get("aggregate")
+            .ok_or_else(|| "file asset query returned no aggregate".to_string())?;
+        validate_file_download_access(aggregate, summary.user_id, content_hash)?;
+
         let state = self.app_state().await?;
         let content = state
             .file_upload_coordinator
@@ -266,6 +311,27 @@ mod tests {
     fn upload_size_limit_accepts_exactly_100_mib_and_rejects_larger_files() {
         assert!(ensure_file_size(MAX_FILE_SIZE_BYTES).is_ok());
         assert!(ensure_file_size(MAX_FILE_SIZE_BYTES + 1).is_err());
+    }
+
+    #[test]
+    fn file_download_requires_active_asset_grant_and_recorded_version() {
+        let user_id = ObjectId([1; 16]);
+        let other_user = ObjectId([9; 16]);
+        let active_asset = serde_json::json!({
+            "status": "Active",
+            "access": [user_id],
+            "versions": [{"content_hash": "abc123", "size_bytes": 6}]
+        });
+        assert!(validate_file_download_access(&active_asset, user_id, "abc123").is_ok());
+        assert!(validate_file_download_access(&active_asset, other_user, "abc123").is_err());
+        assert!(validate_file_download_access(&active_asset, user_id, "not-a-version").is_err());
+
+        let quarantined = serde_json::json!({
+            "status": "Quarantined",
+            "access": [user_id],
+            "versions": [{"content_hash": "abc123", "size_bytes": 6}]
+        });
+        assert!(validate_file_download_access(&quarantined, user_id, "abc123").is_err());
     }
 
     fn summary() -> SessionSummary {
