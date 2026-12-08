@@ -55,8 +55,10 @@ This is an implementation status record, not a runtime parity certificate or rel
 ### S18 — Preview packaging
 
 - Added `.github/workflows/slint-preview.yml` to build Desktop and Admin Slint binaries for Linux and Windows.
-- Preview artifacts are unsigned and carry source/target metadata plus SHA-256 checksums.
-- The workflow does not create a stable release, sign Windows binaries, or select an installer technology.
+- Each platform artifact carries source/target metadata, SHA-256 checksums and a CycloneDX 1.5 SBOM generated from `cargo metadata --locked`.
+- A `slint-preview-*` tag creates a GitHub prerelease only after both platform build/test and advisory/license gates pass. Artifacts are raw unsigned binaries, not installers.
+- Preview Desktop binaries compile with `https://api.example.invalid` as the safe default; a runtime `ONYX_API_ORIGIN` override can point to a dedicated non-production Worker. Production D1 and credentials are not for preview tests.
+- Stable `v*` releases exclude Desktop/Admin. Windows signing, installer technology and stable channel naming remain unresolved.
 - Installer format, release-channel naming, and signing-certificate availability remain unresolved and must not be inferred.
 
 ## Not claimed
