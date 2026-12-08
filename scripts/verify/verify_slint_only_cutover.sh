@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$root"
+
+for retired in crates/bins/desktop-shell crates/bins/admin-shell; do
+  if [[ -e "$retired" ]]; then
+    echo "::error::Retired Tauri shell still exists: $retired"
+    exit 1
+  fi
+done
+
+if find crates/bins -name tauri.conf.json -o -name Tauri.toml | grep -q .; then
+  echo "::error::Tauri application configuration remains under crates/bins."
+  exit 1
+fi
+
+if grep -R -n -E 'tauri|@tauri-apps' Cargo.toml crates/bins/desktop-slint crates/bins/admin-slint .github/workflows .github/dependabot.yml; then
+  echo "::error::Active Slint application/build configuration still references Tauri."
+  exit 1
+fi
+
+for package in tauri tauri-build tauri-plugin-dialog; do
+  if cargo tree --locked --workspace -i "$package" >/dev/null 2>&1; then
+    echo "::error::Tauri package remains in the active Cargo workspace graph: $package"
+    cargo tree --locked --workspace -i "$package"
+    exit 1
+  fi
+done
+
+echo "Slint-only cutover source and dependency checks passed."
