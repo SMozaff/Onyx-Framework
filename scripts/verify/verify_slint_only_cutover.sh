@@ -30,6 +30,25 @@ for package in tauri tauri-build tauri-plugin-dialog; do
 done
 
 if grep -Eq '^name = "(tauri|tauri-build|tauri-plugin-dialog|desktop-shell|admin-shell)"
+  echo "::error::Cargo.lock still contains a retired shell or Tauri package entry."
+  grep -n -E '^name = "(tauri|tauri-build|tauri-plugin-dialog|desktop-shell|admin-shell)"
+  exit 1
+fi
+
+echo "Slint-only cutover source and dependency checks passed."
+ Cargo.lock; then
+  echo "::error::Cargo.lock still contains a retired shell or Tauri package entry."
+  grep -n -E '^name = "(tauri|tauri-build|tauri-plugin-dialog|desktop-shell|admin-shell)"
+ Cargo.lock
+  exit 1
+fi
+
+echo "Slint-only cutover source and dependency checks passed."
+ Cargo.lock
+  exit 1
+fi
+
+echo "Slint-only cutover source and dependency checks passed."
  Cargo.lock; then
   echo "::error::Cargo.lock still contains a retired shell or Tauri package entry."
   grep -n -E '^name = "(tauri|tauri-build|tauri-plugin-dialog|desktop-shell|admin-shell)"
