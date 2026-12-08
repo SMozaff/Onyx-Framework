@@ -9,10 +9,10 @@
 //! exhaustive grep — see R1 in `DECISIONS.md`). This is new
 //! infrastructure, not a wrapper around an existing type.
 //!
-//! Desktop-shell forwards every event from `subscribe()`'s receiver to a
-//! Tauri `app_handle.emit_all("onyx:event", ...)` call; mobile-core
-//! forwards them to the FFI `callback` registered via
-//! `mobile_core_subscribe_events`. Filtering (`EventFilter`) is applied at
+//! Desktop Slint subscribes through its Rust adapter and treats matching
+//! aggregate events as invalidation hints; mobile-core forwards events to the
+//! FFI `callback` registered via `mobile_core_subscribe_events`. Filtering
+//! (`EventFilter`) is applied at
 //! the point of forwarding, not inside the channel itself, so every
 //! subscriber sees the same underlying event stream and the filter is
 //! just a client-side predicate.
