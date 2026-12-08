@@ -131,3 +131,15 @@ These proposals do not waive:
 - A final dependency/source audit proving no Tauri runtime, Tauri plugin, React shell, frontend package or Tauri-specific build configuration remains in active source/build/release paths.
 
 **No production Worker deployment, D1 mutation, DNS change or user-data migration is part of this proposal document.** The application cutover should preserve the existing Worker/D1 service contract and existing user data.
+
+## Owner approval — 2026-12-08
+
+The project owner approved all five recommended defaults for implementation:
+
+- **D-07:** In-app notification inbox using the registered `ListNotifications` query and `Acknowledge` command; defer OS-native notifications.
+- **FILE-LOCAL-01:** Use the existing coordinator-managed upload/download path; enforce the 100 MiB limit; use native file dialogs and explicit path access; do not introduce direct peer-to-peer transfer.
+- **D-09:** Implement a two-client integration harness with independent client compositions, device identities, SQLite data directories and session/keyring namespaces. Use deterministic local integration tests until a dedicated non-production Worker test environment is available; never use production D1 for these tests.
+- **D-08:** Permit clearly labelled unsigned preview artifacts only. Stable Windows distribution remains blocked until a valid signing certificate and approved installer/release channel are available. Tag-gated release, checksums, SBOM and upgrade/uninstall/rollback documentation are required.
+- **S17:** Keep functional UI usable with custom animation disabled; unknown reduced-motion state means reduced motion; defer custom login artwork and motion language until an approved visual specification exists.
+
+This approval authorizes implementation of these defaults. It does not approve production Worker deployment, production D1 mutation, DNS changes, user-data migration, or a stable signed release. Those operations retain their separate authorization and evidence requirements.
