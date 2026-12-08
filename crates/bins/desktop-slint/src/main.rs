@@ -498,12 +498,32 @@ async fn run_file_action(
     ))
 }
 
+fn ensure_parent_supergroup_membership(
+    parent_aggregate: &Value,
+    user_id: ObjectId,
+) -> Result<(), String> {
+    let conversation_type =
+        desktop_views::aggregate_string(parent_aggregate, "conversation_type", "Unknown");
+    if conversation_type != "Supergroup" {
+        return Err("SubTeam parent must resolve to a Supergroup".to_string());
+    }
+    let members = parent_aggregate
+        .get("members")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "parent Supergroup membership is unavailable".to_string())?;
+    let user_id = serde_json::to_value(user_id).map_err(|error| error.to_string())?;
+    if !members.contains(&user_id) {
+        return Err("target user is not a member of the parent Supergroup".to_string());
+    }
+    Ok(())
+}
+
 async fn run_messaging_action(
     composition: Arc<SlintComposition>,
     action: &str,
     first: &str,
     second: &str,
-    third: &str,
+    _third: &str,
 ) -> Result<String, String> {
     let summary = composition
         .current_summary()
@@ -572,12 +592,32 @@ async fn run_messaging_action(
         "add-member" => {
             let id = parse_id(first, "conversation ID")?;
             let user_id = parse_id(second, "member user ID")?;
-            let parent_member = third == "true";
             let view = adapter
                 .execute_query("GetConversation", id)
                 .await
                 .and_then(decode_loaded_aggregate)?
                 .ok_or_else(|| "no conversation found for this ID".to_string())?;
+            let conversation_type =
+                desktop_views::aggregate_string(&view.aggregate, "conversation_type", "Unknown");
+            let parent_member = if conversation_type == "SubTeam" {
+                let parent_id_value = view
+                    .aggregate
+                    .get("parent_supergroup")
+                    .cloned()
+                    .filter(|value| !value.is_null())
+                    .ok_or_else(|| "SubTeam has no parent Supergroup reference".to_string())?;
+                let parent_id: ObjectId = serde_json::from_value(parent_id_value)
+                    .map_err(|error| format!("invalid parent Supergroup ID: {error}"))?;
+                let parent = adapter
+                    .execute_query("GetConversation", parent_id)
+                    .await
+                    .and_then(decode_loaded_aggregate)?
+                    .ok_or_else(|| "parent Supergroup is not available in the local replica".to_string())?;
+                ensure_parent_supergroup_membership(&parent.aggregate, user_id)?;
+                true
+            } else {
+                false
+            };
             let mut envelope = desktop_views::command_envelope(
                 &summary,
                 composition.device_id(),
