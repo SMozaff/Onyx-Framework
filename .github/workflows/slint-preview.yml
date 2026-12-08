@@ -75,6 +75,7 @@ jobs:
           Ref: ${{ github.ref }}
           Target: ${{ matrix.target }}
           Build OS: ${{ matrix.os }}
+          API origin: https://api.example.invalid (placeholder; configure a non-production Worker endpoint before use)
           Desktop binary: onyx-desktop-slint-${{ matrix.suffix }}${{ matrix.binary_suffix }}
           Admin binary: onyx-admin-slint-${{ matrix.suffix }}${{ matrix.binary_suffix }}
           EOF
