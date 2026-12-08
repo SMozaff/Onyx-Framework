@@ -4,7 +4,7 @@
 
 ## Root
 
-- `Cargo.toml`, `Cargo.lock` — Rust workspace and dependency lockfile. The workspace currently declares **41 members after the 2026-12-08 Slint cutover cleanup**.
+- `Cargo.toml`, `Cargo.lock` — Rust workspace and dependency lockfile. The workspace currently declares **45 members after the 2026-12-08 Slint cutover cleanup**.
 - `README.md` — commercial product overview.
 - `DECISIONS.md` — project-wide decision record.
 - `ONYX_PHASE_1_REPORT.md` — historical security/remediation report; consult its current-status addendum before using older instructions.
