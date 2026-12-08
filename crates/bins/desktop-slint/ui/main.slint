@@ -46,6 +46,9 @@ export component DesktopWindow inherits Window {
     in-out property <string> task-detail-authority: "";
     in-out property <string> task-detail-message: "Load a task by its 16-byte ID.";
     in-out property <bool> task-detail-visible: false;
+    in-out property <string> notification-inbox-text: "Refresh to load notifications.";
+    in-out property <string> notification-id-input: "";
+    in-out property <string> notification-message: "Notifications use the active session inbox.";
     in-out property <string> approval-id-input: "";
     in-out property <string> approval-reason-input: "";
     in-out property <string> approval-detail-title: "";
@@ -65,6 +68,8 @@ export component DesktopWindow inherits Window {
     callback task-lookup-requested(string);
     callback task-create-requested(string, string, string);
     callback task-mark-ready-requested();
+    callback notification-refresh-requested();
+    callback notification-acknowledge-requested(string);
     callback approval-lookup-requested(string);
     callback approval-decision-requested(string, string);
 
@@ -539,6 +544,59 @@ export component DesktopWindow inherits Window {
                     }
                 }
                 Text { text: root.status; color: #59657A; wrap: word-wrap; }
+            }
+
+
+            if root.active-page == "Notifications": VerticalBox {
+                padding: 28px;
+                spacing: 14px;
+                Text { text: "Notifications"; color: #F2F5FC; font-size: 26px; }
+                Text {
+                    text: "In-app notifications from the active user's local organization replica. OS-native notifications are not enabled.";
+                    color: #AAB5CC;
+                    wrap: word-wrap;
+                }
+                HorizontalBox {
+                    spacing: 10px;
+                    Button {
+                        text: root.busy ? "Working…" : "Refresh inbox";
+                        enabled: !root.busy;
+                        clicked => { root.notification-refresh-requested(); }
+                    }
+                }
+                Rectangle {
+                    background: #020728;
+                    border-color: #1747FF;
+                    border-width: 1px;
+                    border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px;
+                        spacing: 10px;
+                        Text { text: root.notification-inbox-text; color: #E0E5F5; wrap: word-wrap; }
+                    }
+                }
+                Rectangle {
+                    background: #020728;
+                    border-color: #1747FF;
+                    border-width: 1px;
+                    border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px;
+                        spacing: 10px;
+                        Text { text: "Acknowledge notification"; color: #F2F5FC; font-size: 17px; }
+                        LineEdit {
+                            placeholder-text: "Notification ID as a 16-byte JSON array";
+                            text <=> root.notification-id-input;
+                            enabled: !root.busy;
+                        }
+                        Button {
+                            text: "Acknowledge";
+                            enabled: !root.busy && root.notification-id-input != "";
+                            clicked => { root.notification-acknowledge-requested(root.notification-id-input); }
+                        }
+                    }
+                }
+                Text { text: root.notification-message; color: #AAB5CC; wrap: word-wrap; }
             }
 
             if root.active-page == "Missions": VerticalBox {
