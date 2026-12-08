@@ -34,8 +34,8 @@ This is an implementation status record, not a runtime parity certificate or rel
 ### S15 — Files
 
 - Native open/save dialogs are used; paths are not typed into Slint.
-- Uploads go through the existing `FileUploadCoordinator`; the host enforces the 100 MiB limit before and after reading.
-- Downloads use a same-directory temporary file and rename, reject an already-existing destination rather than overwrite user data, and clean up the temporary file on finalization failure.
+- Uploads go through the existing `FileUploadCoordinator`; the host checks the file size before reading and bounds the read to 100 MiB + 1 byte. The coordinator independently rejects oversized byte slices before creating a `FileAsset`, avoiding an orphan aggregate. The existing domain also validates `StartUpload` and `CreateVersion`.
+- Downloads reject content larger than 100 MiB before writing, use a same-directory temporary file and rename, reject an already-existing destination rather than overwrite user data, and clean up the temporary file on finalization failure. The current coordinator API materializes the blob before the host can check its returned length; it does not expose a bounded streaming reader.
 - File assets can be loaded by ID; version hashes/sizes are displayed.
 - Grant/revoke access, quarantine and archive commands use the loaded file version/lifecycle epoch.
 - No direct peer-to-peer transport or invented Local route was added.
@@ -54,7 +54,7 @@ This is an implementation status record, not a runtime parity certificate or rel
 
 ### S18 — Preview packaging
 
-- Added `.github/workflows/slint-preview.yml` to build Desktop and Admin Slint binaries for Linux and Windows.
+- Added `.github/workflows/slint-preview.yml` to build Desktop and Admin Slint binaries for Linux and Windows on relevant pull requests and on `slint-preview-*` tags. Tag pushes publish unsigned GitHub prereleases only after the platform builds pass.
 - Each platform artifact carries source/target metadata, SHA-256 checksums and a CycloneDX 1.5 SBOM generated from `cargo metadata --locked`.
 - A `slint-preview-*` tag creates a GitHub prerelease only after both platform build/test and advisory/license gates pass. Artifacts are raw unsigned binaries, not installers.
 - Preview Desktop and Admin binaries compile with `https://api.example.invalid` as the safe default; a runtime `ONYX_API_ORIGIN` override can point to a dedicated non-production Worker. Production D1 and credentials are not for preview tests.
