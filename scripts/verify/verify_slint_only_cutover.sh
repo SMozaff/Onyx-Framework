@@ -22,17 +22,33 @@ if grep -R -ni -E '(@tauri-apps|tauri-action|tauri-build|tauri-plugin|tauri\.con
   exit 1
 fi
 
-for package in tauri tauri-build tauri-plugin-dialog; do
+tauri_packages=(
+  tauri
+  tauri-build
+  tauri-plugin-dialog
+  tauri-runtime
+  tauri-runtime-wry
+  tauri-utils
+  tauri-macros
+  tauri-codegen
+  tao
+  wry
+)
+for package in "${tauri_packages[@]}"; do
   if cargo tree --locked --workspace -i "$package" >/dev/null 2>&1; then
-    echo "::error::Tauri package remains in the active Cargo workspace graph: $package"
+    echo "::error::Tauri-family package remains in the active Cargo workspace graph: $package"
     cargo tree --locked --workspace -i "$package"
     exit 1
   fi
 done
 
-if grep -Eq '^name = "(tauri|tauri-build|tauri-plugin-dialog|desktop-shell|admin-shell)"$' Cargo.lock; then
-  echo "::error::Cargo.lock still contains a retired shell or Tauri package entry."
-  grep -n -E '^name = "(tauri|tauri-build|tauri-plugin-dialog|desktop-shell|admin-shell)"$' Cargo.lock
+if grep -Eq '^name = "(tauri|tauri-[^"]+|tao|wry|desktop-shell|admin-shell)"
+echo "Slint-only cutover source and dependency checks passed."
+ Cargo.lock; then
+  echo "::error::Cargo.lock still contains a retired shell or Tauri-family package entry."
+  grep -n -E '^name = "(tauri|tauri-[^"]+|tao|wry|desktop-shell|admin-shell)"
+echo "Slint-only cutover source and dependency checks passed."
+ Cargo.lock
   exit 1
 fi
 
