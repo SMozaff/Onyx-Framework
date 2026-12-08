@@ -6,16 +6,6 @@
 
 use std::{path::Path, sync::Arc};
 
-const MAX_FILE_SIZE_BYTES: u64 = 100 * 1024 * 1024;
-
-fn ensure_file_size(size: u64) -> Result<(), String> {
-    if size > MAX_FILE_SIZE_BYTES {
-        Err("file exceeds the 100 MiB upload limit".to_string())
-    } else {
-        Ok(())
-    }
-}
-
 use client_composition::{
     event_bus::{EventFilter, Subscription},
     query_registry::QueryEnvelope,
@@ -25,6 +15,16 @@ use platform_contracts::CommandEnvelope;
 use platform_kernel::{ActorContext, ObjectId};
 
 use crate::composition::SlintComposition;
+
+const MAX_FILE_SIZE_BYTES: u64 = 100 * 1024 * 1024;
+
+fn ensure_file_size(size: u64) -> Result<(), String> {
+    if size > MAX_FILE_SIZE_BYTES {
+        Err("file exceeds the 100 MiB upload limit".to_string())
+    } else {
+        Ok(())
+    }
+}
 
 async fn ensure_aggregate_belongs_to_organization(
     state: &client_composition::app_state::AppState,
