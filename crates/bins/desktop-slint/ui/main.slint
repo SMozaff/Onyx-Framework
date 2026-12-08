@@ -52,6 +52,17 @@ export component DesktopWindow inherits Window {
     in-out property <string> file-content-hash-input: "";
     in-out property <string> file-message: "Choose a file to upload or provide a content hash to download.";
     in-out property <string> file-destination-label: "A native save dialog will choose the destination.";
+    in-out property <string> messaging-conversation-type: "Channel";
+    in-out property <string> messaging-parent-supergroup-id: "";
+    in-out property <string> messaging-conversation-id: "";
+    in-out property <string> messaging-member-user-id: "";
+    in-out property <bool> messaging-member-is-parent: false;
+    in-out property <string> messaging-message-text: "";
+    in-out property <string> messaging-message-id: "";
+    in-out property <string> messaging-message-secondary: "";
+    in-out property <string> messaging-recipient-user-id: "";
+    in-out property <string> messaging-connection-request-id: "";
+    in-out property <string> messaging-action-result: "Messaging and Connections use ID-based lookups; collection listing is not registered.";
     in-out property <string> approval-id-input: "";
     in-out property <string> approval-reason-input: "";
     in-out property <string> approval-detail-title: "";
@@ -75,6 +86,7 @@ export component DesktopWindow inherits Window {
     callback notification-acknowledge-requested(string);
     callback file-upload-picker-requested();
     callback file-download-picker-requested(string);
+    callback messaging-action-requested(string, string, string, string);
     callback approval-lookup-requested(string);
     callback approval-decision-requested(string, string);
 
@@ -552,6 +564,87 @@ export component DesktopWindow inherits Window {
             }
 
 
+
+
+            if root.active-page == "Messaging": VerticalBox {
+                padding: 28px;
+                spacing: 12px;
+                Text { text: "Messaging and Connections"; color: #F2F5FC; font-size: 26px; }
+                Text {
+                    text: "ID-based operations only. The backend has no conversation, message, or connection collection query, so this screen does not invent a list or scrolling thread.";
+                    color: #AAB5CC;
+                    wrap: word-wrap;
+                }
+                Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 14px; spacing: 8px;
+                        Text { text: "Create conversation"; color: #F2F5FC; font-size: 17px; }
+                        ComboBox {
+                            model: ["Direct", "Channel", "Supergroup", "SubTeam"];
+                            current-value <=> root.messaging-conversation-type;
+                        }
+                        LineEdit { placeholder-text: "Parent Supergroup ID (required for SubTeam)"; text <=> root.messaging-parent-supergroup-id; enabled: !root.busy; }
+                        Button {
+                            text: "Create conversation";
+                            enabled: !root.busy;
+                            clicked => { root.messaging-action-requested("create-conversation", root.messaging-conversation-type, root.messaging-parent-supergroup-id, ""); }
+                        }
+                    }
+                }
+                Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 14px; spacing: 8px;
+                        Text { text: "Conversation"; color: #F2F5FC; font-size: 17px; }
+                        LineEdit { placeholder-text: "Conversation ID (16-byte JSON array)"; text <=> root.messaging-conversation-id; enabled: !root.busy; }
+                        HorizontalBox {
+                            spacing: 8px;
+                            Button { text: "Load"; enabled: !root.busy && root.messaging-conversation-id != ""; clicked => { root.messaging-action-requested("lookup-conversation", root.messaging-conversation-id, "", ""); } }
+                            Button { text: "Post message"; enabled: !root.busy && root.messaging-message-text != ""; clicked => { root.messaging-action-requested("post-message", root.messaging-conversation-id, root.messaging-message-text, ""); } }
+                        }
+                        LineEdit { placeholder-text: "Member user ID (16-byte JSON array)"; text <=> root.messaging-member-user-id; enabled: !root.busy; }
+                        CheckBox { text: "Member is already in parent Supergroup (SubTeam only)"; checked <=> root.messaging-member-is-parent; enabled: !root.busy; }
+                        Button { text: "Add member"; enabled: !root.busy && root.messaging-conversation-id != "" && root.messaging-member-user-id != ""; clicked => { root.messaging-action-requested("add-member", root.messaging-conversation-id, root.messaging-member-user-id, root.messaging-member-is-parent ? "true" : "false"); } }
+                        TextEdit { placeholder-text: "Message text"; text <=> root.messaging-message-text; enabled: !root.busy; height: 64px; }
+                    }
+                }
+                Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 14px; spacing: 8px;
+                        Text { text: "Message by ID"; color: #F2F5FC; font-size: 17px; }
+                        LineEdit { placeholder-text: "Message ID (16-byte JSON array)"; text <=> root.messaging-message-id; enabled: !root.busy; }
+                        Button { text: "Load message"; enabled: !root.busy && root.messaging-message-id != ""; clicked => { root.messaging-action-requested("lookup-message", root.messaging-message-id, "", ""); } }
+                        LineEdit { placeholder-text: "New text / reaction code / redaction reason"; text <=> root.messaging-message-secondary; enabled: !root.busy; }
+                        HorizontalBox {
+                            spacing: 8px;
+                            Button { text: "Edit"; enabled: !root.busy && root.messaging-message-secondary != ""; clicked => { root.messaging-action-requested("edit-message", root.messaging-message-id, root.messaging-message-secondary, ""); } }
+                            Button { text: "Redact"; enabled: !root.busy && root.messaging-message-secondary != ""; clicked => { root.messaging-action-requested("redact-message", root.messaging-message-id, root.messaging-message-secondary, ""); } }
+                            Button { text: "Add reaction"; enabled: !root.busy && root.messaging-message-secondary != ""; clicked => { root.messaging-action-requested("add-reaction", root.messaging-message-id, root.messaging-message-secondary, ""); } }
+                            Button { text: "Remove reaction"; enabled: !root.busy && root.messaging-message-secondary != ""; clicked => { root.messaging-action-requested("remove-reaction", root.messaging-message-id, root.messaging-message-secondary, ""); } }
+                        }
+                    }
+                }
+                Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 14px; spacing: 8px;
+                        Text { text: "Connections"; color: #F2F5FC; font-size: 17px; }
+                        LineEdit { placeholder-text: "Recipient user ID (16-byte JSON array)"; text <=> root.messaging-recipient-user-id; enabled: !root.busy; }
+                        Button { text: "Send connection request"; enabled: !root.busy && root.messaging-recipient-user-id != ""; clicked => { root.messaging-action-requested("send-connection", root.messaging-recipient-user-id, "", ""); } }
+                        LineEdit { placeholder-text: "Connection request ID (16-byte JSON array)"; text <=> root.messaging-connection-request-id; enabled: !root.busy; }
+                        HorizontalBox {
+                            spacing: 8px;
+                            Button { text: "Load request"; enabled: !root.busy && root.messaging-connection-request-id != ""; clicked => { root.messaging-action-requested("lookup-connection", root.messaging-connection-request-id, "", ""); } }
+                            Button { text: "Accept"; enabled: !root.busy && root.messaging-connection-request-id != ""; clicked => { root.messaging-action-requested("accept-connection", root.messaging-connection-request-id, "", ""); } }
+                            Button { text: "Decline"; enabled: !root.busy && root.messaging-connection-request-id != ""; clicked => { root.messaging-action-requested("decline-connection", root.messaging-connection-request-id, "", ""); } }
+                            Button { text: "Revoke"; enabled: !root.busy && root.messaging-connection-request-id != ""; clicked => { root.messaging-action-requested("revoke-connection", root.messaging-connection-request-id, "", ""); } }
+                        }
+                    }
+                }
+                Text { text: root.messaging-action-result; color: #AAB5CC; wrap: word-wrap; }
+            }
 
             if root.active-page == "Files": VerticalBox {
                 padding: 28px;
