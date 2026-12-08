@@ -1692,7 +1692,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let file_download_state = Arc::clone(&composition);
     let file_download_handle = runtime.handle().clone();
     let file_download_weak = ui.as_weak();
-    ui.on_file_download_picker_requested(move |content_hash| {
+    ui.on_file_download_picker_requested(move |file_asset_id, content_hash| {
+        let file_asset_id = match desktop_views::parse_object_id_wire(&file_asset_id) {
+            Ok(id) => id,
+            Err(error) => {
+                if let Some(ui) = file_download_weak.upgrade() {
+                    ui.set_file_message(format!("Enter a valid file asset ID: {error}").into());
+                }
+                return;
+            }
+        };
         let content_hash = content_hash.to_string();
         if content_hash.trim().is_empty() {
             if let Some(ui) = file_download_weak.upgrade() {
@@ -1715,7 +1724,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     if let Some(composition) = current_composition(&state) {
                         let adapter = DesktopCommandQueryAdapter::new(composition);
                         adapter
-                            .download_file(&content_hash, &path)
+                            .download_file(file_asset_id, &content_hash, &path)
                             .await
                             .map(|bytes| format!("Downloaded {bytes} bytes to {}.", path.display()))
                     } else {
