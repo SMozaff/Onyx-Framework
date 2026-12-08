@@ -35,6 +35,10 @@ jobs:
             echo "::error::api_origin must be an https origin without a path."
             exit 1
           fi
+          if [[ "${API_ORIGIN,,}" == "https://onyx-framework.soheil-mozaffari.workers.dev" ]]; then
+            echo "::error::Production Worker origin is not allowed for a test build."
+            exit 1
+          fi
           echo "Test build API origin: $API_ORIGIN"
 
       - name: Install build prerequisites
@@ -55,6 +59,7 @@ jobs:
       - name: Build release binary (test label and API origin)
         env:
           ONYX_TEST_BUILD_LABEL: "TEST BUILD / NOT FOR PRODUCTION"
+          ONYX_API_ORIGIN: ${{ inputs.api_origin }}
         run: cargo build -p desktop-slint --release --locked
 
       - name: Build test package
