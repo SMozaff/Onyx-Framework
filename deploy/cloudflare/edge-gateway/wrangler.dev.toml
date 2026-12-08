@@ -61,6 +61,7 @@ new_sqlite_classes = ["RelayHub"]
 HF_S3_ENDPOINT = "https://s3.hf.co/Arronthemalkavian"
 HF_S3_BUCKET = "onyx"
 
-# Browser origins allowed to call the local Worker: the web-ui (5173), the
-# mobile-pwa (5174) and the admin-shell (5174) Vite dev servers, plus Tauri.
-ONYX_CORS_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,tauri://localhost,http://tauri.localhost"
+# Browser origins allowed to call the local Worker: web-ui (5173) and
+# mobile-pwa (5174). Native Slint applications use direct HTTP clients and do
+# not require browser CORS origins.
+ONYX_CORS_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174"
