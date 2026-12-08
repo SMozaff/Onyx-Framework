@@ -1087,6 +1087,108 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     });
 
+
+    // S15 Files: native dialogs are the only source of local paths. The
+    // coordinator remains the transport boundary; the UI cannot choose a route.
+    let file_upload_state = Arc::clone(&composition);
+    let file_upload_handle = runtime.handle().clone();
+    let file_upload_weak = ui.as_weak();
+    ui.on_file_upload_picker_requested(move || {
+        if let Some(ui) = file_upload_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_file_message("Choose a local file to upload (maximum 100 MiB)…".into());
+        }
+        let weak = file_upload_weak.clone();
+        let state = Arc::clone(&file_upload_state);
+        file_upload_handle.spawn(async move {
+            let selected = tokio::task::spawn_blocking(|| {
+                rfd::FileDialog::new().pick_file()
+            })
+            .await
+            .map_err(|error| format!("file picker failed: {error}"));
+            let result = match selected {
+                Ok(Some(path)) => {
+                    let Some(composition) = current_composition(&state) else {
+                        Err("the secure workspace is not initialized".to_string())
+                    };
+                    if let Some(composition) = current_composition(&state) {
+                        let adapter = DesktopCommandQueryAdapter::new(composition);
+                        adapter.upload_file(&path).await.map(|outcome| {
+                            format!(
+                                "Uploaded {} bytes. File asset ID: {}. Content hash: {}",
+                                outcome.size_bytes,
+                                outcome.file_asset_id,
+                                outcome.content_hash
+                            )
+                        })
+                    } else {
+                        Err("the secure workspace is not initialized".to_string())
+                    }
+                }
+                Ok(None) => Ok("Upload cancelled.".to_string()),
+                Err(error) => Err(error),
+            };
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    ui.set_file_message(match result {
+                        Ok(message) => message.into(),
+                        Err(error) => format!("Upload failed: {error}").into(),
+                    });
+                }
+            });
+        });
+    });
+
+    let file_download_state = Arc::clone(&composition);
+    let file_download_handle = runtime.handle().clone();
+    let file_download_weak = ui.as_weak();
+    ui.on_file_download_picker_requested(move |content_hash| {
+        let content_hash = content_hash.to_string();
+        if content_hash.trim().is_empty() {
+            if let Some(ui) = file_download_weak.upgrade() {
+                ui.set_file_message("Enter a content hash first.".into());
+            }
+            return;
+        }
+        if let Some(ui) = file_download_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_file_message("Choose a new destination for the download…".into());
+        }
+        let weak = file_download_weak.clone();
+        let state = Arc::clone(&file_download_state);
+        file_download_handle.spawn(async move {
+            let selected = tokio::task::spawn_blocking(|| {
+                rfd::FileDialog::new().save_file()
+            })
+            .await
+            .map_err(|error| format!("save dialog failed: {error}"));
+            let result = match selected {
+                Ok(Some(path)) => {
+                    if let Some(composition) = current_composition(&state) {
+                        let adapter = DesktopCommandQueryAdapter::new(composition);
+                        adapter.download_file(&content_hash, &path).await.map(|bytes| {
+                            format!("Downloaded {bytes} bytes to {}.", path.display())
+                        })
+                    } else {
+                        Err("the secure workspace is not initialized".to_string())
+                    }
+                }
+                Ok(None) => Ok("Download cancelled.".to_string()),
+                Err(error) => Err(error),
+            };
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    ui.set_file_message(match result {
+                        Ok(message) => message.into(),
+                        Err(error) => format!("Download failed: {error}").into(),
+                    });
+                }
+            });
+        });
+    });
+
     let logout_state = Arc::clone(&composition);
     let logout_task_detail = Arc::clone(&task_detail_state);
     let logout_handle = runtime.handle().clone();
