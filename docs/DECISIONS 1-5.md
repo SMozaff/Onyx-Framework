@@ -1614,3 +1614,8 @@ cargo build --workspace --release                       # clean, 22 crates
 cargo clippy --workspace --all-targets -- -D warnings   # clean, 22 crates
 cargo test --workspace --release                         # 274 tests, 0 failures
 ```
+
+
+## 2026-12-08 — Current Desktop/Admin disposition
+
+This file is a historical decision snapshot. Its Tauri 2 rulings and `desktop-shell` descriptions above are superseded by the owner's 2026-12-08 authorization to remove Tauri. PR #557 removes both Tauri/React shell trees from its implementation branch; `desktop-slint` and `admin-slint` are the native Desktop/Admin applications. See `docs/migrations/slint/CUTOVER-IMPLEMENTATION-STATUS-2026-12-08.md` for current implementation and evidence status.
