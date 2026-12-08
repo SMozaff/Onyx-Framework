@@ -5,7 +5,7 @@ use crate::users::UsersError;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
-const API_BASE: &str = "https://onyx-framework.soheil-mozaffari.workers.dev";
+const API_BASE: crate::api::ApiBase = crate::api::API_BASE;
 
 #[derive(Deserialize)]
 pub struct OrgRow {
