@@ -34,11 +34,18 @@ use lan_discovery::LanDiscovery;
 use relay_websocket_adapter::TungsteniteRelaySocketFactory;
 
 /// The canonical API origin used by the native Slint Desktop login flow.
-/// Build-time override via `ONYX_API_ORIGIN`. Unset builds use the production origin.
+/// Build-time fallback via `option_env!`; a runtime `ONYX_API_ORIGIN` value takes precedence.
 pub const ONYX_API_ORIGIN: &str = match option_env!("ONYX_API_ORIGIN") {
     Some(origin) => origin,
     None => "https://onyx-framework.soheil-mozaffari.workers.dev",
 };
+
+pub fn configured_api_origin() -> String {
+    std::env::var("ONYX_API_ORIGIN")
+        .ok()
+        .filter(|origin| !origin.trim().is_empty())
+        .unwrap_or_else(|| ONYX_API_ORIGIN.to_string())
+}
 
 /// Stable login failures for the UI. The Worker remains the authority; these
 /// are only the host's display categories, never a substitute for server policy.
@@ -143,7 +150,7 @@ impl SlintComposition {
         Self::open_with(OpenOptions {
             data_dir,
             storage,
-            api_origin: ONYX_API_ORIGIN.to_string(),
+            api_origin: configured_api_origin(),
         })
         .await
     }
