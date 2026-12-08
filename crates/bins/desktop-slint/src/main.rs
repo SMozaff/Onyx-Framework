@@ -789,12 +789,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let startup_state = Arc::clone(&composition);
     let startup_handle = runtime.handle().clone();
     let startup_weak = ui.as_weak();
+    let startup_notification_monitor_started = Arc::clone(&notification_monitor_started);
     ui.on_startup_retry_requested(move || {
         start_startup(
             startup_handle.clone(),
             Arc::clone(&startup_state),
             startup_weak.clone(),
-            Arc::clone(&notification_monitor_started),
+            Arc::clone(&startup_notification_monitor_started),
         );
     });
 
