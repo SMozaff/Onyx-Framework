@@ -61,6 +61,10 @@ This is an implementation status record, not a runtime parity certificate or rel
 - Stable `v*` releases exclude Desktop/Admin. Windows signing, installer technology and stable channel naming remain unresolved.
 - Installer format, release-channel naming, and signing-certificate availability remain unresolved and must not be inferred.
 
+## Additional parity gap identified
+
+The retired Desktop React host exposed an EN/FA language switcher and used the shared localization catalog. The current Desktop Slint UI still contains hard-coded English labels and has no locale selector; the localization generator now targets the web/mobile React clients and Admin Slint, not Desktop Slint. Therefore Desktop EN/FA localization and RTL layout parity are **not implemented**. This must be addressed before claiming full Desktop feature parity or production cutover acceptance. Persian/IME/RTL review is not a substitute for implementing the missing locale path.
+
 ## Not claimed
 
 - No Slint GUI runtime, manual Persian/IME/RTL/accessibility, or physical OS-keyring round-trip verification is claimed.
