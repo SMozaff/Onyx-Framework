@@ -46,6 +46,14 @@ export component DesktopWindow inherits Window {
     in-out property <string> task-detail-authority: "";
     in-out property <string> task-detail-message: "Load a task by its 16-byte ID.";
     in-out property <bool> task-detail-visible: false;
+    in-out property <string> approval-id-input: "";
+    in-out property <string> approval-reason-input: "";
+    in-out property <string> approval-detail-title: "";
+    in-out property <string> approval-detail-status: "";
+    in-out property <string> approval-detail-description: "";
+    in-out property <string> approval-detail-version: "";
+    in-out property <string> approval-detail-message: "Load a submitted task by its 16-byte ID.";
+    in-out property <bool> approval-detail-visible: false;
 
 
     callback login-requested(string, string, string);
@@ -57,6 +65,8 @@ export component DesktopWindow inherits Window {
     callback task-lookup-requested(string);
     callback task-create-requested(string, string, string);
     callback task-mark-ready-requested();
+    callback approval-lookup-requested(string);
+    callback approval-decision-requested(string, string);
 
     // Operational screens send canonical JSON envelopes through the Rust host.
     // adapter-response is JSON containing request_id, ok, and result/error.
@@ -397,7 +407,79 @@ export component DesktopWindow inherits Window {
                 }
             }
 
-            if root.active-page != "Overview" && root.active-page != "Settings": VerticalBox {
+
+            if root.active-page == "Approvals": VerticalBox {
+                padding: 28px;
+                spacing: 14px;
+                Text { text: "Approvals"; color: #F2F5FC; font-size: 26px; }
+                Text {
+                    text: "Load a task by its 16-byte ObjectId. Only tasks in Submitted status can be reviewed.";
+                    color: #AAB5CC;
+                    wrap: word-wrap;
+                }
+                Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px; spacing: 10px;
+                        Text { text: "Find submitted task"; color: #F2F5FC; font-size: 17px; }
+                        LineEdit {
+                            placeholder-text: "16-byte ID JSON array: [12, 34, …]";
+                            text <=> root.approval-id-input;
+                            enabled: !root.busy;
+                        }
+                        Button {
+                            text: root.busy ? "Loading…" : "Load task";
+                            enabled: !root.busy && root.approval-id-input != "";
+                            clicked => { root.approval-lookup-requested(root.approval-id-input); }
+                        }
+                    }
+                }
+                if root.approval-detail-visible: Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px; spacing: 8px;
+                        Text { text: root.approval-detail-title; color: #F2F5FC; font-size: 18px; }
+                        Text { text: root.approval-detail-status; color: #39D9FF; }
+                        Text { text: root.approval-detail-description; color: #AAB5CC; wrap: word-wrap; }
+                        Text { text: "Version " + root.approval-detail-version; color: #59657A; font-size: 11px; }
+                        if root.approval-detail-status == "Submitted": VerticalBox {
+                            spacing: 8px;
+                            Text { text: "Decision note (optional for approval; required for rejection)"; color: #AAB5CC; }
+                            TextEdit {
+                                text <=> root.approval-reason-input;
+                                placeholder-text: "Enter a decision note or rejection reason";
+                                enabled: !root.busy;
+                                height: 84px;
+                                wrap: word-wrap;
+                            }
+                            HorizontalBox {
+                                spacing: 8px;
+                                Button {
+                                    text: "Reject";
+                                    enabled: !root.busy && root.approval-reason-input.trim().length > 0;
+                                    clicked => { root.approval-decision-requested("RejectTask", root.approval-reason-input); }
+                                }
+                                Button {
+                                    text: "Approve";
+                                    enabled: !root.busy;
+                                    clicked => { root.approval-decision-requested("ApproveTask", root.approval-reason-input); }
+                                }
+                            }
+                        } else {
+                            Text { text: "This task is not awaiting approval."; color: #AAB5CC; }
+                        }
+                        Button {
+                            text: "Refresh";
+                            enabled: !root.busy;
+                            clicked => { root.approval-lookup-requested(root.approval-id-input); }
+                        }
+                    }
+                }
+                Text { text: root.approval-detail-message; color: #AAB5CC; wrap: word-wrap; }
+                Text { text: root.status; color: #59657A; wrap: word-wrap; }
+            }
+
+            if root.active-page != "Overview" && root.active-page != "Settings" && root.active-page != "Approvals": VerticalBox {
                 padding: 28px;
                 spacing: 18px;
                 Text { text: "Workspace"; color: #F2F5FC; font-size: 26px; }
