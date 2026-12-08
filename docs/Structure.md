@@ -4,7 +4,7 @@
 
 ## Root
 
-- `Cargo.toml`, `Cargo.lock` — Rust workspace and dependency lockfile. The workspace currently declares **43 members**.
+- `Cargo.toml`, `Cargo.lock` — Rust workspace and dependency lockfile. The workspace currently declares **41 members after the 2026-12-08 Slint cutover cleanup**.
 - `README.md` — commercial product overview.
 - `DECISIONS.md` — project-wide decision record.
 - `ONYX_PHASE_1_REPORT.md` — historical security/remediation report; consult its current-status addendum before using older instructions.
@@ -19,7 +19,7 @@
 | `crates/infrastructure/` | Persistence, messaging, security, observability, jobs, and storage adapters |
 | `crates/bins/api-server/` | Native Rust/Axum API |
 | `crates/bins/worker/` | Native Rust background worker |
-| `crates/bins/admin-shell/`, `crates/bins/desktop-shell/` | Desktop/Admin clients and native integration |
+| `crates/bins/admin-slint/`, `crates/bins/desktop-slint/` | Native Slint Admin and Desktop applications |
 | `crates/mobile-core/`, `crates/mobile-android-jni/` | Rust mobile core and Android JNI bridge |
 | `deploy/cloudflare/edge-gateway/` | Cloudflare Worker API, D1-backed auth/data routes, Durable Object hubs |
 | `mobile-android/` | Native Android application (Kotlin + Rust bridge) |
