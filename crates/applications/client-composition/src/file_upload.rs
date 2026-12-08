@@ -45,7 +45,7 @@ pub enum FileUploadError {
     Blob(#[from] query_application::BlobStoreError),
     #[error("serialization error: {0}")]
     Serialization(#[from] serde_json::Error),
-    #[error("file size {0} exceeds the maximum allowed size of {MAX_FILE_SIZE_BYTES} bytes")]
+    #[error("file size exceeds the maximum allowed size: {0} bytes")]
     FileTooLarge(u64),
 }
 
