@@ -1061,6 +1061,72 @@ async fn two_client_harness_keeps_local_messaging_state_isolated_across_reconnec
         "client B must not see client A's local aggregate without a sync delivery"
     );
 
+    let conversation_b_target = ObjectId::new_random();
+    let create_b = CommandEnvelope {
+        target: DomainObjectRef {
+            id: conversation_b_target,
+            r#type: "conversation".to_string(),
+            organization_id,
+        },
+        ..envelope_for(
+            "CreateConversation",
+            conversation_b_target,
+            organization_id,
+            serde_json::json!({
+                "CreateConversation": {
+                    "conversation_type": "Channel"
+                }
+            }),
+        )
+    };
+    let created_b = state_b
+        .command_registry
+        .dispatch(create_b)
+        .await
+        .expect("client B should create its own conversation locally");
+    let conversation_b_id: ObjectId =
+        serde_json::from_value(created_b["conversation_id"].clone()).unwrap();
+
+    let client_a_cannot_see_b = state_a
+        .query_registry
+        .dispatch(client_composition::query_registry::QueryEnvelope {
+            query_type: "GetConversation".to_string(),
+            target_id: conversation_b_id,
+        })
+        .await
+        .expect("client A isolation query should complete");
+    assert!(
+        client_a_cannot_see_b.is_null(),
+        "client A must not see client B's local aggregate without a sync delivery"
+    );
+
+    let message_b_target = ObjectId::new_random();
+    let post_b = CommandEnvelope {
+        target: DomainObjectRef {
+            id: message_b_target,
+            r#type: "message".to_string(),
+            organization_id,
+        },
+        ..envelope_for(
+            "PostMessage",
+            message_b_target,
+            organization_id,
+            serde_json::json!({
+                "PostMessage": {
+                    "conversation_id": conversation_b_id,
+                    "body": "client B local harness message"
+                }
+            }),
+        )
+    };
+    let posted_b = state_b
+        .command_registry
+        .dispatch(post_b)
+        .await
+        .expect("client B should post a message through its local composition");
+    let message_b_id: ObjectId =
+        serde_json::from_value(posted_b["message_id"].clone()).unwrap();
+
     drop(state_b);
     let mut reconnect_config = test_config();
     reconnect_config.organization_id = organization_id;
@@ -1080,5 +1146,31 @@ async fn two_client_harness_keeps_local_messaging_state_isolated_across_reconnec
     assert!(
         client_b_after_reconnect.is_null(),
         "reconnecting client B must not manufacture cross-client visibility"
+    );
+
+    let own_conversation_after_reconnect = reconnected_b
+        .query_registry
+        .dispatch(client_composition::query_registry::QueryEnvelope {
+            query_type: "GetConversation".to_string(),
+            target_id: conversation_b_id,
+        })
+        .await
+        .expect("client B should retain its own conversation after reconnect");
+    assert!(
+        !own_conversation_after_reconnect.is_null(),
+        "client B's local conversation must persist across reconnect"
+    );
+
+    let own_message_after_reconnect = reconnected_b
+        .query_registry
+        .dispatch(client_composition::query_registry::QueryEnvelope {
+            query_type: "GetMessage".to_string(),
+            target_id: message_b_id,
+        })
+        .await
+        .expect("client B should retain its own message after reconnect");
+    assert_eq!(
+        own_message_after_reconnect["aggregate"]["body"],
+        serde_json::json!("client B local harness message")
     );
 }
