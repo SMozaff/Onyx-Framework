@@ -1440,10 +1440,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = weak.upgrade() {
                     ui.set_busy(false);
-                    ui.set_file_message(match result {
-                        Ok(message) => message.into(),
-                        Err(error) => format!("File operation failed: {error}").into(),
-                    });
+                    match result {
+                        Ok(message) if action == "lookup-file" => {
+                            ui.set_file_asset_detail_text(message.into());
+                            ui.set_file_message("File asset loaded.".into());
+                        }
+                        Ok(message) => ui.set_file_message(message.into()),
+                        Err(error) => {
+                            ui.set_file_message(format!("File operation failed: {error}").into());
+                        }
+                    }
                 }
             });
         });
