@@ -216,19 +216,31 @@ impl DesktopCommandQueryAdapter {
             .await
             .map_err(|error| format!("checking {}: {error}", destination.display()))?
         {
-            return Err("destination already exists; choose a new path to avoid overwriting data".to_string());
+            return Err(
+                "destination already exists; choose a new path to avoid overwriting data"
+                    .to_string(),
+            );
         }
         let file_name = destination
             .file_name()
             .and_then(|name| name.to_str())
             .unwrap_or("download");
-        let temporary = destination.with_file_name(format!(".{file_name}.onyx-{}.tmp", uuid::Uuid::new_v4()));
+        let temporary =
+            destination.with_file_name(format!(".{file_name}.onyx-{}.tmp", uuid::Uuid::new_v4()));
         tokio::fs::write(&temporary, &content)
             .await
-            .map_err(|error| format!("writing temporary download {}: {error}", temporary.display()))?;
+            .map_err(|error| {
+                format!(
+                    "writing temporary download {}: {error}",
+                    temporary.display()
+                )
+            })?;
         if let Err(error) = tokio::fs::rename(&temporary, destination).await {
             let _ = tokio::fs::remove_file(&temporary).await;
-            return Err(format!("finalizing download {}: {error}", destination.display()));
+            return Err(format!(
+                "finalizing download {}: {error}",
+                destination.display()
+            ));
         }
         Ok(content.len() as u64)
     }

@@ -258,18 +258,16 @@ fn update_approval_view(
     }
 }
 
-
-fn update_notification_inbox(
-    ui: &DesktopWindow,
-    result: Result<serde_json::Value, String>,
-) {
+fn update_notification_inbox(ui: &DesktopWindow, result: Result<serde_json::Value, String>) {
     match result {
         Ok(value) => {
             let notifications = value
                 .pointer("/aggregate/notifications")
                 .and_then(Value::as_array);
             let Some(notifications) = notifications else {
-                ui.set_notification_inbox_text("The notification query returned an invalid inbox.".into());
+                ui.set_notification_inbox_text(
+                    "The notification query returned an invalid inbox.".into(),
+                );
                 ui.set_notification_message("Could not read notifications.".into());
                 return;
             };
@@ -279,10 +277,14 @@ fn update_notification_inbox(
                 let rendered = notifications
                     .iter()
                     .map(|notification| {
-                        let title = desktop_views::aggregate_string(notification, "title", "(untitled)");
-                        let message = desktop_views::aggregate_optional_string(notification, "message");
-                        let priority = desktop_views::aggregate_string(notification, "priority", "normal");
-                        let status = desktop_views::aggregate_string(notification, "status", "unknown");
+                        let title =
+                            desktop_views::aggregate_string(notification, "title", "(untitled)");
+                        let message =
+                            desktop_views::aggregate_optional_string(notification, "message");
+                        let priority =
+                            desktop_views::aggregate_string(notification, "priority", "normal");
+                        let status =
+                            desktop_views::aggregate_string(notification, "status", "unknown");
                         let id = notification
                             .get("id")
                             .and_then(|id| serde_json::to_string(id).ok())
@@ -293,7 +295,9 @@ fn update_notification_inbox(
                     .join("\n");
                 ui.set_notification_inbox_text(rendered.into());
             }
-            ui.set_notification_message("Inbox refreshed from the local organization replica.".into());
+            ui.set_notification_message(
+                "Inbox refreshed from the local organization replica.".into(),
+            );
         }
         Err(error) => {
             ui.set_notification_inbox_text("Notifications are unavailable.".into());
@@ -301,8 +305,6 @@ fn update_notification_inbox(
         }
     }
 }
-
-
 
 async fn run_file_action(
     composition: Arc<SlintComposition>,
@@ -377,17 +379,17 @@ async fn run_file_action(
                 "RevokeFileAccess"
             };
             let mut command_payload = serde_json::Map::new();
-            command_payload.insert(
-                command.to_string(),
-                serde_json::json!({"user_id": user_id}),
-            );
+            command_payload.insert(command.to_string(), serde_json::json!({"user_id": user_id}));
             (command, Value::Object(command_payload))
         }
         "quarantine-file" if !second.trim().is_empty() => (
             "QuarantineFile",
             serde_json::json!({"QuarantineFile": {"reason": second}}),
         ),
-        "archive-file" => ("ArchiveFile", serde_json::json!({"ArchiveFile": {"reason": null}})),
+        "archive-file" => (
+            "ArchiveFile",
+            serde_json::json!({"ArchiveFile": {"reason": null}}),
+        ),
         "quarantine-file" => return Err("a quarantine reason is required".to_string()),
         _ => return Err("unsupported file action".to_string()),
     };
@@ -402,7 +404,9 @@ async fn run_file_action(
     );
     envelope.expected_lifecycle_epoch = platform_kernel::LifecycleEpoch(view.lifecycle_epoch);
     adapter.execute_command(envelope).await?;
-    Ok(format!("{command} completed. Refresh the file asset to confirm its state."))
+    Ok(format!(
+        "{command} completed. Refresh the file asset to confirm its state."
+    ))
 }
 
 async fn run_messaging_action(
@@ -449,7 +453,10 @@ async fn run_messaging_action(
                 .get("conversation_id")
                 .cloned()
                 .ok_or_else(|| "CreateConversation returned no conversation_id".to_string())?;
-            Ok(format!("Conversation created. ID: {}", serde_json::to_string(&id).unwrap_or_default()))
+            Ok(format!(
+                "Conversation created. ID: {}",
+                serde_json::to_string(&id).unwrap_or_default()
+            ))
         }
         "lookup-conversation" => {
             let id = parse_id(first, "conversation ID")?;
@@ -458,9 +465,20 @@ async fn run_messaging_action(
                 .await
                 .and_then(decode_loaded_aggregate)?
                 .ok_or_else(|| "no conversation found for this ID".to_string())?;
-            let kind = desktop_views::aggregate_string(&view.aggregate, "conversation_type", "Unknown");
-            let members = view.aggregate.get("members").and_then(Value::as_array).map(Vec::len).unwrap_or(0);
-            Ok(format!("Conversation: {kind}\nMembers: {members}\nVersion: {}\nLifecycle: {}\nID: {}", view.version, view.lifecycle_epoch, serde_json::to_string(&id).unwrap_or_default()))
+            let kind =
+                desktop_views::aggregate_string(&view.aggregate, "conversation_type", "Unknown");
+            let members = view
+                .aggregate
+                .get("members")
+                .and_then(Value::as_array)
+                .map(Vec::len)
+                .unwrap_or(0);
+            Ok(format!(
+                "Conversation: {kind}\nMembers: {members}\nVersion: {}\nLifecycle: {}\nID: {}",
+                view.version,
+                view.lifecycle_epoch,
+                serde_json::to_string(&id).unwrap_or_default()
+            ))
         }
         "add-member" => {
             let id = parse_id(first, "conversation ID")?;
@@ -485,9 +503,13 @@ async fn run_messaging_action(
                     }
                 }),
             );
-            envelope.expected_lifecycle_epoch = platform_kernel::LifecycleEpoch(view.lifecycle_epoch);
+            envelope.expected_lifecycle_epoch =
+                platform_kernel::LifecycleEpoch(view.lifecycle_epoch);
             adapter.execute_command(envelope).await?;
-            Ok("Member added. Re-open the conversation to confirm the updated membership.".to_string())
+            Ok(
+                "Member added. Re-open the conversation to confirm the updated membership."
+                    .to_string(),
+            )
         }
         "post-message" => {
             let conversation_id = parse_id(first, "conversation ID")?;
@@ -513,7 +535,10 @@ async fn run_messaging_action(
                 .get("message_id")
                 .cloned()
                 .ok_or_else(|| "PostMessage returned no message_id".to_string())?;
-            Ok(format!("Message posted. ID: {}", serde_json::to_string(&id).unwrap_or_default()))
+            Ok(format!(
+                "Message posted. ID: {}",
+                serde_json::to_string(&id).unwrap_or_default()
+            ))
         }
         "lookup-message" => {
             let id = parse_id(first, "message ID")?;
@@ -524,7 +549,10 @@ async fn run_messaging_action(
                 .ok_or_else(|| "no message found for this ID".to_string())?;
             let status = desktop_views::aggregate_string(&view.aggregate, "status", "Unknown");
             let body = desktop_views::aggregate_optional_string(&view.aggregate, "body");
-            Ok(format!("Message status: {status}\nVersion: {}\n{body}", view.version))
+            Ok(format!(
+                "Message status: {status}\nVersion: {}\n{body}",
+                view.version
+            ))
         }
         "edit-message" | "redact-message" | "add-reaction" | "remove-reaction" => {
             let id = parse_id(first, "message ID")?;
@@ -563,9 +591,12 @@ async fn run_messaging_action(
                 view.version,
                 payload,
             );
-            envelope.expected_lifecycle_epoch = platform_kernel::LifecycleEpoch(view.lifecycle_epoch);
+            envelope.expected_lifecycle_epoch =
+                platform_kernel::LifecycleEpoch(view.lifecycle_epoch);
             adapter.execute_command(envelope).await?;
-            Ok(format!("{command} completed. Refresh the message to confirm its state."))
+            Ok(format!(
+                "{command} completed. Refresh the message to confirm its state."
+            ))
         }
         "send-connection" => {
             let recipient_id = parse_id(first, "recipient user ID")?;
@@ -582,8 +613,13 @@ async fn run_messaging_action(
             let id = result
                 .get("connection_request_id")
                 .cloned()
-                .ok_or_else(|| "SendConnectionRequest returned no connection_request_id".to_string())?;
-            Ok(format!("Connection request sent. ID: {}", serde_json::to_string(&id).unwrap_or_default()))
+                .ok_or_else(|| {
+                    "SendConnectionRequest returned no connection_request_id".to_string()
+                })?;
+            Ok(format!(
+                "Connection request sent. ID: {}",
+                serde_json::to_string(&id).unwrap_or_default()
+            ))
         }
         "lookup-connection" => {
             let id = parse_id(first, "connection request ID")?;
@@ -593,7 +629,11 @@ async fn run_messaging_action(
                 .and_then(decode_loaded_aggregate)?
                 .ok_or_else(|| "no connection request found for this ID".to_string())?;
             let status = desktop_views::aggregate_string(&view.aggregate, "status", "Unknown");
-            Ok(format!("Connection request status: {status}\nVersion: {}\nID: {}", view.version, serde_json::to_string(&id).unwrap_or_default()))
+            Ok(format!(
+                "Connection request status: {status}\nVersion: {}\nID: {}",
+                view.version,
+                serde_json::to_string(&id).unwrap_or_default()
+            ))
         }
         "accept-connection" | "decline-connection" | "revoke-connection" => {
             let id = parse_id(first, "connection request ID")?;
@@ -603,9 +643,18 @@ async fn run_messaging_action(
                 .and_then(decode_loaded_aggregate)?
                 .ok_or_else(|| "no connection request found for this ID".to_string())?;
             let (command, payload) = match action {
-                "accept-connection" => ("AcceptConnectionRequest", serde_json::json!({"AcceptConnectionRequest": null})),
-                "decline-connection" => ("DeclineConnectionRequest", serde_json::json!({"DeclineConnectionRequest": null})),
-                _ => ("RevokeConnectionRequest", serde_json::json!({"RevokeConnectionRequest": null})),
+                "accept-connection" => (
+                    "AcceptConnectionRequest",
+                    serde_json::json!({"AcceptConnectionRequest": null}),
+                ),
+                "decline-connection" => (
+                    "DeclineConnectionRequest",
+                    serde_json::json!({"DeclineConnectionRequest": null}),
+                ),
+                _ => (
+                    "RevokeConnectionRequest",
+                    serde_json::json!({"RevokeConnectionRequest": null}),
+                ),
             };
             let mut envelope = desktop_views::command_envelope(
                 &summary,
@@ -616,9 +665,12 @@ async fn run_messaging_action(
                 view.version,
                 payload,
             );
-            envelope.expected_lifecycle_epoch = platform_kernel::LifecycleEpoch(view.lifecycle_epoch);
+            envelope.expected_lifecycle_epoch =
+                platform_kernel::LifecycleEpoch(view.lifecycle_epoch);
             adapter.execute_command(envelope).await?;
-            Ok(format!("{command} completed. Refresh the request to confirm its state."))
+            Ok(format!(
+                "{command} completed. Refresh the request to confirm its state."
+            ))
         }
         _ => Err("unsupported messaging action".to_string()),
     }
@@ -1256,7 +1308,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         approval_decision_handle.spawn(async move {
             let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
             let result = async {
-                let summary = composition.current_summary().await
+                let summary = composition
+                    .current_summary()
+                    .await
                     .ok_or_else(|| "an authenticated session is required".to_string())?;
                 let payload = if command_type == "ApproveTask" {
                     serde_json::json!({ "ApproveTask": { "reason": reason.trim() } })
@@ -1277,7 +1331,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .execute_query("GetTask", target_id)
                     .await
                     .and_then(decode_loaded_aggregate)
-            }.await;
+            }
+            .await;
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = weak.upgrade() {
                     ui.set_busy(false);
@@ -1300,7 +1355,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     });
 
-
     // S14 Notifications: the inbox is scoped to the authenticated session user.
     let notification_query_state = Arc::clone(&composition);
     let notification_query_handle = runtime.handle().clone();
@@ -1320,7 +1374,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .await
                     .ok_or_else(|| "no active session".to_string())?;
                 let adapter = DesktopCommandQueryAdapter::new(composition);
-                adapter.execute_query("ListNotifications", summary.user_id).await
+                adapter
+                    .execute_query("ListNotifications", summary.user_id)
+                    .await
             }
             .await;
             let _ = slint::invoke_from_event_loop(move || {
@@ -1339,9 +1395,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Ok(id) => id,
             Err(error) => {
                 if let Some(ui) = notification_ack_weak.upgrade() {
-                    ui.set_notification_message(
-                    format!("Invalid notification ID: {error}").into(),
-                );
+                    ui.set_notification_message(format!("Invalid notification ID: {error}").into());
                 }
                 return;
             }
@@ -1378,7 +1432,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             .and_then(|id| serde_json::from_value::<ObjectId>(id.clone()).ok())
                             == Some(target_id)
                     })
-                    .ok_or_else(|| "notification is not present in the active user's inbox".to_string())?;
+                    .ok_or_else(|| {
+                        "notification is not present in the active user's inbox".to_string()
+                    })?;
                 let version = notification
                     .get("version")
                     .and_then(Value::as_u64)
@@ -1399,7 +1455,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 envelope.expected_lifecycle_epoch =
                     platform_kernel::LifecycleEpoch(lifecycle_epoch);
                 adapter.execute_command(envelope).await?;
-                adapter.execute_query("ListNotifications", summary.user_id).await
+                adapter
+                    .execute_query("ListNotifications", summary.user_id)
+                    .await
             }
             .await;
             let _ = slint::invoke_from_event_loop(move || {
@@ -1411,16 +1469,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             ui.set_notification_message("Notification acknowledged.".into());
                         }
                         Err(error) => {
-                            ui.set_notification_message(format!("Could not acknowledge notification: {error}").into());
+                            ui.set_notification_message(
+                                format!("Could not acknowledge notification: {error}").into(),
+                            );
                         }
                     }
                 }
             });
         });
     });
-
-
-
 
     let file_action_state = Arc::clone(&composition);
     let file_action_handle = runtime.handle().clone();
@@ -1508,11 +1565,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let weak = file_upload_weak.clone();
         let state = Arc::clone(&file_upload_state);
         file_upload_handle.spawn(async move {
-            let selected = tokio::task::spawn_blocking(|| {
-                rfd::FileDialog::new().pick_file()
-            })
-            .await
-            .map_err(|error| format!("file picker failed: {error}"));
+            let selected = tokio::task::spawn_blocking(|| rfd::FileDialog::new().pick_file())
+                .await
+                .map_err(|error| format!("file picker failed: {error}"));
             let result = match selected {
                 Ok(Some(path)) => {
                     if let Some(composition) = current_composition(&state) {
@@ -1520,9 +1575,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         adapter.upload_file(&path).await.map(|outcome| {
                             format!(
                                 "Uploaded {} bytes. File asset ID: {}. Content hash: {}",
-                                outcome.size_bytes,
-                                outcome.file_asset_id,
-                                outcome.content_hash
+                                outcome.size_bytes, outcome.file_asset_id, outcome.content_hash
                             )
                         })
                     } else {
@@ -1562,18 +1615,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let weak = file_download_weak.clone();
         let state = Arc::clone(&file_download_state);
         file_download_handle.spawn(async move {
-            let selected = tokio::task::spawn_blocking(|| {
-                rfd::FileDialog::new().save_file()
-            })
-            .await
-            .map_err(|error| format!("save dialog failed: {error}"));
+            let selected = tokio::task::spawn_blocking(|| rfd::FileDialog::new().save_file())
+                .await
+                .map_err(|error| format!("save dialog failed: {error}"));
             let result = match selected {
                 Ok(Some(path)) => {
                     if let Some(composition) = current_composition(&state) {
                         let adapter = DesktopCommandQueryAdapter::new(composition);
-                        adapter.download_file(&content_hash, &path).await.map(|bytes| {
-                            format!("Downloaded {bytes} bytes to {}.", path.display())
-                        })
+                        adapter
+                            .download_file(&content_hash, &path)
+                            .await
+                            .map(|bytes| format!("Downloaded {bytes} bytes to {}.", path.display()))
                     } else {
                         Err("the secure workspace is not initialized".to_string())
                     }
@@ -1669,7 +1721,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_messaging_message_secondary("".into());
                     ui.set_messaging_recipient_user_id("".into());
                     ui.set_messaging_connection_request_id("".into());
-                    ui.set_messaging_action_result("Sign in to use Messaging and Connections.".into());
+                    ui.set_messaging_action_result(
+                        "Sign in to use Messaging and Connections.".into(),
+                    );
                     ui.set_status("Signed out.".into());
                 }
             });

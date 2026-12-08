@@ -985,7 +985,6 @@ async fn app_state_wires_notification_inbox_acknowledgement_and_events() {
     event_pump.abort();
 }
 
-
 /// D-09 local two-client harness baseline. Each client owns a distinct
 /// SQLite database, replica/device identity and blob directory while
 /// remaining in the same organization. This proves local state isolation
@@ -1006,8 +1005,14 @@ async fn two_client_harness_keeps_local_messaging_state_isolated_across_reconnec
     let replica_b = config_b.local_replica;
     let blob_root_b = config_b.blob_store_root.clone();
 
-    assert_ne!(replica_a, replica_b, "clients must have distinct device identities");
-    assert_ne!(blob_root_a, blob_root_b, "clients must not share blob storage");
+    assert_ne!(
+        replica_a, replica_b,
+        "clients must have distinct device identities"
+    );
+    assert_ne!(
+        blob_root_a, blob_root_b,
+        "clients must not share blob storage"
+    );
 
     let pool_a = test_pool().await;
     let pool_b = test_pool().await;
