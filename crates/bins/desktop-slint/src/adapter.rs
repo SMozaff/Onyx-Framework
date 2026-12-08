@@ -13,6 +13,7 @@ use client_composition::{
 };
 use platform_contracts::CommandEnvelope;
 use platform_kernel::{ActorContext, ObjectId};
+use sha2::{Digest, Sha256};
 
 use crate::composition::SlintComposition;
 
@@ -24,6 +25,20 @@ fn ensure_file_size(size: u64) -> Result<(), String> {
     } else {
         Ok(())
     }
+}
+
+fn ensure_content_hash_matches(content: &[u8], expected_hash: &str) -> Result<(), String> {
+    let mut hasher = Sha256::new();
+    hasher.update(content);
+    let actual_hash = hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    if actual_hash != expected_hash {
+        return Err("downloaded file content does not match its recorded SHA-256 hash".to_string());
+    }
+    Ok(())
 }
 
 fn validate_file_download_access(
@@ -323,6 +338,7 @@ impl DesktopCommandQueryAdapter {
             .map_err(|error| error.to_string())?
             .ok_or_else(|| format!("no stored content for hash {content_hash}"))?;
         ensure_file_size(content.len() as u64)?;
+        ensure_content_hash_matches(&content, content_hash)?;
         let destination = destination_path.as_ref();
         write_download_without_overwrite(destination, &content).await?;
         Ok(content.len() as u64)
@@ -339,6 +355,12 @@ mod tests {
     fn upload_size_limit_accepts_exactly_100_mib_and_rejects_larger_files() {
         assert!(ensure_file_size(MAX_FILE_SIZE_BYTES).is_ok());
         assert!(ensure_file_size(MAX_FILE_SIZE_BYTES + 1).is_err());
+    }
+
+    #[test]
+    fn download_hash_is_verified_before_writing() {
+        assert!(ensure_content_hash_matches(b"abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad").is_ok());
+        assert!(ensure_content_hash_matches(b"abc", "00").is_err());
     }
 
     #[test]
