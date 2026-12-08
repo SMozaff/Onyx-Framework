@@ -560,11 +560,28 @@ async fn run_messaging_action(
     };
     match action {
         "create-conversation" => {
-            let parent = if second.trim().is_empty() {
-                Value::Null
-            } else {
-                serde_json::to_value(parse_id(second, "parent Supergroup ID")?)
-                    .map_err(|error| error.to_string())?
+            let parent = match first {
+                "SubTeam" => {
+                    let parent_id = parse_id(second, "parent Supergroup ID")?;
+                    let parent = adapter
+                        .execute_query("GetConversation", parent_id)
+                        .await
+                        .and_then(decode_loaded_aggregate)?
+                        .ok_or_else(|| {
+                            "parent Supergroup is not available in the local replica".to_string()
+                        })?;
+                    ensure_parent_supergroup_membership(&parent.aggregate, summary.user_id)?;
+                    serde_json::to_value(parent_id).map_err(|error| error.to_string())?
+                }
+                "Direct" | "Channel" | "Supergroup" => {
+                    if !second.trim().is_empty() {
+                        return Err(
+                            "a parent Supergroup ID is only valid for a SubTeam".to_string()
+                        );
+                    }
+                    Value::Null
+                }
+                _ => return Err("unsupported conversation type".to_string()),
             };
             let target_id = ObjectId::new_random();
             let envelope = desktop_views::command_envelope(
