@@ -218,6 +218,46 @@ fn update_task_view(
     }
 }
 
+
+fn update_approval_view(
+    ui: &DesktopWindow,
+    approval_state: &Arc<Mutex<Option<(ObjectId, u64)>>>,
+    target_id: ObjectId,
+    result: Result<Option<desktop_views::LoadedAggregateView>, String>,
+) {
+    match result {
+        Ok(Some(view)) => {
+            let title = desktop_views::aggregate_string(&view.aggregate, "title", "(untitled)");
+            let status = desktop_views::aggregate_string(&view.aggregate, "status", "Unknown");
+            let description = desktop_views::aggregate_optional_string(&view.aggregate, "description");
+            *approval_state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                Some((target_id, view.version));
+            ui.set_approval_detail_title(title.into());
+            ui.set_approval_detail_status(status.into());
+            ui.set_approval_detail_description(description.into());
+            ui.set_approval_detail_version(view.version.to_string().into());
+            ui.set_approval_detail_visible(true);
+            ui.set_approval_detail_message("Task loaded for review.".into());
+        }
+        Ok(None) => {
+            *approval_state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            ui.set_approval_detail_visible(false);
+            ui.set_approval_detail_message("No task was found for this ID.".into());
+        }
+        Err(error) => {
+            *approval_state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            ui.set_approval_detail_visible(false);
+            ui.set_approval_detail_message(format!("Could not load task: {error}").into());
+        }
+    }
+}
+
 fn decode_loaded_aggregate(
     value: Value,
 ) -> Result<Option<desktop_views::LoadedAggregateView>, String> {
@@ -235,6 +275,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let composition: SharedComposition = Arc::new(Mutex::new(None));
     let task_detail_state: Arc<Mutex<Option<(ObjectId, u64)>>> = Arc::new(Mutex::new(None));
+    let approval_detail_state: Arc<Mutex<Option<(ObjectId, u64)>>> = Arc::new(Mutex::new(None));
 
     let startup_state = Arc::clone(&composition);
     let startup_handle = runtime.handle().clone();
@@ -751,6 +792,135 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     });
 
+
+    // S13 Approvals: only a task loaded by canonical ID and currently in
+    // Submitted state is offered for review. The command carries the loaded
+    // aggregate version and session-derived actor/device/organization.
+    let approval_query_state = Arc::clone(&composition);
+    let approval_query_handle = runtime.handle().clone();
+    let approval_query_weak = ui.as_weak();
+    let approval_query_detail = Arc::clone(&approval_detail_state);
+    ui.on_approval_lookup_requested(move |raw_id| {
+        let target_id = match desktop_views::parse_object_id_wire(raw_id.as_str()) {
+            Ok(id) => id,
+            Err(error) => {
+                if let Some(ui) = approval_query_weak.upgrade() {
+                    ui.set_approval_detail_visible(false);
+                    ui.set_approval_detail_message(error.into());
+                }
+                return;
+            }
+        };
+        if let Some(ui) = approval_query_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_approval_detail_message("Loading task for review…".into());
+        }
+        let Some(composition) = current_composition(&approval_query_state) else {
+            if let Some(ui) = approval_query_weak.upgrade() {
+                ui.set_busy(false);
+                ui.set_approval_detail_message("The secure workspace is not initialized.".into());
+            }
+            return;
+        };
+        let weak = approval_query_weak.clone();
+        let state = Arc::clone(&approval_query_detail);
+        approval_query_handle.spawn(async move {
+            let result = DesktopCommandQueryAdapter::new(composition)
+                .execute_query("GetTask", target_id)
+                .await
+                .and_then(decode_loaded_aggregate);
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    update_approval_view(&ui, &state, target_id, result);
+                }
+            });
+        });
+    });
+
+    let approval_decision_state = Arc::clone(&composition);
+    let approval_decision_handle = runtime.handle().clone();
+    let approval_decision_weak = ui.as_weak();
+    let approval_decision_detail = Arc::clone(&approval_detail_state);
+    ui.on_approval_decision_requested(move |command_type, reason| {
+        let command_type = command_type.to_string();
+        let reason = reason.to_string();
+        if command_type != "ApproveTask" && command_type != "RejectTask" {
+            if let Some(ui) = approval_decision_weak.upgrade() {
+                ui.set_approval_detail_message("Unsupported approval decision.".into());
+            }
+            return;
+        }
+        if command_type == "RejectTask" && reason.trim().is_empty() {
+            if let Some(ui) = approval_decision_weak.upgrade() {
+                ui.set_approval_detail_message("A rejection reason is required.".into());
+            }
+            return;
+        }
+        let Some((target_id, expected_version)) = *approval_decision_detail
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        else {
+            if let Some(ui) = approval_decision_weak.upgrade() {
+                ui.set_approval_detail_message("Load a submitted task before reviewing it.".into());
+            }
+            return;
+        };
+        let Some(composition) = current_composition(&approval_decision_state) else {
+            if let Some(ui) = approval_decision_weak.upgrade() {
+                ui.set_approval_detail_message("The secure workspace is not initialized.".into());
+            }
+            return;
+        };
+        if let Some(ui) = approval_decision_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_approval_detail_message(
+                if command_type == "ApproveTask" { "Approving task…" } else { "Rejecting task…" }.into()
+            );
+        }
+        let weak = approval_decision_weak.clone();
+        let state = Arc::clone(&approval_decision_detail);
+        approval_decision_handle.spawn(async move {
+            let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+            let result = async {
+                let summary = composition.current_summary().await
+                    .ok_or_else(|| "an authenticated session is required".to_string())?;
+                let payload = if command_type == "ApproveTask" {
+                    serde_json::json!({ "ApproveTask": { "reason": reason.trim() } })
+                } else {
+                    serde_json::json!({ "RejectTask": { "reason": reason.trim() } })
+                };
+                let envelope = desktop_views::command_envelope(
+                    &summary,
+                    composition.device_id(),
+                    &command_type,
+                    "task",
+                    target_id,
+                    expected_version,
+                    payload,
+                );
+                adapter.execute_command(envelope).await?;
+                adapter.execute_query("GetTask", target_id).await
+                    .and_then(decode_loaded_aggregate)
+            }.await;
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    match result {
+                        Ok(view) => {
+                            update_approval_view(&ui, &state, target_id, Ok(view));
+                            ui.set_approval_reason_input("".into());
+                            ui.set_approval_detail_message("Decision recorded. Task refreshed.".into());
+                        }
+                        Err(error) => {
+                            ui.set_approval_detail_message(format!("Could not record decision: {error}").into());
+                        }
+                    }
+                }
+            });
+        });
+    });
+
     let logout_state = Arc::clone(&composition);
     let logout_task_detail = Arc::clone(&task_detail_state);
     let logout_handle = runtime.handle().clone();
@@ -805,6 +975,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_task_detail_description("".into());
                     ui.set_task_detail_visible(false);
                     ui.set_task_detail_message("Sign in to load a task.".into());
+                    ui.set_approval_id_input("".into());
+                    ui.set_approval_reason_input("".into());
+                    ui.set_approval_detail_title("".into());
+                    ui.set_approval_detail_status("".into());
+                    ui.set_approval_detail_description("".into());
+                    ui.set_approval_detail_visible(false);
+                    ui.set_approval_detail_message("Sign in to review a task.".into());
                     ui.set_status("Signed out.".into());
                 }
             });
