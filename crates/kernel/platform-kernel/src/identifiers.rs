@@ -44,7 +44,7 @@ macro_rules! impl_id_common {
             /// textual form `Display` produces and the same form
             /// `api-server`'s JSON responses use for every id field.
             ///
-            /// Added for `desktop-shell`'s real login flow: `/api/auth/login`
+            /// Added for `desktop-slint`'s real login flow: `/api/auth/login`
             /// returns `organization_id`/`id` as plain UUID strings (see
             /// `api-server::routes::auth::LoginUser`), and there was
             /// previously no way to turn that string back into this crate's
