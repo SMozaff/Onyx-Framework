@@ -1,3 +1,5 @@
+> **Cutover notice (2026-12-08):** The Tauri Admin source cited in this proposal has been removed on PR #557's implementation branch. The current native Admin consumer is `crates/bins/admin-slint/src/orgs.rs`. This proposal remains historical evidence and must be reconciled against that Slint consumer and the current Worker DTO before any contract is frozen.
+
 # R-17 — canonical organization-admin create DTO — PROPOSED (2026-11-23)
 
 **Status: PROPOSED — requires B-10 + Worker/API contract-owner approval.** G0B-12 stays OPEN.
