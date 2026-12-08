@@ -63,9 +63,9 @@ This is an implementation status record, not a runtime parity certificate or rel
 - No Slint GUI runtime, manual Persian/IME/RTL/accessibility, or physical OS-keyring round-trip verification is claimed.
 - macOS build/package coverage is not present in the new preview workflow.
 - D-09 has a local two-client isolation/reconnect harness baseline; end-to-end cross-client event delivery and synchronized aggregate visibility are not implemented or verified.
-- CI for the latest branch revision is pending; earlier PR runs exposed formatting issues that are being corrected.
+- CI for the latest branch revision is pending; the workspace lockfile is being regenerated after removal of the Tauri workspace members.
 - No production Worker deployment, D1 mutation, DNS change, user-data migration, or stable release is included.
 
 ## Cutover sequencing
 
-Tauri/React removal is the final source/build/release cleanup step after the remaining approved Slint implementation and the D-09 test harness are in place. The final audit must cover workspace members, dependency aliases, Tauri crates/config/build scripts, React package manifests, CI jobs, release workflows, documentation and stale references. The backend Worker, D1, sync relay and Supabase service integrations are not Tauri artifacts and must be preserved.
+The legacy Tauri/React shell trees have now been removed from the implementation branch. Workspace membership, Cargo.lock, CI, security, debug/release workflows, Dependabot, i18n generation, route-contract tests and historical documentation are being reconciled. The final audit must confirm no active Tauri package/config/build path remains. The backend Worker, D1, sync relay and Supabase service integrations are not Tauri artifacts and must be preserved.
