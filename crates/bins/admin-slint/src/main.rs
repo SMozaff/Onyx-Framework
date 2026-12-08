@@ -1,4 +1,4 @@
-//! ONYX Admin native UI (Slint). Phase 1: sign-in with memory-only tokens.
+//! ONYX Admin native Slint host. Authentication tokens remain memory-only.
 
 mod api;
 mod auth;
