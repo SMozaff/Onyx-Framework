@@ -91,11 +91,10 @@ pub struct ApiState {
     /// profile view/edit routes and the batch import/export feature —
     /// see `routes::profiles`.
     pub profile_repo: Arc<dyn Repository>,
-    /// Repository for `policy_domain::Policy`. Added 2026-08-14 so the
-    /// Admin platform (`admin-shell`, a thin HTTP client) can
-    /// administer Policy over `/api/command` — `client-composition`'s
-    /// registry, which desktop-shell uses, is a separate wiring path
-    /// that this crate does not share.
+    /// Repository for `policy_domain::Policy`. The native Admin client
+    /// (`admin-slint`, a thin HTTP client) administers Policy over
+    /// `/api/command`; `client-composition`'s registry, used by
+    /// `desktop-slint`, is a separate wiring path that this crate does not share.
     pub policy_repo: Arc<dyn Repository>,
     /// Repository for `policy_domain::LegalHold`. See `policy_repo`.
     pub legal_hold_repo: Arc<dyn Repository>,
@@ -120,18 +119,16 @@ pub struct ApiState {
     /// Content-addressed file storage backing `GET /api/files/:content_hash`
     /// (MIGRATION_PLAN Phase 1.2). Rooted at `ONYX_BLOB_STORE_ROOT` when set,
     /// else a per-host temp directory — the same `BlobStore` port
-    /// desktop-shell's `FileUploadCoordinator` writes through.
+    /// used by `desktop-slint`'s `FileUploadCoordinator`.
     pub blob_store: Arc<dyn BlobStore>,
     /// Explicit CORS origin allow-list (audit finding H-03 / hardening
     /// track H4(a)), parsed once at startup from
     /// `ONYX_CORS_ALLOWED_ORIGINS`. `None` means "reflect any origin"
-    /// (`tower_http::cors::Any`) — the unchanged, permissive default
-    /// outside production, so every existing local dev/test workflow
-    /// (web-ui's and admin-shell's Vite dev servers, desktop-shell's
-    /// webview, mobile emulators) keeps working exactly as before.
-    /// `ApiState::new` refuses to start in production without this being
-    /// `Some` and non-empty — see its own comment for why a concrete
-    /// default cannot be hardcoded here.
+    /// (`tower_http::cors::Any`) — the unchanged permissive default
+    /// outside production for local browser development and tests.
+    /// Native Slint Admin/Desktop clients use direct HTTP clients and do
+    /// not depend on browser CORS. `ApiState::new` refuses to start in
+    /// production without this being `Some` and non-empty.
     pub cors_allowed_origins: Option<Vec<HeaderValue>>,
 }
 
@@ -280,19 +277,11 @@ impl ApiState {
         let governance_url = config.governance_database_url().map(str::to_owned);
 
         // H-03 / H4(a): explicit CORS origin allow-list, driven by config
-        // rather than hardcoded. A concrete origin list cannot honestly be
-        // hardcoded here: confirmed by reading this repo's actual
-        // deployment config (deploy/helm/, deploy/docker/) that neither
-        // `web-ui` nor `admin-shell` has a Dockerfile, Helm chart, or
-        // ingress entry at all today — both currently exist only as local
-        // Vite dev servers (ports 5173/5174 respectively; see their
-        // vite.config.ts). Only `api-server` itself is deployed
-        // (`deploy/helm/onyx-api`, host `api.onyx.example.com`). Since no
-        // real production origin for either browser client has been
-        // decided or deployed, this is properly a deployment-time config
-        // value, not something this code can guess — set
-        // `ONYX_CORS_ALLOWED_ORIGINS` (comma-separated) to whatever origin(s)
-        // web-ui/admin-shell actually get deployed under once that happens.
+        // rather than hardcoded. Native Slint Admin/Desktop clients use
+        // direct HTTP clients and do not require browser CORS. Browser-client
+        // origins remain deployment configuration, not values this code
+        // should guess. Set ONYX_CORS_ALLOWED_ORIGINS (comma-separated) to
+        // the actual deployed browser origin(s).
         let cors_allowed_origins = config.cors_allowed_origins().map(ToOwned::to_owned);
         let (rate_limiter, audit_writer, token_revocation_store): (
             Arc<dyn RateLimiter>,
