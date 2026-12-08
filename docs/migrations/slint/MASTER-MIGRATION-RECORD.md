@@ -501,3 +501,20 @@ The project owner instructed: **“Close Gate0b as it is.”** The instruction i
 **Contract status:** Contract Freeze v1 remains DRAFT / NOT FROZEN. Unresolved contracts and decisions must not be guessed or silently implemented.
 
 **Release boundary:** No production deployment, D1 mutation, production cutover, Tauri removal or Slint release is authorized. Existing Tauri production behavior remains the default until separate release authorization.
+
+
+### Owner-authorized Slint-only cutover — 2026-12-08
+
+The project owner authorized removal of the Tauri Admin/Desktop applications and approved the recommended implementation defaults for D-07, FILE-LOCAL-01, D-09, D-08 and S17.
+
+**Implementation branch:** PR #557, `feat/desktop-s13-approvals-and-cutover-decisions`.
+
+- Legacy `crates/bins/admin-shell/` and `crates/bins/desktop-shell/` trees are removed from the branch.
+- Workspace membership, CI, security, release, debug, localization generation and active route-contract tests are being reconciled to the Slint-only Admin/Desktop applications.
+- S13–S16 source implementation and an unsigned Linux/Windows preview-artifact workflow are included in the branch.
+- D-09 has a local two-client isolation/reconnect baseline using distinct SQLite pools, replica/device identities and blob roots. It proves local isolation only; it does not prove remote cross-client event delivery or synchronized aggregate visibility.
+- The Slint Desktop keyring namespace `com.onyx.platform.slint` is retained to avoid invalidating existing Slint sessions.
+
+**Scope limits:** This authorization covers repository implementation and Tauri removal. It does not authorize production Worker deployment, D1 mutation, DNS changes, user-data migration, or a stable signed release. The preview workflow produces unsigned build artifacts only; installer technology and release-channel naming remain open.
+
+**Verification state:** This amendment does not certify GUI runtime parity, OS-keyring round trips on every OS, Persian/IME/RTL/accessibility behavior, or macOS packaging. CI must be checked against the final PR head. Gate 0b remains **CLOSED BY OWNER DIRECTION — OPEN EXCEPTIONS**; Contract Freeze v1 remains **DRAFT / NOT FROZEN**.
