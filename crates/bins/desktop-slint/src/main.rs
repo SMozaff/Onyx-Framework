@@ -1679,12 +1679,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         Ok(Some(outcome)) => {
                             let asset_id = serde_json::to_string(&outcome.file_asset_id)
                                 .unwrap_or_default();
-                            ui.set_file_asset_id_input(asset_id.into());
+                            ui.set_file_asset_id_input(asset_id.clone().into());
                             ui.set_file_content_hash_input(outcome.content_hash.clone().into());
                             ui.set_file_message(
                                 format!(
                                     "Uploaded {} bytes. File asset ID (16-byte JSON array): {}. Content hash: {}",
-                                    outcome.size_bytes, outcome.file_asset_id, outcome.content_hash
+                                    outcome.size_bytes, asset_id, outcome.content_hash
                                 )
                                 .into(),
                             );
