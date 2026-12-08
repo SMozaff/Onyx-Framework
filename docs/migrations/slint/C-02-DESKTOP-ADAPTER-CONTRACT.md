@@ -129,7 +129,7 @@ Current implementation details for S13–S16:
 
 - The Slint UI sends typed callback values. Rust validates ObjectIds, reads the active session, loads expected aggregate versions/lifecycle epochs, constructs command envelopes and dispatches through `DesktopCommandQueryAdapter`.
 - S13 Approvals uses `GetTask`, `ApproveTask` and `RejectTask`.
-- S14 Notifications uses `ListNotifications` and `Acknowledge`, with explicit refresh.
+- S14 Notifications uses `ListNotifications` and `Acknowledge`, with explicit refresh and organization-filtered event-bus invalidation hints that trigger a fresh query.
 - S15 Files uses the existing coordinator and `GetFileAsset`, plus the registered access/quarantine/archive commands. Native dialogs supply local paths; uploads are capped at 100 MiB.
 - S16 Messaging/Connections uses registered ID-based queries and commands. The registry does not expose a conversation/message collection query; no list or scrolling thread is fabricated.
 - No new backend query, route or domain command was introduced by these screens.
