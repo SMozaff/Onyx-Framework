@@ -49,6 +49,9 @@ export component DesktopWindow inherits Window {
     in-out property <string> notification-inbox-text: "Refresh to load notifications.";
     in-out property <string> notification-id-input: "";
     in-out property <string> notification-message: "Notifications use the active session inbox.";
+    in-out property <string> file-content-hash-input: "";
+    in-out property <string> file-message: "Choose a file to upload or provide a content hash to download.";
+    in-out property <string> file-destination-label: "A native save dialog will choose the destination.";
     in-out property <string> approval-id-input: "";
     in-out property <string> approval-reason-input: "";
     in-out property <string> approval-detail-title: "";
@@ -70,6 +73,8 @@ export component DesktopWindow inherits Window {
     callback task-mark-ready-requested();
     callback notification-refresh-requested();
     callback notification-acknowledge-requested(string);
+    callback file-upload-picker-requested();
+    callback file-download-picker-requested(string);
     callback approval-lookup-requested(string);
     callback approval-decision-requested(string, string);
 
@@ -546,6 +551,57 @@ export component DesktopWindow inherits Window {
                 Text { text: root.status; color: #59657A; wrap: word-wrap; }
             }
 
+
+
+            if root.active-page == "Files": VerticalBox {
+                padding: 28px;
+                spacing: 14px;
+                Text { text: "Files"; color: #F2F5FC; font-size: 26px; }
+                Text {
+                    text: "Files are transferred through the existing coordinator. Uploads are limited to 100 MiB. Local peer-to-peer transport is not enabled.";
+                    color: #AAB5CC;
+                    wrap: word-wrap;
+                }
+                Rectangle {
+                    background: #020728;
+                    border-color: #1747FF;
+                    border-width: 1px;
+                    border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px;
+                        spacing: 10px;
+                        Text { text: "Upload"; color: #F2F5FC; font-size: 17px; }
+                        Button {
+                            text: root.busy ? "Uploading…" : "Choose file and upload";
+                            enabled: !root.busy;
+                            clicked => { root.file-upload-picker-requested(); }
+                        }
+                    }
+                }
+                Rectangle {
+                    background: #020728;
+                    border-color: #1747FF;
+                    border-width: 1px;
+                    border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px;
+                        spacing: 10px;
+                        Text { text: "Download by content hash"; color: #F2F5FC; font-size: 17px; }
+                        LineEdit {
+                            placeholder-text: "Content hash";
+                            text <=> root.file-content-hash-input;
+                            enabled: !root.busy;
+                        }
+                        Button {
+                            text: "Choose destination and download";
+                            enabled: !root.busy && root.file-content-hash-input != "";
+                            clicked => { root.file-download-picker-requested(root.file-content-hash-input); }
+                        }
+                        Text { text: root.file-destination-label; color: #59657A; wrap: word-wrap; }
+                    }
+                }
+                Text { text: root.file-message; color: #AAB5CC; wrap: word-wrap; }
+            }
 
             if root.active-page == "Notifications": VerticalBox {
                 padding: 28px;
