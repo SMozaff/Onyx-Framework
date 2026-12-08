@@ -1,6 +1,15 @@
 name: Slint Preview Artifacts
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/bins/desktop-slint/**"
+      - "crates/bins/admin-slint/**"
+      - "scripts/generate-cargo-sbom.mjs"
+      - ".github/workflows/slint-preview.yml"
   push:
     tags:
       - "slint-preview-*"
