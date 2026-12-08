@@ -103,3 +103,6 @@ This audit found code that writes events to console/stdout and optional OTLP. It
 - Audit or replace arbitrary Rust details serialization with a strict metadata allowlist.
 - Establish, and document from actual settings, log retention and access control; do not treat schema documentation as proof of operational configuration.
 - Perform a live, authorized end-to-end diagnostic trace from a client through the deployed Worker. Mocked tests do not establish live deployment parity or actual Tauri WebView origin behavior.
+
+
+> **Current-source notice (2026-12-08):** This diagnostic stage was written against the retired Tauri/React Admin shell. That shell is removed on PR #557's Slint cutover branch. For current Admin login behavior, inspect `crates/bins/admin-slint/src/auth.rs`, `crates/bins/admin-slint/src/main.rs`, and the current Worker authentication routes. The historical React file paths below are evidence for the old implementation only; do not use them as current build inputs.
