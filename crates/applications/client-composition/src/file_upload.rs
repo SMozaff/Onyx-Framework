@@ -357,7 +357,6 @@ impl query_application::IdempotencyStore for EmptyIdempotencyStore {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::{validate_upload_size, FileUploadError};
