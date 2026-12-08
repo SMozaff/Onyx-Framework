@@ -205,7 +205,7 @@ jobs:
           UI_EVIDENCE_COMMANDS: |
             cargo test --locked -p desktop-slint -p admin-slint
             cargo build --locked --release -p desktop-slint -p admin-slint
-        run: node scripts/collect-ui-evidence.mjs artifacts/ui-evidence/native-ui-slint-build.json native-ui-slnt-build
+        run: node scripts/collect-ui-evidence.mjs artifacts/ui-evidence/native-ui-slint-build.json native-ui-slint-build
       - name: Upload native UI build evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
