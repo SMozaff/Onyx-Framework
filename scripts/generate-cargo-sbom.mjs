@@ -6,10 +6,9 @@
  * does not resolve or modify dependencies.
  */
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { dirname, resolve } from "node:path";
-import { mkdirSync } from "node:fs";
 
 const outputPath = resolve(process.argv[2] ?? "artifacts/onyx-slint-sbom.cdx.json");
 const metadata = JSON.parse(
@@ -83,5 +82,5 @@ const bom = {
 
 mkdirSync(dirname(outputPath), { recursive: true });
 writeFileSync(outputPath, `${JSON.stringify(bom, null, 2)}\n`);
-JSON.parse((await import("node:fs")).readFileSync(outputPath, "utf8"));
+JSON.parse(readFileSync(outputPath, "utf8"));
 process.stdout.write(`Wrote ${components.length} components to ${outputPath}\n`);
