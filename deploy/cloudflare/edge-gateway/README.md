@@ -1,6 +1,6 @@
 # ONYX Cloudflare Worker
 
-The Cloudflare Worker is the supported remote API for Admin, Staff, web, and mobile clients. It uses Cloudflare D1 as the authoritative store for ONYX principals, password hashes, organizations, roles, sessions, and authorization decisions. The Worker does not proxy requests to the legacy Axum deployment.
+The Cloudflare Worker is the supported remote API for Admin Slint, Desktop Slint, Staff, web, and mobile clients. It uses Cloudflare D1 as the authoritative store for ONYX principals, password hashes, organizations, roles, sessions, and authorization decisions. The Worker does not proxy requests to the legacy Axum deployment.
 
 ## Authentication contract
 
@@ -12,7 +12,7 @@ The Cloudflare Worker is the supported remote API for Admin, Staff, web, and mob
 - **Authorization:** protected requests re-read the active user and active organization, explicit role, admin state, tenant binding, and revocation state from D1. Client-supplied role, admin, principal, or organization fields do not grant authority.
 - **All-Father capabilities:** the `/api/allfather/*` routes enforce `ALL_FATHER` server-side. Ordinary accounts cannot claim the canonical ID or elevate themselves by changing request metadata.
 
-The Admin Shell’s `getServerAddress()` points to the deployed Worker and its login form submits `{ username, password, client_type: "admin" }` to `/api/auth/login`. It consumes the returned ONYX token pair and sends the access token on protected API calls. There is no Google/Supabase fallback in the supported login flow.
+Admin and Desktop Slint use native HTTP clients and submit the ONYX username/password contract to `/api/auth/login`; both read the runtime `ONYX_API_ORIGIN` environment variable, with a build-time fallback. Native Slint clients do not require browser CORS allowlist entries. The web and mobile browser clients remain subject to the configured exact-origin CORS policy. There is no Google/Supabase fallback in the supported login flow.
 
 ## All-Father password provisioning
 
