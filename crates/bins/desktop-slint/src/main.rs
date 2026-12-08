@@ -260,6 +260,50 @@ fn update_approval_view(
     }
 }
 
+
+fn update_notification_inbox(
+    ui: &DesktopWindow,
+    result: Result<serde_json::Value, String>,
+) {
+    match result {
+        Ok(value) => {
+            let notifications = value
+                .pointer("/aggregate/notifications")
+                .and_then(Value::as_array);
+            let Some(notifications) = notifications else {
+                ui.set_notification_inbox_text("The notification query returned an invalid inbox.".into());
+                ui.set_notification_message("Could not read notifications.".into());
+                return;
+            };
+            if notifications.is_empty() {
+                ui.set_notification_inbox_text("No notifications.".into());
+            } else {
+                let rendered = notifications
+                    .iter()
+                    .map(|notification| {
+                        let title = desktop_views::aggregate_string(notification, "title", "(untitled)");
+                        let message = desktop_views::aggregate_optional_string(notification, "message");
+                        let priority = desktop_views::aggregate_string(notification, "priority", "normal");
+                        let status = desktop_views::aggregate_string(notification, "status", "unknown");
+                        let id = notification
+                            .get("id")
+                            .and_then(|id| serde_json::to_string(id).ok())
+                            .unwrap_or_else(|| "(missing ID)".to_string());
+                        format!("{title} [{priority}] — {status}\n{message}\nID: {id}\n")
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                ui.set_notification_inbox_text(rendered.into());
+            }
+            ui.set_notification_message("Inbox refreshed from the local organization replica.".into());
+        }
+        Err(error) => {
+            ui.set_notification_inbox_text("Notifications are unavailable.".into());
+            ui.set_notification_message(format!("Could not load notifications: {error}").into());
+        }
+    }
+}
+
 fn decode_loaded_aggregate(
     value: Value,
 ) -> Result<Option<desktop_views::LoadedAggregateView>, String> {
@@ -924,6 +968,118 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         }
                         Err(error) => {
                             ui.set_approval_detail_message(format!("Could not record decision: {error}").into());
+                        }
+                    }
+                }
+            });
+        });
+    });
+
+
+    // S14 Notifications: the inbox is scoped to the authenticated session user.
+    let notification_query_state = Arc::clone(&composition);
+    let notification_query_handle = runtime.handle().clone();
+    let notification_query_weak = ui.as_weak();
+    ui.on_notification_refresh_requested(move || {
+        let Some(composition) = current_composition(&notification_query_state) else {
+            if let Some(ui) = notification_query_weak.upgrade() {
+                ui.set_notification_message("Sign in to load notifications.".into());
+            }
+            return;
+        };
+        let weak = notification_query_weak.clone();
+        notification_query_handle.spawn(async move {
+            let result = async {
+                let summary = composition
+                    .current_summary()
+                    .await
+                    .ok_or_else(|| "no active session".to_string())?;
+                let adapter = DesktopCommandQueryAdapter::new(composition);
+                adapter.execute_query("ListNotifications", summary.user_id).await
+            }
+            .await;
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    update_notification_inbox(&ui, result);
+                }
+            });
+        });
+    });
+
+    let notification_ack_state = Arc::clone(&composition);
+    let notification_ack_handle = runtime.handle().clone();
+    let notification_ack_weak = ui.as_weak();
+    ui.on_notification_acknowledge_requested(move |raw_id| {
+        let target_id = match desktop_views::parse_object_id_wire(raw_id.as_str()) {
+            Ok(id) => id,
+            Err(error) => {
+                if let Some(ui) = notification_ack_weak.upgrade() {
+                    ui.set_notification_message(format!("Invalid notification ID: {error}").into());
+                }
+                return;
+            }
+        };
+        let Some(composition) = current_composition(&notification_ack_state) else {
+            if let Some(ui) = notification_ack_weak.upgrade() {
+                ui.set_notification_message("Sign in to acknowledge notifications.".into());
+            }
+            return;
+        };
+        if let Some(ui) = notification_ack_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_notification_message("Acknowledging notification…".into());
+        }
+        let weak = notification_ack_weak.clone();
+        notification_ack_handle.spawn(async move {
+            let result = async {
+                let summary = composition
+                    .current_summary()
+                    .await
+                    .ok_or_else(|| "no active session".to_string())?;
+                let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+                let inbox = adapter
+                    .execute_query("ListNotifications", summary.user_id)
+                    .await?;
+                let notifications = inbox
+                    .pointer("/aggregate/notifications")
+                    .and_then(Value::as_array)
+                    .ok_or_else(|| "notification inbox has an invalid shape".to_string())?;
+                let notification = notifications
+                    .iter()
+                    .find(|item| item.get("id").and_then(|id| serde_json::from_value::<ObjectId>(id.clone()).ok()) == Some(target_id))
+                    .ok_or_else(|| "notification is not present in the active user's inbox".to_string())?;
+                let version = notification
+                    .get("version")
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| "notification version is missing".to_string())?;
+                let lifecycle_epoch = notification
+                    .get("lifecycle_epoch")
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| "notification lifecycle epoch is missing".to_string())?;
+                let mut envelope = desktop_views::command_envelope(
+                    &summary,
+                    composition.device_id(),
+                    "Acknowledge",
+                    "notification",
+                    target_id,
+                    version,
+                    serde_json::json!("Acknowledge"),
+                );
+                envelope.expected_lifecycle_epoch = platform_kernel::LifecycleEpoch(lifecycle_epoch);
+                adapter.execute_command(envelope).await?;
+                adapter.execute_query("ListNotifications", summary.user_id).await
+            }
+            .await;
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    match result {
+                        Ok(inbox) => {
+                            update_notification_inbox(&ui, Ok(inbox));
+                            ui.set_notification_message("Notification acknowledged.".into());
+                        }
+                        Err(error) => {
+                            ui.set_notification_message(format!("Could not acknowledge notification: {error}").into());
                         }
                     }
                 }
