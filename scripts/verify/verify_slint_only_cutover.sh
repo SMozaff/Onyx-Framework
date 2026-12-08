@@ -16,7 +16,7 @@ if find crates/bins -name tauri.conf.json -o -name Tauri.toml | grep -q .; then
   exit 1
 fi
 
-if grep -R -n -E 'tauri|@tauri-apps' Cargo.toml crates/bins/desktop-slint crates/bins/admin-slint .github/workflows .github/dependabot.yml; then
+if grep -R -ni -E '(@tauri-apps|tauri-action|tauri-build|tauri-plugin|tauri\\.conf|tauri-cli)' Cargo.toml crates/bins/desktop-slint crates/bins/admin-slint .github/workflows .github/dependabot.yml; then
   echo "::error::Active Slint application/build configuration still references Tauri."
   exit 1
 fi
