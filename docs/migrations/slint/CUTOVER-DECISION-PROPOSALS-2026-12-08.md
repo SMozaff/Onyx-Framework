@@ -1,10 +1,10 @@
 # Desktop Slint cutover — decision proposals
 
-**Status:** PROPOSED — not approved and not a contract freeze  
+**Status:** APPROVED FOR IMPLEMENTATION — not a contract freeze  
 **Prepared:** 2026-12-08  
 **Repository baseline:** `main` at `1ab2dc03ec4cbbf9db49e13625db2aaed966cdcd`  
-**Authority:** Recommendations prepared after the project owner's 2026-12-08 instruction to prepare proposals while implementing source-confirmed work.  
-**Rule:** These proposals do not change production behavior, authorize deployment, or silently resolve historical decisions. An explicit owner decision is required for each item marked PENDING.
+**Authority:** The project owner approved all five recommended defaults on 2026-12-08.  
+**Rule:** These approvals authorize implementation of the recommended defaults only. They do not authorize production deployment, D1 mutation, DNS changes, user-data migration, or a stable signed release. Items marked DEFERRED remain unresolved.
 
 ## 1. D-07 — OS-native notifications (S14)
 
@@ -21,9 +21,9 @@
 4. Treat event-bus messages as invalidation hints only; re-query the authoritative notification collection after relevant events. Do not treat broadcast delivery as durable history.
 5. Do not surface notification bodies or sensitive metadata in OS notification previews by default.
 
-### Owner decision required
-- **D-07a:** Approve in-app-only notifications for the first cutover, with native notifications deferred.
-- **D-07b:** If native notifications are required now, specify event categories and delivery timing, and approve the privacy/preview policy.
+### Owner decision status
+- **APPROVED — D-07a:** In-app-only notifications for the first cutover; native notifications are deferred.
+- **DEFERRED — D-07b:** Native notification event categories, timing and privacy/preview policy are not required for this cutover.
 
 **Recommendation:** Approve D-07a. This avoids inventing event semantics and keeps the initial cutover within already registered query/command contracts.
 
@@ -44,10 +44,10 @@
 6. Treat cancellation as a no-op, surface permission/I/O errors, and never broaden filesystem access beyond the selected path.
 7. Keep the unresolved transport route unchanged until the owner selects Local, Relay, or a source-supported automatic policy.
 
-### Owner decision required
-- **FILE-LOCAL-01a:** Approve retaining the current coordinator-managed transport for the initial Slint release, with no new direct local/P2P transfer route.
-- **FILE-LOCAL-01b:** Approve the native dialog, 100 MiB cap, per-file operation and atomic-download behavior above.
-- **FILE-LOCAL-01c:** If direct local transfer is required, specify the route selection/fallback policy and its security boundary.
+### Owner decision status
+- **APPROVED — FILE-LOCAL-01a:** Retain coordinator-managed transport; no direct local/P2P route.
+- **APPROVED — FILE-LOCAL-01b:** Native dialogs, 100 MiB cap, per-file operation and atomic-download behavior.
+- **DEFERRED — FILE-LOCAL-01c:** No direct local-transfer route is authorized or required for this cutover.
 
 **Recommendation:** Approve 01a and 01b; defer 01c. The current source supports coordinator-mediated transfer but does not support a safe claim about direct local transfer semantics.
 
@@ -67,9 +67,9 @@
 5. Use disposable test organization data and non-production credentials. Do not run these flows against production D1.
 6. Keep UI navigation limited to source-supported ID lookups until a collection query is actually registered.
 
-### Owner decision required
-- **D-09a:** Approve the two-client isolated integration harness as the required S16 test environment.
-- **D-09b:** Provide/authorize a dedicated non-production Worker test organization and two test identities, or approve local Worker/SQLite integration tests as the interim environment.
+### Owner decision status
+- **APPROVED — D-09a:** Build the two-client isolated integration harness.
+- **APPROVED — D-09b:** Use deterministic local integration tests as the interim environment until a dedicated non-production Worker organization and identities are available. Production D1 is excluded.
 
 **Recommendation:** Approve 09a and use local deterministic tests until a dedicated non-production Worker test environment is available.
 
@@ -89,11 +89,11 @@
 6. Require signing before a Windows stable release. Do not invent a certificate, signing identity, or secret.
 7. Do not remove the last Tauri release artifact; retain it as a rollback/reference release while the Slint stable release is proven.
 
-### Owner decision required
-- **D-08a:** Approve unsigned preview artifacts while signing remains unavailable, but prohibit stable Windows distribution until signed.
-- **D-08b:** Choose installer technology (MSI/WiX, MSIX, or another approved format).
-- **D-08c:** Confirm whether a valid Windows code-signing certificate is available and who controls it.
-- **D-08d:** Approve release channel names and promotion authority.
+### Owner decision status
+- **APPROVED — D-08a:** Unsigned preview artifacts only; stable Windows distribution is prohibited until signing is available.
+- **DEFERRED — D-08b:** Installer technology remains unselected; current preview artifacts are raw binaries.
+- **DEFERRED — D-08c:** Signing-certificate availability and control remain unconfirmed.
+- **DEFERRED — D-08d:** Stable release-channel naming and promotion authority remain unresolved. The `slint-preview-*` tag prefix is used only for explicitly unsigned prereleases.
 
 **Recommendation:** Approve 08a; choose installer technology and release channels after checking the actual distribution requirements. Do not infer signing availability.
 
@@ -113,9 +113,9 @@
 5. Add a runtime preference/OS setting integration only after its source contract and cross-platform behavior are defined.
 6. Record manual checks for keyboard focus, focus visibility, Persian placeholder alignment, IME composition, RTL layout and Windows reduced-motion behavior.
 
-### Owner decision required
-- **S17a:** Approve the conservative no-custom-animation baseline for the first Slint release.
-- **S17b:** Supply or approve a separate visual/motion specification if animated login visuals remain required.
+### Owner decision status
+- **APPROVED — S17a:** No custom animation before an approved visual specification; unknown reduced-motion state means reduced motion.
+- **DEFERRED — S17b:** Animated login artwork and motion language require a separate owner-approved specification.
 
 **Recommendation:** Approve 17a and defer custom animation until an actual visual specification is supplied.
 
