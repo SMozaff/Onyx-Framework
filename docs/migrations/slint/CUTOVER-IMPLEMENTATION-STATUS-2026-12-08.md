@@ -1,0 +1,71 @@
+# Slint Cutover Implementation Status — 2026-12-08
+
+**Branch:** `feat/desktop-s13-approvals-and-cutover-decisions`  
+**Base:** `main`  
+**Owner decision:** The five recommended defaults in `CUTOVER-DECISION-PROPOSALS-2026-12-08.md` are approved for implementation.
+
+This is an implementation status record, not a runtime parity certificate or release approval.
+
+## Approved implementation defaults
+
+- **D-07:** In-app notification inbox, explicit refresh and `Acknowledge`; no OS-native notification integration in this increment.
+- **FILE-LOCAL-01:** Existing coordinator-managed transfer path, native file dialogs, 100 MiB upload cap, explicit user-selected filesystem paths, no direct peer-to-peer route.
+- **D-09:** Two isolated client instances for integration work; use local deterministic test infrastructure until a dedicated non-production Worker environment is available. Production D1 is excluded.
+- **D-08:** Unsigned preview artifacts only. No stable Windows distribution before valid signing is configured. Installer technology and release-channel naming remain open.
+- **S17:** No custom animation before an approved visual/motion specification. Unknown reduced-motion preference resolves to reduced motion.
+
+## Implemented in this branch
+
+### S13 — Approvals
+
+- ID-based task lookup through the registered `GetTask` query.
+- Only `Submitted` tasks are offered for review.
+- `ApproveTask` and `RejectTask` use the active session identity and loaded expected version.
+- Rejection requires a reason; the task is queried again after a successful decision.
+
+### S14 — Notifications
+
+- In-app inbox uses the registered `ListNotifications` query scoped to the active session user.
+- Explicit refresh is available.
+- `Acknowledge` re-reads the inbox, obtains the current version and lifecycle epoch, dispatches through the session-bound adapter, and refreshes the inbox.
+- OS-native notifications are intentionally not implemented.
+
+### S15 — Files
+
+- Native open/save dialogs are used; paths are not typed into Slint.
+- Uploads go through the existing `FileUploadCoordinator`; the host enforces the 100 MiB limit before and after reading.
+- Downloads use a same-directory temporary file and rename, reject an already-existing destination rather than overwrite user data, and clean up the temporary file on finalization failure.
+- File assets can be loaded by ID; version hashes/sizes are displayed.
+- Grant/revoke access, quarantine and archive commands use the loaded file version/lifecycle epoch.
+- No direct peer-to-peer transport or invented Local route was added.
+
+### S16 — Messaging and Connections
+
+- ID-based conversation creation/lookup, member addition, message posting/lookup/edit/redact/reactions, and connection request send/lookup/accept/decline/revoke are wired through the registered query/command adapter.
+- The UI explicitly states that no collection/list query exists; it does not invent conversation lists or a scrolling message thread.
+- The approved two-client isolated integration harness and cross-client reconnect/re-query tests are still outstanding implementation work.
+
+### S17 — Motion
+
+- No custom login artwork or motion language is introduced by this branch.
+- Functional screens remain usable without custom animation.
+- OS motion preference readers and live-update behavior are not expanded here; the approved unknown-state fallback remains reduced motion.
+
+### S18 — Preview packaging
+
+- Added `.github/workflows/slint-preview.yml` to build Desktop and Admin Slint binaries for Linux and Windows.
+- Preview artifacts are unsigned and carry source/target metadata plus SHA-256 checksums.
+- The workflow does not create a stable release, sign Windows binaries, or select an installer technology.
+- Installer format, release-channel naming, and signing-certificate availability remain unresolved and must not be inferred.
+
+## Not claimed
+
+- No Slint GUI runtime, manual Persian/IME/RTL/accessibility, or physical OS-keyring round-trip verification is claimed.
+- macOS build/package coverage is not present in the new preview workflow.
+- The D-09 two-client test harness is not complete.
+- CI for the latest branch revision is pending; earlier PR runs exposed formatting issues that are being corrected.
+- No production Worker deployment, D1 mutation, DNS change, user-data migration, or stable release is included.
+
+## Cutover sequencing
+
+Tauri/React removal is the final source/build/release cleanup step after the remaining approved Slint implementation and the D-09 test harness are in place. The final audit must cover workspace members, dependency aliases, Tauri crates/config/build scripts, React package manifests, CI jobs, release workflows, documentation and stale references. The backend Worker, D1, sync relay and Supabase service integrations are not Tauri artifacts and must be preserved.
