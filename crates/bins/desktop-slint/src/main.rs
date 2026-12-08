@@ -518,6 +518,30 @@ fn ensure_parent_supergroup_membership(
     Ok(())
 }
 
+#[cfg(test)]
+mod messaging_authority_tests {
+    use super::{ensure_parent_supergroup_membership, ObjectId};
+
+    #[test]
+    fn subteam_membership_is_derived_from_the_parent_aggregate() {
+        let member = ObjectId([1; 16]);
+        let non_member = ObjectId([2; 16]);
+        let parent = serde_json::json!({
+            "conversation_type": "Supergroup",
+            "members": [member]
+        });
+
+        assert!(ensure_parent_supergroup_membership(&parent, member).is_ok());
+        assert!(ensure_parent_supergroup_membership(&parent, non_member).is_err());
+
+        let wrong_parent_type = serde_json::json!({
+            "conversation_type": "Channel",
+            "members": [member]
+        });
+        assert!(ensure_parent_supergroup_membership(&wrong_parent_type, member).is_err());
+    }
+}
+
 async fn run_messaging_action(
     composition: Arc<SlintComposition>,
     action: &str,
