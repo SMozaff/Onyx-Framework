@@ -4,7 +4,10 @@
 //! the session-bound command/query adapter. Secrets remain in Rust and the
 //! platform keyring; Slint receives presentation-only state.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc, Mutex,
+};
 use std::time::Duration;
 
 use adapter::DesktopCommandQueryAdapter;
@@ -60,6 +63,7 @@ fn start_startup(
     handle: tokio::runtime::Handle,
     state: SharedComposition,
     weak: slint::Weak<DesktopWindow>,
+    notification_monitor_started: Arc<AtomicBool>,
 ) {
     if let Some(ui) = weak.upgrade() {
         ui.set_startup_message("Preparing the secure ONYX workspace…".into());
@@ -73,6 +77,13 @@ fn start_startup(
                 *state
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(composition);
+
+                start_notification_monitor(
+                    handle.clone(),
+                    Arc::clone(&state),
+                    weak.clone(),
+                    Arc::clone(&notification_monitor_started),
+                );
 
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(ui) = weak.upgrade() {
@@ -103,6 +114,85 @@ fn start_startup(
                     }
                 });
             }
+        }
+    });
+}
+
+
+fn start_notification_monitor(
+    handle: tokio::runtime::Handle,
+    state: SharedComposition,
+    weak: slint::Weak<DesktopWindow>,
+    started: Arc<AtomicBool>,
+) {
+    if started.swap(true, Ordering::AcqRel) {
+        return;
+    }
+
+    handle.spawn(async move {
+        loop {
+            let Some(composition) = current_composition(&state) else {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                continue;
+            };
+            let Some(summary) = composition.current_summary().await else {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                continue;
+            };
+            let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+            let mut subscription = match adapter.subscribe_events().await {
+                Ok(subscription) => subscription,
+                Err(error) => {
+                    tracing::warn!(%error, "could not subscribe to notification invalidation events");
+                    tokio::time::sleep(Duration::from_secs(2)).await;
+                    continue;
+                }
+            };
+            let subscribed_organization = summary.organization_id;
+
+            loop {
+                tokio::select! {
+                    event = subscription.recv() => {
+                        let Some(event) = event else {
+                            break;
+                        };
+                        let is_notification = event
+                            .pointer("/payload/aggregate_ref/type")
+                            .and_then(Value::as_str)
+                            == Some("notification");
+                        if !is_notification {
+                            continue;
+                        }
+                        let Some(current_summary) = composition.current_summary().await else {
+                            break;
+                        };
+                        if current_summary.organization_id != subscribed_organization {
+                            break;
+                        }
+                        let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+                        let inbox = adapter
+                            .execute_query("ListNotifications", current_summary.user_id)
+                            .await;
+                        let weak = weak.clone();
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(ui) = weak.upgrade() {
+                                update_notification_inbox(&ui, inbox);
+                            }
+                        });
+                    }
+                    _ = tokio::time::sleep(Duration::from_secs(2)) => {
+                        let current_summary = composition.current_summary().await;
+                        if current_summary
+                            .as_ref()
+                            .map(|current| current.organization_id)
+                            != Some(subscribed_organization)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
         }
     });
 }
@@ -694,6 +784,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let composition: SharedComposition = Arc::new(Mutex::new(None));
     let task_detail_state: Arc<Mutex<Option<(ObjectId, u64)>>> = Arc::new(Mutex::new(None));
     let approval_detail_state: Arc<Mutex<Option<(ObjectId, u64)>>> = Arc::new(Mutex::new(None));
+    let notification_monitor_started = Arc::new(AtomicBool::new(false));
 
     let startup_state = Arc::clone(&composition);
     let startup_handle = runtime.handle().clone();
@@ -703,6 +794,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             startup_handle.clone(),
             Arc::clone(&startup_state),
             startup_weak.clone(),
+            Arc::clone(&notification_monitor_started),
         );
     });
 
@@ -1739,6 +1831,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         runtime.handle().clone(),
         Arc::clone(&composition),
         ui.as_weak(),
+        Arc::clone(&notification_monitor_started),
     );
 
     ui.run()?;
