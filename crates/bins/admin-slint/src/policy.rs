@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::time::Duration;
 
-pub(crate) const API_BASE: &str = "https://onyx-framework.soheil-mozaffari.workers.dev";
+pub(crate) const API_BASE: crate::api::ApiBase = crate::api::API_BASE;
 
 /// Retained idempotency data for a policy create whose response may have been lost.
 #[derive(Clone, Debug, PartialEq, Eq)]
