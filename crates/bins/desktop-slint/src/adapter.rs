@@ -161,15 +161,11 @@ impl DesktopCommandQueryAdapter {
         let metadata = tokio::fs::metadata(path)
             .await
             .map_err(|error| format!("reading metadata for {}: {error}", path.display()))?;
-        if metadata.len() > 100 * 1024 * 1024 {
-            return Err("file exceeds the 100 MiB upload limit".to_string());
-        }
+        ensure_file_size(metadata.len())?;
         let content = tokio::fs::read(path)
             .await
             .map_err(|error| format!("reading {}: {error}", path.display()))?;
-        if content.len() > 100 * 1024 * 1024 {
-            return Err("file exceeds the 100 MiB upload limit".to_string());
-        }
+        ensure_file_size(content.len() as u64)?;
         let file_name = path
             .file_name()
             .and_then(|name| name.to_str())
@@ -233,6 +229,12 @@ mod tests {
     use super::*;
     use desktop_session::session_authority::SessionSummary;
     use platform_kernel::OrganizationId;
+
+    #[test]
+    fn upload_size_limit_accepts_exactly_100_mib_and_rejects_larger_files() {
+        assert!(ensure_file_size(MAX_FILE_SIZE_BYTES).is_ok());
+        assert!(ensure_file_size(MAX_FILE_SIZE_BYTES + 1).is_err());
+    }
 
     fn summary() -> SessionSummary {
         SessionSummary {
