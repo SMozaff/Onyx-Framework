@@ -376,7 +376,12 @@ async fn run_file_action(
             } else {
                 "RevokeFileAccess"
             };
-            (command, serde_json::json!({command: {"user_id": user_id}}))
+            let mut command_payload = serde_json::Map::new();
+            command_payload.insert(
+                command.to_string(),
+                serde_json::json!({"user_id": user_id}),
+            );
+            (command, Value::Object(command_payload))
         }
         "quarantine-file" if !second.trim().is_empty() => (
             "QuarantineFile",
