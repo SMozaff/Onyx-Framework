@@ -252,7 +252,7 @@ async fn app_state_new_wires_task_commands_independently_of_mission_commands() {
 /// root: CreateConversation, AddMember, PostMessage, and EditMessage all
 /// dispatch through `AppState`'s `CommandRegistry` against real SQLite, and
 /// both `GetConversation`/`GetMessage` find what was written — the same
-/// path `desktop-shell`'s `execute_command`/`execute_query` Tauri commands
+/// path the native `desktop-slint` command/query adapter
 /// and `mobile-core`'s FFI equivalents actually call. Compiling was never
 /// the bar; this is the evidence the wiring in `app_state.rs` is correct.
 #[tokio::test]
@@ -397,7 +397,7 @@ async fn app_state_new_wires_conversation_and_message_commands_end_to_end() {
 /// CreateFileAsset, GrantFileAccess, StartUpload, AppendChunk, and
 /// FinalizeUpload all dispatch through `AppState`'s `CommandRegistry`
 /// against real SQLite, and both `GetFileAsset`/`GetUploadSession` find
-/// what was written — the same path `desktop-shell`'s
+/// what was written — the same path used by `desktop-slint`
 /// `execute_command`/`execute_query` Tauri commands and `mobile-core`'s
 /// FFI equivalents actually call. Compiling was never the bar; this is
 /// the evidence the wiring in `app_state.rs` is correct, matching the
@@ -848,7 +848,7 @@ async fn file_upload_coordinator_handles_multi_chunk_content() {
 }
 
 /// Proves desktop-native notification wiring through the same real SQLite
-/// composition root used by Tauri: recipient-filtered inbox query,
+/// composition root used by the native Slint Desktop host: recipient-filtered inbox query,
 /// acknowledgement decision, persisted state transition, and the existing
 /// outbox-to-event-bus path that backs `onyx:event`.
 #[tokio::test]
