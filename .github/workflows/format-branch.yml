@@ -4,10 +4,6 @@ on:
   push:
     branches:
       - feat/desktop-s13-approvals-and-cutover-decisions
-    paths:
-      - "**/*.rs"
-      - "Cargo.toml"
-      - ".github/workflows/format-branch.yml"
 
 permissions:
   contents: write
