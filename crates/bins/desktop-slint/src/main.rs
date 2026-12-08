@@ -157,7 +157,7 @@ fn start_notification_monitor(
                             break;
                         };
                         let is_notification = event
-                            .pointer("/payload/aggregate_ref/type")
+                            .pointer("/aggregate_ref/type")
                             .and_then(Value::as_str)
                             == Some("notification");
                         if !is_notification {
