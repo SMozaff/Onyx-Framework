@@ -63,6 +63,63 @@ fn validate_file_download_access(
     Ok(())
 }
 
+/// Writes a completed download without ever replacing an existing destination.
+/// A same-directory hard link is the atomic no-clobber step; if the filesystem
+/// does not support it, the operation fails closed rather than falling back to
+/// an overwriting rename.
+async fn write_download_without_overwrite(
+    destination: &Path,
+    content: &[u8],
+) -> Result<(), String> {
+    use tokio::io::AsyncWriteExt;
+
+    let file_name = destination
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("download");
+    let temporary =
+        destination.with_file_name(format!(".{file_name}.onyx-{}.tmp", uuid::Uuid::new_v4()));
+
+    let write_result = async {
+        let mut file = tokio::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)
+            .await
+            .map_err(|error| format!("creating temporary download {}: {error}", temporary.display()))?;
+        file.write_all(content)
+            .await
+            .map_err(|error| format!("writing temporary download {}: {error}", temporary.display()))?;
+        file.sync_all()
+            .await
+            .map_err(|error| format!("syncing temporary download {}: {error}", temporary.display()))?;
+        Ok::<(), String>(())
+    }
+    .await;
+
+    if let Err(error) = write_result {
+        let _ = tokio::fs::remove_file(&temporary).await;
+        return Err(error);
+    }
+
+    if let Err(error) = tokio::fs::hard_link(&temporary, destination).await {
+        let _ = tokio::fs::remove_file(&temporary).await;
+        if error.kind() == std::io::ErrorKind::AlreadyExists {
+            return Err(
+                "destination already exists; choose a new path to avoid overwriting data"
+                    .to_string(),
+            );
+        }
+        return Err(format!(
+            "creating destination {} without overwriting existing data: {error}",
+            destination.display()
+        ));
+    }
+
+    let _ = tokio::fs::remove_file(&temporary).await;
+    Ok(())
+}
+
 async fn ensure_aggregate_belongs_to_organization(
     state: &client_composition::app_state::AppState,
     target_id: ObjectId,
@@ -267,36 +324,7 @@ impl DesktopCommandQueryAdapter {
             .ok_or_else(|| format!("no stored content for hash {content_hash}"))?;
         ensure_file_size(content.len() as u64)?;
         let destination = destination_path.as_ref();
-        if tokio::fs::try_exists(destination)
-            .await
-            .map_err(|error| format!("checking {}: {error}", destination.display()))?
-        {
-            return Err(
-                "destination already exists; choose a new path to avoid overwriting data"
-                    .to_string(),
-            );
-        }
-        let file_name = destination
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or("download");
-        let temporary =
-            destination.with_file_name(format!(".{file_name}.onyx-{}.tmp", uuid::Uuid::new_v4()));
-        tokio::fs::write(&temporary, &content)
-            .await
-            .map_err(|error| {
-                format!(
-                    "writing temporary download {}: {error}",
-                    temporary.display()
-                )
-            })?;
-        if let Err(error) = tokio::fs::rename(&temporary, destination).await {
-            let _ = tokio::fs::remove_file(&temporary).await;
-            return Err(format!(
-                "finalizing download {}: {error}",
-                destination.display()
-            ));
-        }
+        write_download_without_overwrite(destination, &content).await?;
         Ok(content.len() as u64)
     }
 }
@@ -332,6 +360,33 @@ mod tests {
             "versions": [{"content_hash": "abc123", "size_bytes": 6}]
         });
         assert!(validate_file_download_access(&quarantined, user_id, "abc123").is_err());
+    }
+
+    #[tokio::test]
+    async fn download_finalization_never_overwrites_an_existing_file() {
+        let dir = tempfile::tempdir().expect("temporary directory");
+        let destination = dir.path().join("existing.txt");
+        tokio::fs::write(&destination, b"keep original")
+            .await
+            .expect("write existing file");
+
+        let error = write_download_without_overwrite(&destination, b"new content")
+            .await
+            .expect_err("existing destination must be preserved");
+        assert!(error.contains("already exists"));
+        assert_eq!(
+            tokio::fs::read(&destination).await.unwrap(),
+            b"keep original"
+        );
+
+        let new_destination = dir.path().join("new.txt");
+        write_download_without_overwrite(&new_destination, b"new content")
+            .await
+            .expect("write new destination");
+        assert_eq!(
+            tokio::fs::read(&new_destination).await.unwrap(),
+            b"new content"
+        );
     }
 
     fn summary() -> SessionSummary {
