@@ -89,7 +89,7 @@ export component DesktopWindow inherits Window {
     callback notification-refresh-requested();
     callback notification-acknowledge-requested(string);
     callback file-upload-picker-requested();
-    callback file-download-picker-requested(string);
+    callback file-download-picker-requested(string, string);
     callback file-action-requested(string, string, string);
     callback messaging-action-requested(string, string, string, string);
     callback approval-lookup-requested(string);
@@ -648,7 +648,8 @@ export component DesktopWindow inherits Window {
                     VerticalBox {
                         padding: 16px;
                         spacing: 10px;
-                        Text { text: "Download by content hash"; color: #F2F5FC; font-size: 17px; }
+                        Text { text: "Download an authorized file version"; color: #F2F5FC; font-size: 17px; }
+                        Text { text: "Uses the file asset ID above to verify access and version ownership."; color: #AAB5CC; wrap: word-wrap; }
                         LineEdit {
                             placeholder-text: "Content hash";
                             text <=> root.file-content-hash-input;
@@ -656,8 +657,8 @@ export component DesktopWindow inherits Window {
                         }
                         Button {
                             text: "Choose destination and download";
-                            enabled: !root.busy && root.file-content-hash-input != "";
-                            clicked => { root.file-download-picker-requested(root.file-content-hash-input); }
+                            enabled: !root.busy && root.file-asset-id-input != "" && root.file-content-hash-input != "";
+                            clicked => { root.file-download-picker-requested(root.file-asset-id-input, root.file-content-hash-input); }
                         }
                         Text { text: root.file-destination-label; color: #59657A; wrap: word-wrap; }
                     }
