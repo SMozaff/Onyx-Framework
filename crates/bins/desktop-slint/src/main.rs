@@ -303,6 +303,103 @@ fn update_notification_inbox(
 }
 
 
+
+async fn run_file_action(
+    composition: Arc<SlintComposition>,
+    action: &str,
+    first: &str,
+    second: &str,
+) -> Result<String, String> {
+    let summary = composition
+        .current_summary()
+        .await
+        .ok_or_else(|| "an authenticated session is required".to_string())?;
+    let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+    let parse_id = |raw: &str, field: &str| {
+        desktop_views::parse_object_id_wire(raw)
+            .map_err(|error| format!("invalid {field}: {error}"))
+    };
+    let id = parse_id(first, "file asset ID")?;
+    if action == "lookup-file" {
+        let view = adapter
+            .execute_query("GetFileAsset", id)
+            .await
+            .and_then(decode_loaded_aggregate)?
+            .ok_or_else(|| "no file asset found for this ID".to_string())?;
+        let name = desktop_views::aggregate_string(&view.aggregate, "file_name", "(unnamed)");
+        let mime = desktop_views::aggregate_string(&view.aggregate, "mime_type", "unknown");
+        let status = desktop_views::aggregate_string(&view.aggregate, "status", "Unknown");
+        let versions = view
+            .aggregate
+            .get("versions")
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .enumerate()
+                    .map(|(index, item)| {
+                        let hash = item
+                            .get("content_hash")
+                            .and_then(Value::as_str)
+                            .map(str::to_owned)
+                            .or_else(|| {
+                                item.get("content_hash")
+                                    .and_then(|value| value.get(0))
+                                    .and_then(Value::as_str)
+                                    .map(str::to_owned)
+                            })
+                            .unwrap_or_else(|| "(hash unavailable)".to_string());
+                        let size = item.get("size_bytes").and_then(Value::as_u64).unwrap_or(0);
+                        format!("Version {}: {} bytes — {}", index + 1, size, hash)
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            })
+            .unwrap_or_else(|| "No versions.".to_string());
+        return Ok(format!(
+            "{name}\nStatus: {status}\nType: {mime}\nVersion: {}\nLifecycle: {}\nAsset ID: {}\n{versions}",
+            view.version,
+            view.lifecycle_epoch,
+            serde_json::to_string(&id).unwrap_or_default()
+        ));
+    }
+    let view = adapter
+        .execute_query("GetFileAsset", id)
+        .await
+        .and_then(decode_loaded_aggregate)?
+        .ok_or_else(|| "no file asset found for this ID".to_string())?;
+    let (command, payload) = match action {
+        "grant-file-access" | "revoke-file-access" => {
+            let user_id = parse_id(second, "user ID")?;
+            let command = if action == "grant-file-access" {
+                "GrantFileAccess"
+            } else {
+                "RevokeFileAccess"
+            };
+            (command, serde_json::json!({command: {"user_id": user_id}}))
+        }
+        "quarantine-file" if !second.trim().is_empty() => (
+            "QuarantineFile",
+            serde_json::json!({"QuarantineFile": {"reason": second}}),
+        ),
+        "archive-file" => ("ArchiveFile", serde_json::json!({"ArchiveFile": {"reason": null}})),
+        "quarantine-file" => return Err("a quarantine reason is required".to_string()),
+        _ => return Err("unsupported file action".to_string()),
+    };
+    let mut envelope = desktop_views::command_envelope(
+        &summary,
+        composition.device_id(),
+        command,
+        "file_asset",
+        id,
+        view.version,
+        payload,
+    );
+    envelope.expected_lifecycle_epoch = platform_kernel::LifecycleEpoch(view.lifecycle_epoch);
+    adapter.execute_command(envelope).await?;
+    Ok(format!("{command} completed. Refresh the file asset to confirm its state."))
+}
+
 async fn run_messaging_action(
     composition: Arc<SlintComposition>,
     action: &str,
@@ -1318,6 +1415,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
 
+
+
+    let file_action_state = Arc::clone(&composition);
+    let file_action_handle = runtime.handle().clone();
+    let file_action_weak = ui.as_weak();
+    ui.on_file_action_requested(move |action, first, second| {
+        let action = action.to_string();
+        let first = first.to_string();
+        let second = second.to_string();
+        let Some(composition) = current_composition(&file_action_state) else {
+            if let Some(ui) = file_action_weak.upgrade() {
+                ui.set_file_message("Sign in to manage file assets.".into());
+            }
+            return;
+        };
+        if let Some(ui) = file_action_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_file_message("Working with the file asset…".into());
+        }
+        let weak = file_action_weak.clone();
+        file_action_handle.spawn(async move {
+            let result = run_file_action(composition, &action, &first, &second).await;
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    ui.set_file_message(match result {
+                        Ok(message) => message.into(),
+                        Err(error) => format!("File operation failed: {error}").into(),
+                    });
+                }
+            });
+        });
+    });
 
     // S16 Messaging and Connections: every operation uses the registered
     // aggregate queries and session-bound command adapter. No list query is invented.
