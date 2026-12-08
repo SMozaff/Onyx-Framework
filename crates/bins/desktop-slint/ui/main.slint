@@ -456,7 +456,7 @@ export component DesktopWindow inherits Window {
                                 spacing: 8px;
                                 Button {
                                     text: "Reject";
-                                    enabled: !root.busy && root.approval-reason-input.trim().length > 0;
+                                    enabled: !root.busy && root.approval-reason-input != "";
                                     clicked => { root.approval-decision-requested("RejectTask", root.approval-reason-input); }
                                 }
                                 Button {
