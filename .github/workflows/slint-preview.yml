@@ -55,8 +55,12 @@ jobs:
       - name: Audit advisories, licenses, bans and sources
         run: cargo deny check advisories bans licenses sources
       - name: Build Slint Desktop and Admin
+        env:
+          ONYX_API_ORIGIN: "https://api.example.invalid"
         run: cargo build --locked --release --target ${{ matrix.target }} -p desktop-slint -p admin-slint
       - name: Test Slint Desktop and Admin
+        env:
+          ONYX_API_ORIGIN: "https://api.example.invalid"
         run: cargo test --locked --release --target ${{ matrix.target }} -p desktop-slint -p admin-slint
       - name: Create unsigned preview manifest and checksums
         shell: bash
