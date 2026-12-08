@@ -11,6 +11,11 @@ for retired in crates/bins/desktop-shell crates/bins/admin-shell; do
   fi
 done
 
+if [[ -e deploy/docker/desktop-shell.Dockerfile ]]; then
+  echo "::error::Retired Tauri desktop Dockerfile still exists."
+  exit 1
+fi
+
 tauri_config="$(find crates/bins \( -name tauri.conf.json -o -name Tauri.toml \) -print -quit)"
 if [[ -n "$tauri_config" ]]; then
   echo "::error::Tauri application configuration remains: $tauri_config"
