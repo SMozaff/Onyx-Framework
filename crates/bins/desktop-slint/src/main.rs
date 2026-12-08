@@ -70,6 +70,7 @@ fn start_startup(
         ui.set_startup_error("".into());
     }
 
+    let monitor_handle = handle.clone();
     handle.spawn(async move {
         match SlintComposition::open().await {
             Ok(composition) => {
@@ -79,7 +80,7 @@ fn start_startup(
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(composition);
 
                 start_notification_monitor(
-                    handle.clone(),
+                    monitor_handle,
                     Arc::clone(&state),
                     weak.clone(),
                     Arc::clone(&notification_monitor_started),
@@ -1909,7 +1910,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_messaging_parent_supergroup_id("".into());
                     ui.set_messaging_conversation_id("".into());
                     ui.set_messaging_member_user_id("".into());
-                    ui.set_messaging_member_is_parent(false);
                     ui.set_messaging_message_text("".into());
                     ui.set_messaging_message_id("".into());
                     ui.set_messaging_message_secondary("".into());
