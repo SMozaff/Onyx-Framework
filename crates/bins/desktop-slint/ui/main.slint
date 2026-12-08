@@ -506,68 +506,6 @@ export component DesktopWindow inherits Window {
                 Text { text: root.status; color: #59657A; wrap: word-wrap; }
             }
 
-            if root.active-page != "Overview" && root.active-page != "Settings" && root.active-page != "Approvals": VerticalBox {
-                padding: 28px;
-                spacing: 18px;
-                Text { text: "Workspace"; color: #F2F5FC; font-size: 26px; }
-                Text { text: root.active-page; color: #39D9FF; font-size: 18px; }
-                Text {
-                    text: "The native Desktop shell is active. This module's operational screen is being implemented in its assigned migration stage.";
-                    color: #E0E5F5;
-                    wrap: word-wrap;
-                }
-                Text { text: root.status; color: #59657A; wrap: word-wrap; }
-            }
-
-            if root.active-page == "Settings": VerticalBox {
-                padding: 28px;
-                spacing: 18px;
-
-                Text {
-                    text: "Settings";
-                    color: #F2F5FC;
-                    font-size: 26px;
-                }
-                Rectangle {
-                    background: #020728;
-                    border-color: #1747FF;
-                    border-width: 1px;
-                    border-radius: 8px;
-                    VerticalBox {
-                        padding: 18px;
-                        spacing: 10px;
-                        Text { text: "Account"; color: #F2F5FC; font-size: 18px; }
-                        Text { text: "Signed in as " + root.display-name; color: #E0E5F5; }
-                        Text { text: root.organization-label; color: #AAB5CC; }
-                        Text {
-                            text: "ONYX uses its managed cloud service for authentication and data.";
-                            color: #AAB5CC;
-                            wrap: word-wrap;
-                        }
-                        Button {
-                            text: root.busy ? "Signing out…" : "Log out";
-                            enabled: !root.busy;
-                            clicked => { root.logout-requested(); }
-                        }
-                    }
-                }
-
-                Rectangle {
-                    background: #020728;
-                    border-color: #1747FF;
-                    border-width: 1px;
-                    border-radius: 8px;
-                    VerticalBox {
-                        padding: 18px;
-                        spacing: 10px;
-                        Text { text: "Notification channels"; color: #F2F5FC; font-size: 18px; }
-                        Button { text: "Email — Future module, not yet active"; enabled: false; }
-                        Button { text: "SMS — Future module, not yet active"; enabled: false; }
-                    }
-                }
-                Text { text: root.status; color: #59657A; wrap: word-wrap; }
-            }
-
 
 
 
@@ -862,7 +800,7 @@ export component DesktopWindow inherits Window {
                 Text { text: root.status; color: #59657A; wrap: word-wrap; }
             }
 
-            if root.active-page != "Overview" && root.active-page != "Settings" && root.active-page != "Missions" && root.active-page != "Tasks": VerticalBox {
+            if root.active-page != "Overview" && root.active-page != "Settings" && root.active-page != "Missions" && root.active-page != "Tasks" && root.active-page != "Approvals" && root.active-page != "Messaging" && root.active-page != "Files" && root.active-page != "Notifications": VerticalBox {
                 padding: 28px; spacing: 18px;
                 Text { text: "Workspace"; color: #F2F5FC; font-size: 26px; }
                 Text { text: root.active-page; color: #39D9FF; font-size: 18px; }
