@@ -69,9 +69,7 @@ fn start_startup(
     handle.spawn(async move {
         match SlintComposition::open().await {
             Ok(composition) => {
-                let summary = composition
-                    .current_summary()
-                    .await;
+                let summary = composition.current_summary().await;
                 *state
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(composition);
@@ -814,7 +812,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let weak = mission_create_weak.clone();
         mission_create_handle.spawn(async move {
             let result = async {
-                let summary = composition.current_summary().await
+                let summary = composition
+                    .current_summary()
+                    .await
                     .ok_or_else(|| "an authenticated session is required".to_string())?;
                 let payload = serde_json::json!({
                     "CreateMission": {
@@ -841,7 +841,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let loaded = adapter.execute_query("GetMission", id).await
                     .and_then(decode_loaded_aggregate)?;
                 Ok::<_, String>((desktop_views::object_id_wire(id)?, loaded))
-            }.await;
+            }
+            .await;
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = weak.upgrade() {
                     ui.set_busy(false);
@@ -1145,7 +1146,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 } else {
                     "Rejecting task…"
                 }
-                .into()
+                .into(),
             );
         }
         let weak = approval_decision_weak.clone();
@@ -1187,7 +1188,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             );
                         }
                         Err(error) => {
-                            ui.set_approval_detail_message(format!("Could not record decision: {error}").into());
+                            ui.set_approval_detail_message(
+                                format!("Could not record decision: {error}").into(),
+                            );
                         }
                     }
                 }
@@ -1234,7 +1237,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Ok(id) => id,
             Err(error) => {
                 if let Some(ui) = notification_ack_weak.upgrade() {
-                    ui.set_notification_message(format!("Invalid notification ID: {error}").into());
+                    ui.set_notification_message(
+                    format!("Invalid notification ID: {error}").into(),
+                );
                 }
                 return;
             }
@@ -1266,7 +1271,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .ok_or_else(|| "notification inbox has an invalid shape".to_string())?;
                 let notification = notifications
                     .iter()
-                    .find(|item| item.get("id").and_then(|id| serde_json::from_value::<ObjectId>(id.clone()).ok()) == Some(target_id))
+                    .find(|item| {
+                        item.get("id")
+                            .and_then(|id| serde_json::from_value::<ObjectId>(id.clone()).ok())
+                            == Some(target_id)
+                    })
                     .ok_or_else(|| "notification is not present in the active user's inbox".to_string())?;
                 let version = notification
                     .get("version")
@@ -1285,7 +1294,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     version,
                     serde_json::json!("Acknowledge"),
                 );
-                envelope.expected_lifecycle_epoch = platform_kernel::LifecycleEpoch(lifecycle_epoch);
+                envelope.expected_lifecycle_epoch =
+                    platform_kernel::LifecycleEpoch(lifecycle_epoch);
                 adapter.execute_command(envelope).await?;
                 adapter.execute_query("ListNotifications", summary.user_id).await
             }
@@ -1503,6 +1513,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_approval_detail_description("".into());
                     ui.set_approval_detail_visible(false);
                     ui.set_approval_detail_message("Sign in to review a task.".into());
+                    ui.set_notification_inbox_text("Sign in to load notifications.".into());
+                    ui.set_notification_id_input("".into());
+                    ui.set_notification_message("Sign in to load notifications.".into());
+                    ui.set_file_content_hash_input("".into());
+                    ui.set_file_message("Sign in to transfer files.".into());
+                    ui.set_messaging_conversation_type("Channel".into());
+                    ui.set_messaging_parent_supergroup_id("".into());
+                    ui.set_messaging_conversation_id("".into());
+                    ui.set_messaging_member_user_id("".into());
+                    ui.set_messaging_member_is_parent(false);
+                    ui.set_messaging_message_text("".into());
+                    ui.set_messaging_message_id("".into());
+                    ui.set_messaging_message_secondary("".into());
+                    ui.set_messaging_recipient_user_id("".into());
+                    ui.set_messaging_connection_request_id("".into());
+                    ui.set_messaging_action_result("Sign in to use Messaging and Connections.".into());
                     ui.set_status("Signed out.".into());
                 }
             });
