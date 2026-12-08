@@ -220,6 +220,7 @@ impl DesktopCommandQueryAdapter {
             .await
             .map_err(|error| error.to_string())?
             .ok_or_else(|| format!("no stored content for hash {content_hash}"))?;
+        ensure_file_size(content.len() as u64)?;
         let destination = destination_path.as_ref();
         if tokio::fs::try_exists(destination)
             .await
