@@ -42,7 +42,7 @@ This is an implementation status record, not a runtime parity certificate or rel
 
 ### S16 — Messaging and Connections
 
-- ID-based conversation creation/lookup, member addition, message posting/lookup/edit/redact/reactions, and connection request send/lookup/accept/decline/revoke are wired through the registered query/command adapter.
+- ID-based conversation creation/lookup, member addition, message posting/lookup/edit/redact/reactions, and connection request send/lookup/accept/decline/revoke are wired through the registered query/command adapter. SubTeam creation and member addition verify parent Supergroup type and membership from the local parent aggregate; the UI cannot assert the membership boolean.
 - The UI explicitly states that no collection/list query exists; it does not invent conversation lists or a scrolling message thread.
 - A local two-client isolation/reconnect harness baseline now creates independent AppState instances, SQLite pools, replica/device identities and blob directories, and verifies that one client's local aggregate does not leak into the other after reconnect. Cross-client visibility after event delivery/re-query remains unverified because the local fixture has no Worker pull/sync server.
 
