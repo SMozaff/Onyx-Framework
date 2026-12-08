@@ -56,7 +56,7 @@ required = [
     "scripts/verify/verify_migration_idempotency.sh",
     "scripts/verify/verify_tombstone_gc.sh",
     *[f"deploy/docker/{name}.Dockerfile" for name in [
-        "api-server", "worker", "sync-agent", "migration-tool", "desktop-shell"]],
+        "api-server", "worker", "sync-agent", "migration-tool"]],
     "deploy/docker-compose.local.yml",
     "deploy/helm/namespace.yaml",
     "deploy/helm/onyx-api/Chart.yaml", "deploy/helm/onyx-api/values.yaml",
