@@ -653,7 +653,9 @@ async fn run_messaging_action(
                     .execute_query("GetConversation", parent_id)
                     .await
                     .and_then(decode_loaded_aggregate)?
-                    .ok_or_else(|| "parent Supergroup is not available in the local replica".to_string())?;
+                    .ok_or_else(|| {
+                        "parent Supergroup is not available in the local replica".to_string()
+                    })?;
                 ensure_parent_supergroup_membership(&parent.aggregate, user_id)?;
                 true
             } else {

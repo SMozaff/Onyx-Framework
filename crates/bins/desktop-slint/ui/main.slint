@@ -491,8 +491,9 @@ export component DesktopWindow inherits Window {
                                     clicked => { root.approval-decision-requested("ApproveTask", root.approval-reason-input); }
                                 }
                             }
-                        } else {
-                            Text { text: "This task is not awaiting approval."; color: #AAB5CC; }
+                        }
+                        if root.approval-detail-status != "Submitted": Text {
+                            text: "This task is not awaiting approval."; color: #AAB5CC;
                         }
                         Button {
                             text: "Refresh";

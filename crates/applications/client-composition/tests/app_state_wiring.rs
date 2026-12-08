@@ -1124,8 +1124,7 @@ async fn two_client_harness_keeps_local_messaging_state_isolated_across_reconnec
         .dispatch(post_b)
         .await
         .expect("client B should post a message through its local composition");
-    let message_b_id: ObjectId =
-        serde_json::from_value(posted_b["message_id"].clone()).unwrap();
+    let message_b_id: ObjectId = serde_json::from_value(posted_b["message_id"].clone()).unwrap();
 
     drop(state_b);
     let mut reconnect_config = test_config();

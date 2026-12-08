@@ -101,13 +101,24 @@ async fn write_download_without_overwrite(
             .create_new(true)
             .open(&temporary)
             .await
-            .map_err(|error| format!("creating temporary download {}: {error}", temporary.display()))?;
-        file.write_all(content)
-            .await
-            .map_err(|error| format!("writing temporary download {}: {error}", temporary.display()))?;
-        file.sync_all()
-            .await
-            .map_err(|error| format!("syncing temporary download {}: {error}", temporary.display()))?;
+            .map_err(|error| {
+                format!(
+                    "creating temporary download {}: {error}",
+                    temporary.display()
+                )
+            })?;
+        file.write_all(content).await.map_err(|error| {
+            format!(
+                "writing temporary download {}: {error}",
+                temporary.display()
+            )
+        })?;
+        file.sync_all().await.map_err(|error| {
+            format!(
+                "syncing temporary download {}: {error}",
+                temporary.display()
+            )
+        })?;
         Ok::<(), String>(())
     }
     .await;
@@ -359,7 +370,11 @@ mod tests {
 
     #[test]
     fn download_hash_is_verified_before_writing() {
-        assert!(ensure_content_hash_matches(b"abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad").is_ok());
+        assert!(ensure_content_hash_matches(
+            b"abc",
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        )
+        .is_ok());
         assert!(ensure_content_hash_matches(b"abc", "00").is_err());
     }
 
