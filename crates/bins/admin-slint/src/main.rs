@@ -1,5 +1,6 @@
 //! ONYX Admin native UI (Slint). Phase 1: sign-in with memory-only tokens.
 
+mod api;
 mod auth;
 mod i18n;
 mod i18n_catalog;
