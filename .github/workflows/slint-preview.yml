@@ -46,6 +46,14 @@ jobs:
         run: cargo metadata --locked --format-version 1
       - name: Verify Rust formatting
         run: cargo fmt --all -- --check
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+      - name: Audit Rust advisories
+        run: cargo audit
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --locked
+      - name: Audit advisories, licenses, bans and sources
+        run: cargo deny check advisories bans licenses sources
       - name: Build Slint Desktop and Admin
         run: cargo build --locked --release --target ${{ matrix.target }} -p desktop-slint -p admin-slint
       - name: Test Slint Desktop and Admin
