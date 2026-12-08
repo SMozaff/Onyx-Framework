@@ -118,7 +118,6 @@ fn start_startup(
     });
 }
 
-
 fn start_notification_monitor(
     handle: tokio::runtime::Handle,
     state: SharedComposition,
