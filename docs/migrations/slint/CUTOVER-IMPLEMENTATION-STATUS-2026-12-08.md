@@ -26,7 +26,8 @@ This is an implementation status record, not a runtime parity certificate or rel
 ### S14 — Notifications
 
 - In-app inbox uses the registered `ListNotifications` query scoped to the active session user.
-- Explicit refresh is available.
+- Organization-filtered event-bus notifications are treated only as invalidation hints; the inbox is re-queried from the authoritative local replica after matching notification events.
+- Explicit refresh is also available.
 - `Acknowledge` re-reads the inbox, obtains the current version and lifecycle epoch, dispatches through the session-bound adapter, and refreshes the inbox.
 - OS-native notifications are intentionally not implemented.
 
