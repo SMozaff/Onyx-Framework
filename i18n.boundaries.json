@@ -5,56 +5,54 @@
   "surfaces": [
     {
       "id": "web-ui",
-      "paths": ["web-ui"],
+      "paths": [
+        "web-ui"
+      ],
       "stack": "React 18 web frontend",
       "status": "unmanaged",
       "notes": "Localization provider and switcher are present, but general user-facing strings have not been migrated."
     },
     {
       "id": "mobile-pwa",
-      "paths": ["mobile-pwa"],
+      "paths": [
+        "mobile-pwa"
+      ],
       "stack": "React observer PWA frontend",
       "status": "unmanaged",
       "notes": "Localization provider is mounted and the switcher is now reachable, but general user-facing strings have not been migrated."
     },
     {
-      "id": "desktop-shell-ui",
-      "paths": ["crates/bins/desktop-shell/ui"],
-      "stack": "React staff desktop frontend in Tauri",
+      "id": "desktop-slint-native",
+      "paths": [
+        "crates/bins/desktop-slint"
+      ],
+      "stack": "Rust/Slint native Desktop application",
       "status": "unmanaged",
-      "notes": "Localization provider is mounted and the switcher is now reachable, but general user-facing strings have not been migrated."
+      "notes": "Desktop Slint strings are not yet fully integrated with the canonical EN/FA catalog; localization and runtime review remain open."
     },
     {
-      "id": "admin-shell-ui",
-      "paths": ["crates/bins/admin-shell/ui"],
-      "stack": "React admin frontend in Tauri",
+      "id": "admin-slint-native",
+      "paths": [
+        "crates/bins/admin-slint"
+      ],
+      "stack": "Rust/Slint native Admin application",
       "status": "unmanaged",
-      "notes": "Localization provider is mounted and the switcher is now reachable, but general user-facing strings have not been migrated."
+      "notes": "Admin Slint consumes the generated Rust catalog from shared/i18n; human translation and runtime review remain separate evidence items."
     },
     {
       "id": "mobile-android",
-      "paths": ["mobile-android/app/src/main"],
+      "paths": [
+        "mobile-android/app/src/main"
+      ],
       "stack": "Kotlin/Jetpack Compose operational client",
       "status": "unmanaged",
       "notes": "Android catalog generation belongs to Phase 2. This directory was not modified in Phase 1."
     },
     {
-      "id": "desktop-shell-native",
-      "paths": ["crates/bins/desktop-shell/src"],
-      "stack": "Rust/Tauri staff desktop host and IPC boundary",
-      "status": "unmanaged",
-      "notes": "Rust localization and ShellError consumer work belong to Phase 8. This directory was not modified in Phase 1."
-    },
-    {
-      "id": "admin-shell-native",
-      "paths": ["crates/bins/admin-shell/src"],
-      "stack": "Rust/Tauri admin host",
-      "status": "unmanaged",
-      "notes": "Rust localization work belongs to a later phase. This directory was not modified in Phase 1."
-    },
-    {
       "id": "api-server-presentation",
-      "paths": ["crates/bins/api-server/src/routes"],
+      "paths": [
+        "crates/bins/api-server/src/routes"
+      ],
       "stack": "Rust HTTP presentation boundary",
       "status": "unmanaged",
       "notes": "The OpenAPI error wire contract is frozen. Presentation mapping belongs to a later phase."
@@ -81,7 +79,9 @@
     },
     {
       "id": "migration-tool-cli",
-      "paths": ["crates/bins/migration-tool/src"],
+      "paths": [
+        "crates/bins/migration-tool/src"
+      ],
       "stack": "Rust operator CLI",
       "status": "unmanaged",
       "notes": "CLI-output scope belongs to Phase 6. This directory was not modified in Phase 1."

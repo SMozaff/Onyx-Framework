@@ -6,7 +6,7 @@ Status: postponed. Not a priority. Do not start without owner approval.
 
 - **Scope:** web-ui has no Files page. Add one.
 - **Route:** Internet only (100 MB per attempt). LAN and emergency P2P shown as disabled items, same as desktop.
-- **Reference:** desktop `crates/bins/desktop-shell/ui/src/pages/Files.tsx` and `components/TransferRoutes.tsx`. Reuse the same i18n keys (`files.route*`).
+- **Reference:** Desktop Slint `crates/bins/desktop-slint/ui/main.slint` and `crates/bins/desktop-slint/src/adapter.rs`. Reuse the same i18n keys (`files.route*`).
 - **Steps when resumed:**
   1. Add the route and page under web-ui routing.
   2. Wire upload and download to the same Internet API the desktop uses (see `docs/product/file-transfer.md`).

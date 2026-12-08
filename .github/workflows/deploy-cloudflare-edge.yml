@@ -45,6 +45,10 @@ jobs:
           test -n "${CLOUDFLARE_API_TOKEN}" || { echo "Missing CLOUDFLARE_API_TOKEN"; exit 1; }
           test -n "${ONYX_CORS_ORIGINS}" || { echo "::error::ONYX_CORS_ORIGINS is empty."; exit 1; }
           if [[ "${ONYX_CORS_ORIGINS}" == *"*"* ]]; then echo "::error::Wildcard CORS origins are forbidden for production."; exit 1; fi
+          if [[ "${ONYX_CORS_ORIGINS}" == *"tauri://localhost"* || "${ONYX_CORS_ORIGINS}" == *"http://tauri.localhost"* ]]; then
+            echo "::error::Retired Tauri origins remain in the ONYX_CORS_ORIGINS secret; remove them before deployment."
+            exit 1
+          fi
 
       - name: Setup Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7

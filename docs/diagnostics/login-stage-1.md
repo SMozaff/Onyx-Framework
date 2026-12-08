@@ -92,3 +92,6 @@ Unresolved items:
 3. No live login attempt was made; secret values were not read, displayed, or tested.
 4. A request ID may not cross the browser's failed-preflight boundary; server-side origin/time evidence is required in that case.
 5. The current Worker login contract deliberately does not expose whether a user exists or whether the account/organization is inactive. Keep this privacy-preserving behavior.
+
+
+> **Current-source notice (2026-12-08):** This diagnostic stage was written against the retired Tauri/React Admin shell. That shell is removed on PR #557's Slint cutover branch. For current Admin login behavior, inspect `crates/bins/admin-slint/src/auth.rs`, `crates/bins/admin-slint/src/main.rs`, and the current Worker authentication routes. The historical React file paths below are evidence for the old implementation only; do not use them as current build inputs.

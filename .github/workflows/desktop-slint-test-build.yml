@@ -1,5 +1,5 @@
 # TEST BUILD / NOT FOR PRODUCTION.
-# Builds an installable Debian 13 x86_64 package of the desktop-slint feasibility host
+# Builds an installable Debian 13 x86_64 test package of the native desktop-slint application
 # and verifies install, launch, exit and uninstall in a clean Debian 13 container.
 # Manual only. Publishes an Actions artifact, never a GitHub release.
 name: Desktop Slint TEST BUILD (Debian 13)
@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       api_origin:
-        description: "API origin compiled into the test build (https only)"
+        description: "Non-production API origin compiled into the test build (https only)"
         required: true
-        default: "https://onyx-framework.soheil-mozaffari.workers.dev"
+        default: "https://api.example.invalid"
         type: string
 
 permissions:
@@ -35,6 +35,10 @@ jobs:
             echo "::error::api_origin must be an https origin without a path."
             exit 1
           fi
+          if [[ "${API_ORIGIN,,}" == "https://onyx-framework.soheil-mozaffari.workers.dev" ]]; then
+            echo "::error::Production Worker origin is not allowed for a test build."
+            exit 1
+          fi
           echo "Test build API origin: $API_ORIGIN"
 
       - name: Install build prerequisites
@@ -43,7 +47,7 @@ jobs:
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends \
             ca-certificates curl git build-essential pkg-config dpkg-dev \
-            libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libgtk-3-dev libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-dev \
             libwayland-dev libxcb1-dev libxcb-xfixes0-dev libxcb-shape0-dev
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -55,6 +59,7 @@ jobs:
       - name: Build release binary (test label and API origin)
         env:
           ONYX_TEST_BUILD_LABEL: "TEST BUILD / NOT FOR PRODUCTION"
+          ONYX_API_ORIGIN: ${{ inputs.api_origin }}
         run: cargo build -p desktop-slint --release --locked
 
       - name: Build test package
@@ -91,7 +96,7 @@ jobs:
           cat > INSTALL.md <<'DOC'
           # ONYX Desktop Slint: TEST BUILD / NOT FOR PRODUCTION
 
-          Feasibility host only. Not a production release and not a replacement for the Tauri desktop app.
+          Native Slint preview only. Not a production release.
 
           ## Verify the download
               sha256sum -c SHA256SUMS

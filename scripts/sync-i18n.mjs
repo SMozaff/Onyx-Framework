@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Syncs shared/i18n/{en,fa}.json (+ React runtime) into every web frontend:
- *   web-ui, mobile-pwa, desktop-shell/ui, admin-shell/ui
+ * Syncs shared/i18n/{en,fa}.json into the remaining web frontends:
+ *   web-ui and mobile-pwa
  *
  * Generates src/i18n/dictionaries.generated.ts from the canonical catalogs and
  * locale registry so no tsconfig change (resolveJsonModule) is needed anywhere.
@@ -352,8 +352,6 @@ validateTerminology(readJsonDocument("shared/i18n/metadata/terminology.json"));
 const translationCallSurfaces = [
   "web-ui/src",
   "mobile-pwa/src",
-  "crates/bins/desktop-shell/ui/src",
-  "crates/bins/admin-shell/ui/src",
 ];
 const translatableSourceExtensions = new Set([".ts", ".tsx"]);
 const excludedSourceDirectories = new Set([
@@ -647,8 +645,6 @@ console.log(
 const targets = [
   "web-ui/src/i18n",
   "mobile-pwa/src/i18n",
-  "crates/bins/desktop-shell/ui/src/i18n",
-  "crates/bins/admin-shell/ui/src/i18n",
 ];
 
 const staticFiles = ["I18nContext.tsx", "LanguageSwitcher.tsx", "formatting.ts", "plural.ts", "rtl.css"];

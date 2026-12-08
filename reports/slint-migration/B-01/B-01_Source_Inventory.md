@@ -31,3 +31,5 @@ The supplied paths `src/client/{mod.rs,login.rs,users.rs,profiles.rs,policy.rs,o
 ## Execution limits
 
 Source inspection and GitHub Actions records only. No local checkout, production calls, or mutation tests. The local environment had Node 22/npm 10 and lacked Rust/Cargo; Worker workflow specifies Node 24 and repository Rust toolchain is 1.97.1. See the final report for CI evidence and blockers.
+
+> **Historical notice (2026-12-08):** This source inventory records the pre-cutover Tauri/React Admin and Desktop clients. Those shell trees have been removed on PR #557's implementation branch. The current native clients are `crates/bins/admin-slint/` and `crates/bins/desktop-slint/`; do not treat the old file paths below as active source inputs.

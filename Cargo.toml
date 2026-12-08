@@ -32,9 +32,7 @@ members = [
     "crates/bins/worker",
     "crates/bins/migration-tool",
     "crates/bins/sync-agent",
-    "crates/bins/desktop-shell",
     "crates/bins/desktop-slint",
-    "crates/bins/admin-shell",
     "crates/bins/admin-slint",
     "crates/mobile-core",
     "crates/mobile-android-jni",
@@ -113,8 +111,6 @@ security-adapter = { path = "crates/infrastructure/security-adapter" }
 background-jobs = { path = "crates/infrastructure/background-jobs" }
 
 api-server = { path = "crates/bins/api-server" }
-desktop-shell = { path = "crates/bins/desktop-shell" }
-admin-shell = { path = "crates/bins/admin-shell" }
 mobile-core = { path = "crates/mobile-core" }
 persistence-common = { path = "crates/infrastructure/persistence-common" }
 persistence-postgres = { path = "crates/infrastructure/persistence-postgres" }

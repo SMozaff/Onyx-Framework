@@ -25,8 +25,6 @@ const reportPath = reportArg ? join(root, reportArg.slice("--report=".length)) :
 const surfaces = [
   "web-ui/src",
   "mobile-pwa/src",
-  "crates/bins/desktop-shell/ui/src",
-  "crates/bins/admin-shell/ui/src",
 ];
 
 const sourceExtensions = new Set([".ts", ".tsx"]);

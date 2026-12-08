@@ -1,3 +1,5 @@
+> **Historical notice (2026-12-08):** This prompt belongs to the pre-cutover feasibility spike. The Tauri Admin/Desktop trees named below have since been removed on PR #557's implementation branch. Do not execute this prompt as a current implementation brief.
+
 # Agent prompt: Slint feasibility spikes
 
 Use this prompt to hand the spikes to an agent. It depends on the documents listed at the end.

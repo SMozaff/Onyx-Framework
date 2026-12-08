@@ -6,7 +6,6 @@ on:
     branches: [main]
     paths:
       - 'deploy/cloudflare/edge-gateway/**'
-      - 'crates/bins/admin-shell/ui/src/pages/Login.tsx'
       - 'crates/bins/api-server/src/routes/auth.rs'
       - 'crates/bins/api-server/src/routes/mod.rs'
       - '.github/workflows/allfather-auth-smoke.yml'

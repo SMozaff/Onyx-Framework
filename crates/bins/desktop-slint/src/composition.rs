@@ -33,12 +33,19 @@ use crate::device;
 use lan_discovery::LanDiscovery;
 use relay_websocket_adapter::TungsteniteRelaySocketFactory;
 
-/// The same canonical API origin used by the current desktop-shell login flow.
-/// Build-time override via `ONYX_API_ORIGIN`. Unset builds use the production origin.
+/// The canonical API origin used by the native Slint Desktop login flow.
+/// Build-time fallback via `option_env!`; a runtime `ONYX_API_ORIGIN` value takes precedence.
 pub const ONYX_API_ORIGIN: &str = match option_env!("ONYX_API_ORIGIN") {
     Some(origin) => origin,
     None => "https://onyx-framework.soheil-mozaffari.workers.dev",
 };
+
+pub fn configured_api_origin() -> String {
+    std::env::var("ONYX_API_ORIGIN")
+        .ok()
+        .filter(|origin| !origin.trim().is_empty())
+        .unwrap_or_else(|| ONYX_API_ORIGIN.to_string())
+}
 
 /// Stable login failures for the UI. The Worker remains the authority; these
 /// are only the host's display categories, never a substitute for server policy.
@@ -134,8 +141,8 @@ impl SlintComposition {
     /// service and relay. Must be awaited inside the Tokio runtime.
     pub async fn open() -> Result<Arc<Self>, String> {
         let data_dir = device::data_dir()?;
-        // Separate keyring service from the Tauri shell so both can be installed on
-        // one device without overwriting each other's session (decision-log).
+        // Keep the Slint-specific keyring namespace stable across upgrades so
+        // existing Slint sessions are not orphaned by a storage-key rename.
         let storage: Arc<dyn SecureStorage> = Arc::new(
             KeyringSecureStorage::for_service("com.onyx.platform.slint")
                 .map_err(|e| format!("credential store: {e}"))?,
@@ -143,7 +150,7 @@ impl SlintComposition {
         Self::open_with(OpenOptions {
             data_dir,
             storage,
-            api_origin: ONYX_API_ORIGIN.to_string(),
+            api_origin: configured_api_origin(),
         })
         .await
     }
@@ -361,7 +368,7 @@ impl SlintComposition {
     }
 
     /// Stable per-install device identifier in the ObjectId wire shape used by
-    /// command actors and the existing desktop-shell contract.
+    /// command actors and the shared platform contract.
     pub fn device_id(&self) -> platform_kernel::ObjectId {
         platform_kernel::ObjectId(self.replica.0)
     }
@@ -710,7 +717,7 @@ mod desktop_login_tests {
             Some("tester")
         );
 
-        // The Slint adapter delegates to the same QueryRegistry as desktop-shell.
+        // The Slint adapter delegates to the shared client-composition QueryRegistry.
         let adapter = crate::adapter::DesktopCommandQueryAdapter::new(Arc::clone(&composition));
         let missing = adapter
             .execute_query("GetMission", ObjectId::new_random())

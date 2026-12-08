@@ -1,3 +1,5 @@
+> **Historical notice (2026-12-08):** This spike handover was written before the Slint cutover. The Tauri Admin/Desktop trees named below have since been removed on PR #557's implementation branch. Do not treat the old path restrictions or Tauri coexistence notes as current instructions; use the current migration record and cutover status instead.
+
 # Slint feasibility spikes: handover
 
 **Status:** Ready for an agent. Owner: D13 (Verification & CI). Source: `ONYX_Slint_Migration_BOUND_Plan_Revised.md`, brief B-13 and section 1.2.

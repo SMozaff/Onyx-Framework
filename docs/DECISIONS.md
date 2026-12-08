@@ -2882,3 +2882,10 @@ pull); `p2p/P2pChannel.kt` (deferred handshake);
 - The native Rust/Axum API is a separate backend implementation, not a proxy behind the Worker. Route, storage, auth, and deployment parity must be proven separately; see [Backend Architecture](BACKEND_ARCHITECTURE.md) and [the Worker API contract](production/api-contract.md).
 
 This current ruling supersedes the older wording in this section that named Supabase Cloud authentication and OAuth return handling as current behavior. Historical OAuth records remain for audit purposes only.
+
+
+## 2026-12-08 — Slint-only Desktop/Admin cutover
+
+The historical `desktop-shell — Complete` entry above records the former Tauri host and is retained as historical decision evidence. The owner has since authorized retiring both Tauri desktop shells. PR #557 removes `crates/bins/desktop-shell/` and `crates/bins/admin-shell/` from its branch and uses `crates/bins/desktop-slint/` and `crates/bins/admin-slint/` as the native Desktop/Admin applications. The Cloudflare Worker, D1, sync relay, native Axum API and Supabase service integrations are not Tauri shells and remain in scope.
+
+The approved cutover defaults and current implementation/evidence boundaries are recorded in `docs/migrations/slint/CUTOVER-IMPLEMENTATION-STATUS-2026-12-08.md`. This branch-level source transition is not a production deployment or runtime parity certification.

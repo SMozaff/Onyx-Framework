@@ -154,3 +154,19 @@ The old source path `crates/bins/desktop-slint/src/session_service.rs` cited in 
 ## Dated governance amendment — 2026-12-07
 
 Gate 0b was closed by project-owner direction with open technical exceptions. This does **not** freeze this document or approve the current contract text. All contract gaps and evidence requirements in this document remain open until individually reconciled and accepted. Contract Freeze v1 remains **DRAFT / NOT FROZEN**. See [the owner-directed Gate 0b disposition](../migrations/slint/GATE-0B-CLOSURE-2026-12-07.md).
+
+
+## Dated amendment — 2026-12-08 (owner-authorized Tauri removal; still DRAFT)
+
+**Implementation baseline:** PR #557 branch `feat/desktop-s13-approvals-and-cutover-decisions`. This is a branch-level source update, not a merged-main or runtime certification.
+
+- The legacy `crates/bins/desktop-shell/` and `crates/bins/admin-shell/` trees have been removed from this branch.
+- The root Rust workspace and active CI/release workflows are being reconciled to use `desktop-slint` and `admin-slint` only. No Tauri dependency or React desktop/admin package is intended to remain in the active build graph.
+- Desktop Slint uses the shared `desktop-session` authority and the stable keyring service namespace `com.onyx.platform.slint`. That namespace is deliberately retained; renaming it could orphan existing Slint session records.
+- Admin Slint retains its memory-only token policy. No new persistence behavior is inferred.
+- S13–S16 host/UI increments and an unsigned preview-artifact workflow are present on the branch. D-09 currently has a local two-client isolation/reconnect baseline; cross-client event delivery and synchronized visibility remain unverified.
+- D-07, FILE-LOCAL-01, D-09, D-08 and S17 recommended defaults were approved for implementation. This does not resolve unrelated C-01/C-02/C-03/C-06/C-09/C-11 gaps or certify runtime parity.
+
+The previous evidence requirement for **Tauri/Slint coexistence** is superseded by the owner's 2026-12-08 direction to remove Tauri. It is replaced by a requirement to verify the Slint-only session/data-directory/keyring behavior and ensure the stable Slint keyring namespace is preserved.
+
+**Not claimed:** no Windows/macOS/Linux GUI runtime certification, OS-keyring round-trip evidence, Persian/IME/RTL/accessibility certification, macOS package, stable signed installer, or production deployment is claimed. Contract Freeze v1 remains **DRAFT / NOT FROZEN**; Gate 0b remains closed by owner direction with open technical exceptions, not technically passed.

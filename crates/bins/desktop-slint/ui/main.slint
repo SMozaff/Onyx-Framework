@@ -1,4 +1,4 @@
-import { Button, HorizontalBox, LineEdit, TextEdit, VerticalBox } from "std-widgets.slint";
+import { Button, ComboBox, HorizontalBox, LineEdit, TextEdit, VerticalBox } from "std-widgets.slint";
 
 export component DesktopWindow inherits Window {
     in-out property <string> organization: "";
@@ -46,6 +46,34 @@ export component DesktopWindow inherits Window {
     in-out property <string> task-detail-authority: "";
     in-out property <string> task-detail-message: "Load a task by its 16-byte ID.";
     in-out property <bool> task-detail-visible: false;
+    in-out property <string> notification-inbox-text: "Refresh to load notifications.";
+    in-out property <string> notification-id-input: "";
+    in-out property <string> notification-message: "Notifications use the active session inbox.";
+    in-out property <string> file-content-hash-input: "";
+    in-out property <string> file-message: "Choose a file to upload or provide a content hash to download.";
+    in-out property <string> file-asset-id-input: "";
+    in-out property <string> file-access-user-id-input: "";
+    in-out property <string> file-access-reason-input: "";
+    in-out property <string> file-asset-detail-text: "Load a file asset by its ID to inspect versions and manage access.";
+    in-out property <string> file-destination-label: "A native save dialog will choose the destination.";
+    in-out property <string> messaging-conversation-type: "Channel";
+    in-out property <string> messaging-parent-supergroup-id: "";
+    in-out property <string> messaging-conversation-id: "";
+    in-out property <string> messaging-member-user-id: "";
+    in-out property <string> messaging-message-text: "";
+    in-out property <string> messaging-message-id: "";
+    in-out property <string> messaging-message-secondary: "";
+    in-out property <string> messaging-recipient-user-id: "";
+    in-out property <string> messaging-connection-request-id: "";
+    in-out property <string> messaging-action-result: "Messaging and Connections use ID-based lookups; collection listing is not registered.";
+    in-out property <string> approval-id-input: "";
+    in-out property <string> approval-reason-input: "";
+    in-out property <string> approval-detail-title: "";
+    in-out property <string> approval-detail-status: "";
+    in-out property <string> approval-detail-description: "";
+    in-out property <string> approval-detail-version: "";
+    in-out property <string> approval-detail-message: "Load a submitted task by its 16-byte ID.";
+    in-out property <bool> approval-detail-visible: false;
 
 
     callback login-requested(string, string, string);
@@ -57,6 +85,14 @@ export component DesktopWindow inherits Window {
     callback task-lookup-requested(string);
     callback task-create-requested(string, string, string);
     callback task-mark-ready-requested();
+    callback notification-refresh-requested();
+    callback notification-acknowledge-requested(string);
+    callback file-upload-picker-requested();
+    callback file-download-picker-requested(string, string);
+    callback file-action-requested(string, string, string);
+    callback messaging-action-requested(string, string, string, string);
+    callback approval-lookup-requested(string);
+    callback approval-decision-requested(string, string);
 
     // Operational screens send canonical JSON envelopes through the Rust host.
     // adapter-response is JSON containing request_id, ok, and result/error.
@@ -397,27 +433,169 @@ export component DesktopWindow inherits Window {
                 }
             }
 
-            if root.active-page != "Overview" && root.active-page != "Settings": VerticalBox {
+
+            if root.active-page == "Approvals": VerticalBox {
                 padding: 28px;
-                spacing: 18px;
-                Text { text: "Workspace"; color: #F2F5FC; font-size: 26px; }
-                Text { text: root.active-page; color: #39D9FF; font-size: 18px; }
+                spacing: 14px;
+                Text { text: "Approvals"; color: #F2F5FC; font-size: 26px; }
                 Text {
-                    text: "The native Desktop shell is active. This module's operational screen is being implemented in its assigned migration stage.";
-                    color: #E0E5F5;
+                    text: "Load a task by its 16-byte ObjectId. Only tasks in Submitted status can be reviewed.";
+                    color: #AAB5CC;
                     wrap: word-wrap;
                 }
+                Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px; spacing: 10px;
+                        Text { text: "Find submitted task"; color: #F2F5FC; font-size: 17px; }
+                        LineEdit {
+                            placeholder-text: "16-byte ID JSON array: [12, 34, …]";
+                            text <=> root.approval-id-input;
+                            enabled: !root.busy;
+                        }
+                        Button {
+                            text: root.busy ? "Loading…" : "Load task";
+                            enabled: !root.busy && root.approval-id-input != "";
+                            clicked => { root.approval-lookup-requested(root.approval-id-input); }
+                        }
+                    }
+                }
+                if root.approval-detail-visible: Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px; spacing: 8px;
+                        Text { text: root.approval-detail-title; color: #F2F5FC; font-size: 18px; }
+                        Text { text: root.approval-detail-status; color: #39D9FF; }
+                        Text { text: root.approval-detail-description; color: #AAB5CC; wrap: word-wrap; }
+                        Text { text: "Version " + root.approval-detail-version; color: #59657A; font-size: 11px; }
+                        if root.approval-detail-status == "Submitted": VerticalBox {
+                            spacing: 8px;
+                            Text { text: "Decision note (optional for approval; required for rejection)"; color: #AAB5CC; }
+                            TextEdit {
+                                text <=> root.approval-reason-input;
+                                placeholder-text: "Enter a decision note or rejection reason";
+                                enabled: !root.busy;
+                                height: 84px;
+                                wrap: word-wrap;
+                            }
+                            HorizontalBox {
+                                spacing: 8px;
+                                Button {
+                                    text: "Reject";
+                                    enabled: !root.busy && root.approval-reason-input != "";
+                                    clicked => { root.approval-decision-requested("RejectTask", root.approval-reason-input); }
+                                }
+                                Button {
+                                    text: "Approve";
+                                    enabled: !root.busy;
+                                    clicked => { root.approval-decision-requested("ApproveTask", root.approval-reason-input); }
+                                }
+                            }
+                        } else {
+                            Text { text: "This task is not awaiting approval."; color: #AAB5CC; }
+                        }
+                        Button {
+                            text: "Refresh";
+                            enabled: !root.busy;
+                            clicked => { root.approval-lookup-requested(root.approval-id-input); }
+                        }
+                    }
+                }
+                Text { text: root.approval-detail-message; color: #AAB5CC; wrap: word-wrap; }
                 Text { text: root.status; color: #59657A; wrap: word-wrap; }
             }
 
-            if root.active-page == "Settings": VerticalBox {
-                padding: 28px;
-                spacing: 18px;
 
+
+
+            if root.active-page == "Messaging": VerticalBox {
+                padding: 28px;
+                spacing: 12px;
+                Text { text: "Messaging and Connections"; color: #F2F5FC; font-size: 26px; }
                 Text {
-                    text: "Settings";
-                    color: #F2F5FC;
-                    font-size: 26px;
+                    text: "ID-based operations only. The backend has no conversation, message, or connection collection query, so this screen does not invent a list or scrolling thread.";
+                    color: #AAB5CC;
+                    wrap: word-wrap;
+                }
+                Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 14px; spacing: 8px;
+                        Text { text: "Create conversation"; color: #F2F5FC; font-size: 17px; }
+                        ComboBox {
+                            model: ["Direct", "Channel", "Supergroup", "SubTeam"];
+                            current-value <=> root.messaging-conversation-type;
+                        }
+                        LineEdit { placeholder-text: "Parent Supergroup ID (required for SubTeam)"; text <=> root.messaging-parent-supergroup-id; enabled: !root.busy; }
+                        Button {
+                            text: "Create conversation";
+                            enabled: !root.busy;
+                            clicked => { root.messaging-action-requested("create-conversation", root.messaging-conversation-type, root.messaging-parent-supergroup-id, ""); }
+                        }
+                    }
+                }
+                Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 14px; spacing: 8px;
+                        Text { text: "Conversation"; color: #F2F5FC; font-size: 17px; }
+                        LineEdit { placeholder-text: "Conversation ID (16-byte JSON array)"; text <=> root.messaging-conversation-id; enabled: !root.busy; }
+                        HorizontalBox {
+                            spacing: 8px;
+                            Button { text: "Load"; enabled: !root.busy && root.messaging-conversation-id != ""; clicked => { root.messaging-action-requested("lookup-conversation", root.messaging-conversation-id, "", ""); } }
+                            Button { text: "Post message"; enabled: !root.busy && root.messaging-message-text != ""; clicked => { root.messaging-action-requested("post-message", root.messaging-conversation-id, root.messaging-message-text, ""); } }
+                        }
+                        LineEdit { placeholder-text: "Member user ID (16-byte JSON array)"; text <=> root.messaging-member-user-id; enabled: !root.busy; }
+                        Text { text: "For SubTeams, parent Supergroup membership is verified from the local aggregate; it cannot be asserted here."; color: #AAB5CC; wrap: word-wrap; }
+                        Button { text: "Add member"; enabled: !root.busy && root.messaging-conversation-id != "" && root.messaging-member-user-id != ""; clicked => { root.messaging-action-requested("add-member", root.messaging-conversation-id, root.messaging-member-user-id, ""); } }
+                        TextEdit { placeholder-text: "Message text"; text <=> root.messaging-message-text; enabled: !root.busy; height: 64px; }
+                    }
+                }
+                Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 14px; spacing: 8px;
+                        Text { text: "Message by ID"; color: #F2F5FC; font-size: 17px; }
+                        LineEdit { placeholder-text: "Message ID (16-byte JSON array)"; text <=> root.messaging-message-id; enabled: !root.busy; }
+                        Button { text: "Load message"; enabled: !root.busy && root.messaging-message-id != ""; clicked => { root.messaging-action-requested("lookup-message", root.messaging-message-id, "", ""); } }
+                        LineEdit { placeholder-text: "New text / reaction code / redaction reason"; text <=> root.messaging-message-secondary; enabled: !root.busy; }
+                        HorizontalBox {
+                            spacing: 8px;
+                            Button { text: "Edit"; enabled: !root.busy && root.messaging-message-secondary != ""; clicked => { root.messaging-action-requested("edit-message", root.messaging-message-id, root.messaging-message-secondary, ""); } }
+                            Button { text: "Redact"; enabled: !root.busy && root.messaging-message-secondary != ""; clicked => { root.messaging-action-requested("redact-message", root.messaging-message-id, root.messaging-message-secondary, ""); } }
+                            Button { text: "Add reaction"; enabled: !root.busy && root.messaging-message-secondary != ""; clicked => { root.messaging-action-requested("add-reaction", root.messaging-message-id, root.messaging-message-secondary, ""); } }
+                            Button { text: "Remove reaction"; enabled: !root.busy && root.messaging-message-secondary != ""; clicked => { root.messaging-action-requested("remove-reaction", root.messaging-message-id, root.messaging-message-secondary, ""); } }
+                        }
+                    }
+                }
+                Rectangle {
+                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 14px; spacing: 8px;
+                        Text { text: "Connections"; color: #F2F5FC; font-size: 17px; }
+                        LineEdit { placeholder-text: "Recipient user ID (16-byte JSON array)"; text <=> root.messaging-recipient-user-id; enabled: !root.busy; }
+                        Button { text: "Send connection request"; enabled: !root.busy && root.messaging-recipient-user-id != ""; clicked => { root.messaging-action-requested("send-connection", root.messaging-recipient-user-id, "", ""); } }
+                        LineEdit { placeholder-text: "Connection request ID (16-byte JSON array)"; text <=> root.messaging-connection-request-id; enabled: !root.busy; }
+                        HorizontalBox {
+                            spacing: 8px;
+                            Button { text: "Load request"; enabled: !root.busy && root.messaging-connection-request-id != ""; clicked => { root.messaging-action-requested("lookup-connection", root.messaging-connection-request-id, "", ""); } }
+                            Button { text: "Accept"; enabled: !root.busy && root.messaging-connection-request-id != ""; clicked => { root.messaging-action-requested("accept-connection", root.messaging-connection-request-id, "", ""); } }
+                            Button { text: "Decline"; enabled: !root.busy && root.messaging-connection-request-id != ""; clicked => { root.messaging-action-requested("decline-connection", root.messaging-connection-request-id, "", ""); } }
+                            Button { text: "Revoke"; enabled: !root.busy && root.messaging-connection-request-id != ""; clicked => { root.messaging-action-requested("revoke-connection", root.messaging-connection-request-id, "", ""); } }
+                        }
+                    }
+                }
+                Text { text: root.messaging-action-result; color: #AAB5CC; wrap: word-wrap; }
+            }
+
+            if root.active-page == "Files": VerticalBox {
+                padding: 28px;
+                spacing: 14px;
+                Text { text: "Files"; color: #F2F5FC; font-size: 26px; }
+                Text {
+                    text: "Files are transferred through the existing coordinator. Uploads are limited to 100 MiB. Local peer-to-peer transport is not enabled.";
+                    color: #AAB5CC;
+                    wrap: word-wrap;
                 }
                 Rectangle {
                     background: #020728;
@@ -425,38 +603,118 @@ export component DesktopWindow inherits Window {
                     border-width: 1px;
                     border-radius: 8px;
                     VerticalBox {
-                        padding: 18px;
+                        padding: 16px;
                         spacing: 10px;
-                        Text { text: "Account"; color: #F2F5FC; font-size: 18px; }
-                        Text { text: "Signed in as " + root.display-name; color: #E0E5F5; }
-                        Text { text: root.organization-label; color: #AAB5CC; }
-                        Text {
-                            text: "ONYX uses its managed cloud service for authentication and data.";
-                            color: #AAB5CC;
-                            wrap: word-wrap;
+                        Text { text: "Upload"; color: #F2F5FC; font-size: 17px; }
+                        Button {
+                            text: root.busy ? "Uploading…" : "Choose file and upload";
+                            enabled: !root.busy;
+                            clicked => { root.file-upload-picker-requested(); }
+                        }
+                    }
+                }
+                Rectangle {
+                    background: #020728;
+                    border-color: #1747FF;
+                    border-width: 1px;
+                    border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px;
+                        spacing: 10px;
+                        Text { text: "File asset"; color: #F2F5FC; font-size: 17px; }
+                        LineEdit { placeholder-text: "File asset ID (16-byte JSON array)"; text <=> root.file-asset-id-input; enabled: !root.busy; }
+                        Button { text: "Load asset and versions"; enabled: !root.busy && root.file-asset-id-input != ""; clicked => { root.file-action-requested("lookup-file", root.file-asset-id-input, ""); } }
+                        Text { text: root.file-asset-detail-text; color: #E0E5F5; wrap: word-wrap; }
+                        LineEdit { placeholder-text: "User ID for grant/revoke (16-byte JSON array)"; text <=> root.file-access-user-id-input; enabled: !root.busy; }
+                        HorizontalBox {
+                            spacing: 8px;
+                            Button { text: "Grant access"; enabled: !root.busy && root.file-asset-id-input != "" && root.file-access-user-id-input != ""; clicked => { root.file-action-requested("grant-file-access", root.file-asset-id-input, root.file-access-user-id-input); } }
+                            Button { text: "Revoke access"; enabled: !root.busy && root.file-asset-id-input != "" && root.file-access-user-id-input != ""; clicked => { root.file-action-requested("revoke-file-access", root.file-asset-id-input, root.file-access-user-id-input); } }
+                        }
+                        LineEdit { placeholder-text: "Reason for quarantine"; text <=> root.file-access-reason-input; enabled: !root.busy; }
+                        HorizontalBox {
+                            spacing: 8px;
+                            Button { text: "Quarantine"; enabled: !root.busy && root.file-asset-id-input != "" && root.file-access-reason-input != ""; clicked => { root.file-action-requested("quarantine-file", root.file-asset-id-input, root.file-access-reason-input); } }
+                            Button { text: "Archive"; enabled: !root.busy && root.file-asset-id-input != ""; clicked => { root.file-action-requested("archive-file", root.file-asset-id-input, ""); } }
+                        }
+                    }
+                }
+                Rectangle {
+                    background: #020728;
+                    border-color: #1747FF;
+                    border-width: 1px;
+                    border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px;
+                        spacing: 10px;
+                        Text { text: "Download an authorized file version"; color: #F2F5FC; font-size: 17px; }
+                        Text { text: "Uses the file asset ID above to verify access and version ownership."; color: #AAB5CC; wrap: word-wrap; }
+                        LineEdit {
+                            placeholder-text: "Content hash";
+                            text <=> root.file-content-hash-input;
+                            enabled: !root.busy;
                         }
                         Button {
-                            text: root.busy ? "Signing out…" : "Log out";
-                            enabled: !root.busy;
-                            clicked => { root.logout-requested(); }
+                            text: "Choose destination and download";
+                            enabled: !root.busy && root.file-asset-id-input != "" && root.file-content-hash-input != "";
+                            clicked => { root.file-download-picker-requested(root.file-asset-id-input, root.file-content-hash-input); }
                         }
+                        Text { text: root.file-destination-label; color: #59657A; wrap: word-wrap; }
                     }
                 }
+                Text { text: root.file-message; color: #AAB5CC; wrap: word-wrap; }
+            }
 
+            if root.active-page == "Notifications": VerticalBox {
+                padding: 28px;
+                spacing: 14px;
+                Text { text: "Notifications"; color: #F2F5FC; font-size: 26px; }
+                Text {
+                    text: "In-app notifications from the active user's local organization replica. OS-native notifications are not enabled.";
+                    color: #AAB5CC;
+                    wrap: word-wrap;
+                }
+                HorizontalBox {
+                    spacing: 10px;
+                    Button {
+                        text: root.busy ? "Working…" : "Refresh inbox";
+                        enabled: !root.busy;
+                        clicked => { root.notification-refresh-requested(); }
+                    }
+                }
                 Rectangle {
                     background: #020728;
                     border-color: #1747FF;
                     border-width: 1px;
                     border-radius: 8px;
                     VerticalBox {
-                        padding: 18px;
+                        padding: 16px;
                         spacing: 10px;
-                        Text { text: "Notification channels"; color: #F2F5FC; font-size: 18px; }
-                        Button { text: "Email — Future module, not yet active"; enabled: false; }
-                        Button { text: "SMS — Future module, not yet active"; enabled: false; }
+                        Text { text: root.notification-inbox-text; color: #E0E5F5; wrap: word-wrap; }
                     }
                 }
-                Text { text: root.status; color: #59657A; wrap: word-wrap; }
+                Rectangle {
+                    background: #020728;
+                    border-color: #1747FF;
+                    border-width: 1px;
+                    border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px;
+                        spacing: 10px;
+                        Text { text: "Acknowledge notification"; color: #F2F5FC; font-size: 17px; }
+                        LineEdit {
+                            placeholder-text: "Notification ID as a 16-byte JSON array";
+                            text <=> root.notification-id-input;
+                            enabled: !root.busy;
+                        }
+                        Button {
+                            text: "Acknowledge";
+                            enabled: !root.busy && root.notification-id-input != "";
+                            clicked => { root.notification-acknowledge-requested(root.notification-id-input); }
+                        }
+                    }
+                }
+                Text { text: root.notification-message; color: #AAB5CC; wrap: word-wrap; }
             }
 
             if root.active-page == "Missions": VerticalBox {
@@ -542,7 +800,7 @@ export component DesktopWindow inherits Window {
                 Text { text: root.status; color: #59657A; wrap: word-wrap; }
             }
 
-            if root.active-page != "Overview" && root.active-page != "Settings" && root.active-page != "Missions" && root.active-page != "Tasks": VerticalBox {
+            if root.active-page != "Overview" && root.active-page != "Settings" && root.active-page != "Missions" && root.active-page != "Tasks" && root.active-page != "Approvals" && root.active-page != "Messaging" && root.active-page != "Files" && root.active-page != "Notifications": VerticalBox {
                 padding: 28px; spacing: 18px;
                 Text { text: "Workspace"; color: #F2F5FC; font-size: 26px; }
                 Text { text: root.active-page; color: #39D9FF; font-size: 18px; }

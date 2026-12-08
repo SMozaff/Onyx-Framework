@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds an installable TEST BUILD .deb for the desktop-slint feasibility host.
+# Builds an installable TEST BUILD .deb for the native Slint Desktop application.
 # Not a production release. Usage:
 #   build-desktop-slint-test-package.sh <binary> <version> <commit-sha> <api-origin> <outdir>
 set -euo pipefail
@@ -22,7 +22,7 @@ cat > "$root/usr/share/applications/$pkg.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=ONYX Desktop Slint (TEST BUILD)
-Comment=TEST BUILD / NOT FOR PRODUCTION. Feasibility host.
+Comment=TEST BUILD / NOT FOR PRODUCTION. Native Slint preview.
 Exec=$pkg
 Terminal=false
 Categories=Utility;
@@ -58,9 +58,8 @@ Installed-Size: $installed_size
 Depends: $depends
 Section: utils
 Priority: optional
-Description: ONYX Desktop Slint feasibility host (TEST BUILD / NOT FOR PRODUCTION)
- Test artifact for owner evaluation. Not a production release and not a
- replacement for the Tauri desktop application.
+Description: ONYX Desktop Slint preview (TEST BUILD / NOT FOR PRODUCTION)
+ Test artifact for owner evaluation. Not a production release.
 CONTROL
 
 mkdir -p "$outdir"

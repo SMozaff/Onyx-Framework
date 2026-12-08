@@ -1,0 +1,154 @@
+name: Slint Preview Artifacts
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/bins/desktop-slint/**"
+      - "crates/bins/admin-slint/**"
+      - "scripts/generate-cargo-sbom.mjs"
+      - ".github/workflows/slint-preview.yml"
+  push:
+    tags:
+      - "slint-preview-*"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: onyx-slint-preview-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build unsigned Slint preview (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            suffix: linux-x86_64
+            binary_suffix: ""
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            suffix: windows-x86_64
+            binary_suffix: ".exe"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
+        with:
+          toolchain: "1.97.1"
+          targets: ${{ matrix.target }}
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+      - name: Install Linux native dependencies
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libgtk-3-dev libxdo-dev libxkbcommon-dev libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-x11-dev libwayland-dev libegl1-mesa-dev libgl1-mesa-dev libfontconfig1-dev libfreetype6-dev libssl-dev
+      - name: Verify locked dependency graph
+        run: cargo metadata --locked --format-version 1
+      - name: Verify Rust formatting
+        run: cargo fmt --all -- --check
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+      - name: Audit Rust advisories
+        run: cargo audit
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --locked
+      - name: Audit advisories, licenses, bans and sources
+        run: cargo deny check advisories bans licenses sources
+      - name: Build Slint Desktop and Admin
+        env:
+          ONYX_API_ORIGIN: "https://api.example.invalid"
+        run: cargo build --locked --release --target ${{ matrix.target }} -p desktop-slint -p admin-slint
+      - name: Test Slint Desktop and Admin
+        env:
+          ONYX_API_ORIGIN: "https://api.example.invalid"
+        run: cargo test --locked --release --target ${{ matrix.target }} -p desktop-slint -p admin-slint
+      - name: Generate CycloneDX 1.5 SBOM
+        env:
+          CARGO_BUILD_TARGET: ${{ matrix.target }}
+          ONYX_API_ORIGIN: "https://api.example.invalid"
+        run: |
+          node scripts/generate-cargo-sbom.mjs artifacts/onyx-slint-sbom.cdx.json
+          mv artifacts/onyx-slint-sbom.cdx.json "artifacts/onyx-slint-sbom-${{ matrix.suffix }}.cdx.json"
+      - name: Create unsigned preview manifest and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          cp "target/${{ matrix.target }}/release/desktop-slint${{ matrix.binary_suffix }}" "artifacts/onyx-desktop-slint-${{ matrix.suffix }}${{ matrix.binary_suffix }}"
+          cp "target/${{ matrix.target }}/release/admin-slint${{ matrix.binary_suffix }}" "artifacts/onyx-admin-slint-${{ matrix.suffix }}${{ matrix.binary_suffix }}"
+          cat > "artifacts/BUILD-MANIFEST-${{ matrix.suffix }}.txt" <<EOF
+          ONYX Slint preview — UNSIGNED / NOT A STABLE RELEASE
+          Source commit: ${{ github.sha }}
+          Ref: ${{ github.ref }}
+          Target: ${{ matrix.target }}
+          Build OS: ${{ matrix.os }}
+          API origin: https://api.example.invalid (build-time placeholder; set runtime ONYX_API_ORIGIN to a non-production Worker endpoint)
+          SBOM: onyx-slint-sbom-${{ matrix.suffix }}.cdx.json
+          Desktop binary: onyx-desktop-slint-${{ matrix.suffix }}${{ matrix.binary_suffix }}
+          Admin binary: onyx-admin-slint-${{ matrix.suffix }}${{ matrix.binary_suffix }}
+          EOF
+          if [[ "${{ matrix.os }}" == "ubuntu-24.04" ]]; then
+            (cd artifacts && sha256sum * > "SHA256SUMS-${{ matrix.suffix }}")
+          fi
+      - name: Create Windows checksums
+        if: matrix.os == 'windows-2022'
+        shell: pwsh
+        run: |
+          Get-ChildItem artifacts -File | Get-FileHash -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))" } |
+            Set-Content "artifacts/SHA256SUMS-${{ matrix.suffix }}"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: onyx-slint-preview-${{ matrix.suffix }}-${{ github.sha }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-preview:
+    name: Publish unsigned preview release
+    if: startsWith(github.ref, 'refs/tags/slint-preview-')
+    needs: [build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          path: release-assets
+      - name: Publish tag-gated GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'EOF'
+          **UNSIGNED PREVIEW — NOT A STABLE RELEASE**
+
+          These raw Linux/Windows Slint binaries are unsigned preview artifacts.
+          They are not installers and are not Authenticode-signed. The compiled
+          Desktop and Admin API origins default to `https://api.example.invalid`. Set the runtime
+          `ONYX_API_ORIGIN` environment variable to a dedicated non-production
+          Worker endpoint before using the preview.
+
+          Do not use production D1 or production credentials for preview testing.
+          Stable Windows distribution remains blocked until signing and installer
+          decisions are approved. Each platform artifact includes a build
+          manifest, SHA-256 checksums and a CycloneDX SBOM.
+          EOF
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" $(find release-assets -type f -print) --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" $(find release-assets -type f -print) \
+              --verify-tag --prerelease \
+              --title "ONYX Slint Preview $GITHUB_REF_NAME" \
+              --notes-file release-notes.md
+          fi

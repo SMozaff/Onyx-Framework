@@ -45,6 +45,15 @@ pub enum FileUploadError {
     Blob(#[from] query_application::BlobStoreError),
     #[error("serialization error: {0}")]
     Serialization(#[from] serde_json::Error),
+    #[error("file size exceeds the maximum allowed size: {0} bytes")]
+    FileTooLarge(u64),
+}
+
+fn validate_upload_size(size_bytes: u64) -> Result<(), FileUploadError> {
+    if size_bytes > file_domain::value::MAX_FILE_SIZE_BYTES {
+        return Err(FileUploadError::FileTooLarge(size_bytes));
+    }
+    Ok(())
 }
 
 /// Coordinates a full file upload: creates the `FileAsset` and
@@ -96,6 +105,11 @@ impl FileUploadCoordinator {
         mime_type: String,
         content: &[u8],
     ) -> Result<UploadOutcome, FileUploadError> {
+        // Reject oversized input before creating any aggregate. The domain
+        // validates StartUpload/CreateVersion too, but doing this first avoids
+        // leaving an orphan FileAsset when a caller bypasses the desktop guard.
+        validate_upload_size(content.len() as u64)?;
+
         // 1. CreateFileAsset (creation path — no existing aggregate).
         let file_asset_id = self
             .create_file_asset(actor.clone(), file_name, mime_type)
@@ -340,5 +354,21 @@ impl query_application::IdempotencyStore for EmptyIdempotencyStore {
         _result: serde_json::Value,
     ) -> Result<(), query_application::IdempotencyError> {
         Ok(())
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::{validate_upload_size, FileUploadError};
+    use file_domain::value::MAX_FILE_SIZE_BYTES;
+
+    #[test]
+    fn upload_size_guard_accepts_limit_and_rejects_oversized_input() {
+        assert!(validate_upload_size(MAX_FILE_SIZE_BYTES).is_ok());
+        assert!(matches!(
+            validate_upload_size(MAX_FILE_SIZE_BYTES + 1),
+            Err(FileUploadError::FileTooLarge(size)) if size == MAX_FILE_SIZE_BYTES + 1
+        ));
     }
 }

@@ -19,6 +19,7 @@ sync-transport = { workspace = true }
 relay-websocket-adapter = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
 reqwest = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
@@ -32,6 +33,7 @@ lan-discovery = { workspace = true }
 desktop-session = { workspace = true, features = ["keyring"] }
 sqlx = { workspace = true }
 tracing = { workspace = true }
+rfd = { version = "0.17", default-features = false, features = ["gtk3"] }
 
 [dev-dependencies]
 tempfile.workspace = true

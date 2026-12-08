@@ -99,3 +99,6 @@ The pre-existing Worker auth/security tests remain the compatibility suite. The 
 Baseline: `28770927087783e930ecaeafbbebc4fa4e9c1d4d`.
 
 Stage 2 CI verification must be recorded against the final commit SHA after the branch changes are complete. The architecture map above records repository evidence, not a claim that every listed runtime component is deployed or active.
+
+
+> **Current-source notice (2026-12-08):** This diagnostic stage was written against the retired Tauri/React Admin shell. That shell is removed on PR #557's Slint cutover branch. For current Admin login behavior, inspect `crates/bins/admin-slint/src/auth.rs`, `crates/bins/admin-slint/src/main.rs`, and the current Worker authentication routes. The historical React file paths below are evidence for the old implementation only; do not use them as current build inputs.

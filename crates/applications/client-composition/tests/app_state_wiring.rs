@@ -252,7 +252,7 @@ async fn app_state_new_wires_task_commands_independently_of_mission_commands() {
 /// root: CreateConversation, AddMember, PostMessage, and EditMessage all
 /// dispatch through `AppState`'s `CommandRegistry` against real SQLite, and
 /// both `GetConversation`/`GetMessage` find what was written — the same
-/// path `desktop-shell`'s `execute_command`/`execute_query` Tauri commands
+/// path the native `desktop-slint` command/query adapter
 /// and `mobile-core`'s FFI equivalents actually call. Compiling was never
 /// the bar; this is the evidence the wiring in `app_state.rs` is correct.
 #[tokio::test]
@@ -397,7 +397,7 @@ async fn app_state_new_wires_conversation_and_message_commands_end_to_end() {
 /// CreateFileAsset, GrantFileAccess, StartUpload, AppendChunk, and
 /// FinalizeUpload all dispatch through `AppState`'s `CommandRegistry`
 /// against real SQLite, and both `GetFileAsset`/`GetUploadSession` find
-/// what was written — the same path `desktop-shell`'s
+/// what was written — the same path used by `desktop-slint`
 /// `execute_command`/`execute_query` Tauri commands and `mobile-core`'s
 /// FFI equivalents actually call. Compiling was never the bar; this is
 /// the evidence the wiring in `app_state.rs` is correct, matching the
@@ -848,7 +848,7 @@ async fn file_upload_coordinator_handles_multi_chunk_content() {
 }
 
 /// Proves desktop-native notification wiring through the same real SQLite
-/// composition root used by Tauri: recipient-filtered inbox query,
+/// composition root used by the native Slint Desktop host: recipient-filtered inbox query,
 /// acknowledgement decision, persisted state transition, and the existing
 /// outbox-to-event-bus path that backs `onyx:event`.
 #[tokio::test]
@@ -983,4 +983,194 @@ async fn app_state_wires_notification_inbox_acknowledgement_and_events() {
         serde_json::json!("notification")
     );
     event_pump.abort();
+}
+
+/// D-09 local two-client harness baseline. Each client owns a distinct
+/// SQLite database, replica/device identity and blob directory while
+/// remaining in the same organization. This proves local state isolation
+/// and persistence across a client restart; it deliberately does not claim
+/// cross-client delivery because this test fixture has no Worker pull/sync
+/// server to deliver client A's aggregate to client B.
+#[tokio::test]
+async fn two_client_harness_keeps_local_messaging_state_isolated_across_reconnect() {
+    let organization_id = OrganizationId::new_random();
+
+    let mut config_a = test_config();
+    config_a.organization_id = organization_id;
+    let replica_a = config_a.local_replica;
+    let blob_root_a = config_a.blob_store_root.clone();
+
+    let mut config_b = test_config();
+    config_b.organization_id = organization_id;
+    let replica_b = config_b.local_replica;
+    let blob_root_b = config_b.blob_store_root.clone();
+
+    assert_ne!(
+        replica_a, replica_b,
+        "clients must have distinct device identities"
+    );
+    assert_ne!(
+        blob_root_a, blob_root_b,
+        "clients must not share blob storage"
+    );
+
+    let pool_a = test_pool().await;
+    let pool_b = test_pool().await;
+    let state_a = AppState::new(pool_a, config_a)
+        .await
+        .expect("client A composition must initialize");
+    let state_b = AppState::new(pool_b.clone(), config_b)
+        .await
+        .expect("client B composition must initialize");
+
+    let create = CommandEnvelope {
+        target: DomainObjectRef {
+            id: ObjectId::new_random(),
+            r#type: "conversation".to_string(),
+            organization_id,
+        },
+        ..envelope_for(
+            "CreateConversation",
+            ObjectId::new_random(),
+            organization_id,
+            serde_json::json!({
+                "CreateConversation": {
+                    "conversation_type": "Channel"
+                }
+            }),
+        )
+    };
+    let created = state_a
+        .command_registry
+        .dispatch(create)
+        .await
+        .expect("client A should create a conversation locally");
+    let conversation_id: ObjectId =
+        serde_json::from_value(created["conversation_id"].clone()).unwrap();
+
+    let client_b_before = state_b
+        .query_registry
+        .dispatch(client_composition::query_registry::QueryEnvelope {
+            query_type: "GetConversation".to_string(),
+            target_id: conversation_id,
+        })
+        .await
+        .expect("client B query should complete");
+    assert!(
+        client_b_before.is_null(),
+        "client B must not see client A's local aggregate without a sync delivery"
+    );
+
+    let conversation_b_target = ObjectId::new_random();
+    let create_b = CommandEnvelope {
+        target: DomainObjectRef {
+            id: conversation_b_target,
+            r#type: "conversation".to_string(),
+            organization_id,
+        },
+        ..envelope_for(
+            "CreateConversation",
+            conversation_b_target,
+            organization_id,
+            serde_json::json!({
+                "CreateConversation": {
+                    "conversation_type": "Channel"
+                }
+            }),
+        )
+    };
+    let created_b = state_b
+        .command_registry
+        .dispatch(create_b)
+        .await
+        .expect("client B should create its own conversation locally");
+    let conversation_b_id: ObjectId =
+        serde_json::from_value(created_b["conversation_id"].clone()).unwrap();
+
+    let client_a_cannot_see_b = state_a
+        .query_registry
+        .dispatch(client_composition::query_registry::QueryEnvelope {
+            query_type: "GetConversation".to_string(),
+            target_id: conversation_b_id,
+        })
+        .await
+        .expect("client A isolation query should complete");
+    assert!(
+        client_a_cannot_see_b.is_null(),
+        "client A must not see client B's local aggregate without a sync delivery"
+    );
+
+    let message_b_target = ObjectId::new_random();
+    let post_b = CommandEnvelope {
+        target: DomainObjectRef {
+            id: message_b_target,
+            r#type: "message".to_string(),
+            organization_id,
+        },
+        ..envelope_for(
+            "PostMessage",
+            message_b_target,
+            organization_id,
+            serde_json::json!({
+                "PostMessage": {
+                    "conversation_id": conversation_b_id,
+                    "body": "client B local harness message"
+                }
+            }),
+        )
+    };
+    let posted_b = state_b
+        .command_registry
+        .dispatch(post_b)
+        .await
+        .expect("client B should post a message through its local composition");
+    let message_b_id: ObjectId =
+        serde_json::from_value(posted_b["message_id"].clone()).unwrap();
+
+    drop(state_b);
+    let mut reconnect_config = test_config();
+    reconnect_config.organization_id = organization_id;
+    reconnect_config.local_replica = replica_b;
+    reconnect_config.blob_store_root = blob_root_b;
+    let reconnected_b = AppState::new(pool_b, reconnect_config)
+        .await
+        .expect("client B should reconnect using its own local database and device identity");
+    let client_b_after_reconnect = reconnected_b
+        .query_registry
+        .dispatch(client_composition::query_registry::QueryEnvelope {
+            query_type: "GetConversation".to_string(),
+            target_id: conversation_id,
+        })
+        .await
+        .expect("client B re-query should complete after reconnect");
+    assert!(
+        client_b_after_reconnect.is_null(),
+        "reconnecting client B must not manufacture cross-client visibility"
+    );
+
+    let own_conversation_after_reconnect = reconnected_b
+        .query_registry
+        .dispatch(client_composition::query_registry::QueryEnvelope {
+            query_type: "GetConversation".to_string(),
+            target_id: conversation_b_id,
+        })
+        .await
+        .expect("client B should retain its own conversation after reconnect");
+    assert!(
+        !own_conversation_after_reconnect.is_null(),
+        "client B's local conversation must persist across reconnect"
+    );
+
+    let own_message_after_reconnect = reconnected_b
+        .query_registry
+        .dispatch(client_composition::query_registry::QueryEnvelope {
+            query_type: "GetMessage".to_string(),
+            target_id: message_b_id,
+        })
+        .await
+        .expect("client B should retain its own message after reconnect");
+    assert_eq!(
+        own_message_after_reconnect["aggregate"]["body"],
+        serde_json::json!("client B local harness message")
+    );
 }

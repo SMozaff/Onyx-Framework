@@ -52,14 +52,13 @@ jobs:
         with:
           toolchain: "1.97.1"
           components: clippy, rustfmt
-      # desktop-shell (Tauri) links against GTK/WebKit. Without this the
-      # `cargo build --workspace` step below fails on a bare runner image
-      # with "gdk-3.0 not found" — reproduced directly during the audit.
-      - name: Install desktop-shell native dependencies (Tauri/GTK)
+      # Slint and the native file-dialog backend use GTK/X11/Wayland.
+      - name: Install Slint native dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev \
-            libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+          sudo apt-get install -y libgtk-3-dev libfontconfig1-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libwayland-dev libxcb1-dev libxcb-xfixes0-dev \
+            libxcb-shape0-dev libx11-dev libegl1-mesa-dev libgl1-mesa-dev
       - name: Ensure rustfmt is installed
         run: rustup component add rustfmt
       # Shared key lets other Rust build jobs in this workflow reuse the
@@ -128,14 +127,11 @@ jobs:
         run: cargo install sqlx-cli --version 0.9.0 --no-default-features --features postgres,rustls --locked
       - name: Verify sqlx offline metadata is current
         run: cargo sqlx prepare --check --workspace -- --all-targets
-      # desktop-shell's secure_storage tests exercise the real `keyring`
-      # crate against a live Secret Service, deliberately not mocked (see
-      # keyring_adapter.rs's own test doc comments). A bare ubuntu-latest
-      # runner has no D-Bus session bus or Secret Service daemon at all,
-      # so those tests fail with "No default store has been set" — not a
-      # code defect, a missing environment dependency. gnome-keyring is
-      # the standard fix CI pipelines use for the `keyring` crate itself.
-      - name: Start a D-Bus session and unlocked gnome-keyring (for secure_storage tests)
+      # The Slint Desktop session tests exercise the shared desktop-session
+      # keyring adapter against a live Secret Service, deliberately not mocked.
+      # A bare ubuntu-latest runner has no D-Bus session bus or Secret Service
+      # daemon, so gnome-keyring is installed for the native keyring tests.
+      - name: Start a D-Bus session and unlocked gnome-keyring (for native session tests)
         run: |
           sudo apt-get install -y gnome-keyring dbus-x11
           rm -f "$HOME/.local/share/keyrings/login.keyring"
@@ -187,38 +183,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+      - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: |
-            crates/bins/desktop-shell/ui/package-lock.json
-            crates/bins/admin-shell/ui/package-lock.json
-      - name: Install Staff UI dependencies
-        working-directory: crates/bins/desktop-shell/ui
-        run: npm ci
-      - name: Build Staff UI frontend smoke target
-        working-directory: crates/bins/desktop-shell/ui
-        run: npm run build
-      - name: Install Admin UI dependencies
-        working-directory: crates/bins/admin-shell/ui
-        run: npm ci
-      # The Admin shell owns ONYX credential sign-in. Its credential-form
-      # and session handling are demo-critical and must be regression-tested.
-      - name: Run Admin UI authentication tests
-        working-directory: crates/bins/admin-shell/ui
-        run: npm test
-      - name: Build Admin UI frontend smoke target
-        working-directory: crates/bins/admin-shell/ui
-        run: npm run build
+          toolchain: "1.97.1"
+          components: clippy, rustfmt
+      - name: Install Slint native dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libgtk-3-dev libfontconfig1-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libwayland-dev libxcb1-dev libxcb-xfixes0-dev \
+            libxcb-shape0-dev libx11-dev libegl1-mesa-dev libgl1-mesa-dev
+      - name: Verify Tauri removal and Slint-only dependency graph
+        run: bash scripts/verify/verify_slint_only_cutover.sh
+      - name: Verify native Slint applications
+        run: cargo test --locked -p desktop-slint -p admin-slint
+      - name: Build native Slint applications
+        run: cargo build --locked --release -p desktop-slint -p admin-slint
       - name: Write native UI evidence manifest
         env:
           UI_EVIDENCE_STATUS: passed
           UI_EVIDENCE_COMMANDS: |
-            npm ci && npm run build (crates/bins/desktop-shell/ui)
-            npm ci && npm test && npm run build (crates/bins/admin-shell/ui)
-        run: node scripts/collect-ui-evidence.mjs artifacts/ui-evidence/native-ui-frontend-smoke.json native-ui-frontend-smoke
-      - name: Upload native UI smoke evidence
+            cargo test --locked -p desktop-slint -p admin-slint
+            cargo build --locked --release -p desktop-slint -p admin-slint
+        run: node scripts/collect-ui-evidence.mjs artifacts/ui-evidence/native-ui-slint-build.json native-ui-slint-build
+      - name: Upload native UI build evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:

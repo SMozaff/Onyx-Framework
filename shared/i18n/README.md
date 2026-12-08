@@ -166,16 +166,14 @@ through hand editing.
 
 ## Generated resources
 
-The following React applications consume the canonical system:
+The remaining React applications consume the canonical system:
 
 ```text
 web-ui/src/i18n/
 mobile-pwa/src/i18n/
-crates/bins/desktop-shell/ui/src/i18n/
-crates/bins/admin-shell/ui/src/i18n/
 ```
 
-Each generated directory contains:
+Each React target contains:
 
 ```text
 dictionaries.generated.ts
@@ -186,12 +184,20 @@ plural.ts
 rtl.css
 ```
 
-`dictionaries.generated.ts` contains the canonical catalogs and the generated
-locale registry. The other five files are verbatim copies of canonical React
-sources.
+`dictionaries.generated.ts` contains the canonical catalogs and locale
+registry. The other five files are verbatim copies of canonical React sources.
+
+**Admin Slint** consumes the generated Rust catalog at
+`crates/bins/admin-slint/src/i18n_catalog.rs`. The catalog is generated from
+the same canonical JSON by `scripts/sync-i18n.mjs`.
+
+**Desktop Slint** has not yet completed canonical catalog integration. Its
+visible strings must not be treated as fully localized merely because the
+shared EN/FA catalogs pass structural checks.
 
 Never edit generated files directly. Change the canonical JSON, registry,
-React source, or generator, then regenerate all four targets.
+React source, or generator, then regenerate the remaining React targets and
+the Admin Slint Rust catalog.
 
 ## Formatting and pluralization
 

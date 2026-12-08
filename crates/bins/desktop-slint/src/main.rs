@@ -4,7 +4,10 @@
 //! the session-bound command/query adapter. Secrets remain in Rust and the
 //! platform keyring; Slint receives presentation-only state.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc, Mutex,
+};
 use std::time::Duration;
 
 use adapter::DesktopCommandQueryAdapter;
@@ -60,6 +63,7 @@ fn start_startup(
     handle: tokio::runtime::Handle,
     state: SharedComposition,
     weak: slint::Weak<DesktopWindow>,
+    notification_monitor_started: Arc<AtomicBool>,
 ) {
     if let Some(ui) = weak.upgrade() {
         ui.set_startup_message("Preparing the secure ONYX workspace…".into());
@@ -73,6 +77,13 @@ fn start_startup(
                 *state
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(composition);
+
+                start_notification_monitor(
+                    handle.clone(),
+                    Arc::clone(&state),
+                    weak.clone(),
+                    Arc::clone(&notification_monitor_started),
+                );
 
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(ui) = weak.upgrade() {
@@ -103,6 +114,84 @@ fn start_startup(
                     }
                 });
             }
+        }
+    });
+}
+
+fn start_notification_monitor(
+    handle: tokio::runtime::Handle,
+    state: SharedComposition,
+    weak: slint::Weak<DesktopWindow>,
+    started: Arc<AtomicBool>,
+) {
+    if started.swap(true, Ordering::AcqRel) {
+        return;
+    }
+
+    handle.spawn(async move {
+        loop {
+            let Some(composition) = current_composition(&state) else {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                continue;
+            };
+            let Some(summary) = composition.current_summary().await else {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                continue;
+            };
+            let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+            let mut subscription = match adapter.subscribe_events().await {
+                Ok(subscription) => subscription,
+                Err(error) => {
+                    tracing::warn!(%error, "could not subscribe to notification invalidation events");
+                    tokio::time::sleep(Duration::from_secs(2)).await;
+                    continue;
+                }
+            };
+            let subscribed_organization = summary.organization_id;
+
+            loop {
+                tokio::select! {
+                    event = subscription.recv() => {
+                        let Some(event) = event else {
+                            break;
+                        };
+                        let is_notification = event
+                            .pointer("/aggregate_ref/type")
+                            .and_then(Value::as_str)
+                            == Some("notification");
+                        if !is_notification {
+                            continue;
+                        }
+                        let Some(current_summary) = composition.current_summary().await else {
+                            break;
+                        };
+                        if current_summary.organization_id != subscribed_organization {
+                            break;
+                        }
+                        let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+                        let inbox = adapter
+                            .execute_query("ListNotifications", current_summary.user_id)
+                            .await;
+                        let weak = weak.clone();
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(ui) = weak.upgrade() {
+                                update_notification_inbox(&ui, inbox);
+                            }
+                        });
+                    }
+                    _ = tokio::time::sleep(Duration::from_secs(2)) => {
+                        let current_summary = composition.current_summary().await;
+                        if current_summary
+                            .as_ref()
+                            .map(|current| current.organization_id)
+                            != Some(subscribed_organization)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
         }
     });
 }
@@ -218,6 +307,545 @@ fn update_task_view(
     }
 }
 
+fn update_approval_view(
+    ui: &DesktopWindow,
+    approval_state: &Arc<Mutex<Option<(ObjectId, u64)>>>,
+    target_id: ObjectId,
+    result: Result<Option<desktop_views::LoadedAggregateView>, String>,
+) {
+    match result {
+        Ok(Some(view)) => {
+            let title = desktop_views::aggregate_string(&view.aggregate, "title", "(untitled)");
+            let status = desktop_views::aggregate_string(&view.aggregate, "status", "Unknown");
+            let description =
+                desktop_views::aggregate_optional_string(&view.aggregate, "description");
+            *approval_state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                Some((target_id, view.version));
+            ui.set_approval_detail_title(title.into());
+            ui.set_approval_detail_status(status.into());
+            ui.set_approval_detail_description(description.into());
+            ui.set_approval_detail_version(view.version.to_string().into());
+            ui.set_approval_detail_visible(true);
+            ui.set_approval_detail_message("Task loaded for review.".into());
+        }
+        Ok(None) => {
+            *approval_state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            ui.set_approval_detail_visible(false);
+            ui.set_approval_detail_message("No task was found for this ID.".into());
+        }
+        Err(error) => {
+            *approval_state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+            ui.set_approval_detail_visible(false);
+            ui.set_approval_detail_message(format!("Could not load task: {error}").into());
+        }
+    }
+}
+
+fn update_notification_inbox(ui: &DesktopWindow, result: Result<serde_json::Value, String>) {
+    match result {
+        Ok(value) => {
+            let notifications = value
+                .pointer("/aggregate/notifications")
+                .and_then(Value::as_array);
+            let Some(notifications) = notifications else {
+                ui.set_notification_inbox_text(
+                    "The notification query returned an invalid inbox.".into(),
+                );
+                ui.set_notification_message("Could not read notifications.".into());
+                return;
+            };
+            if notifications.is_empty() {
+                ui.set_notification_inbox_text("No notifications.".into());
+            } else {
+                let rendered = notifications
+                    .iter()
+                    .map(|notification| {
+                        let title =
+                            desktop_views::aggregate_string(notification, "title", "(untitled)");
+                        let message =
+                            desktop_views::aggregate_optional_string(notification, "message");
+                        let priority =
+                            desktop_views::aggregate_string(notification, "priority", "normal");
+                        let status =
+                            desktop_views::aggregate_string(notification, "status", "unknown");
+                        let id = notification
+                            .get("id")
+                            .and_then(|id| serde_json::to_string(id).ok())
+                            .unwrap_or_else(|| "(missing ID)".to_string());
+                        format!("{title} [{priority}] — {status}\n{message}\nID: {id}\n")
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                ui.set_notification_inbox_text(rendered.into());
+            }
+            ui.set_notification_message(
+                "Inbox refreshed from the local organization replica.".into(),
+            );
+        }
+        Err(error) => {
+            ui.set_notification_inbox_text("Notifications are unavailable.".into());
+            ui.set_notification_message(format!("Could not load notifications: {error}").into());
+        }
+    }
+}
+
+async fn run_file_action(
+    composition: Arc<SlintComposition>,
+    action: &str,
+    first: &str,
+    second: &str,
+) -> Result<String, String> {
+    let summary = composition
+        .current_summary()
+        .await
+        .ok_or_else(|| "an authenticated session is required".to_string())?;
+    let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+    let parse_id = |raw: &str, field: &str| {
+        desktop_views::parse_object_id_wire(raw)
+            .map_err(|error| format!("invalid {field}: {error}"))
+    };
+    let id = parse_id(first, "file asset ID")?;
+    if action == "lookup-file" {
+        let view = adapter
+            .execute_query("GetFileAsset", id)
+            .await
+            .and_then(decode_loaded_aggregate)?
+            .ok_or_else(|| "no file asset found for this ID".to_string())?;
+        let name = desktop_views::aggregate_string(&view.aggregate, "file_name", "(unnamed)");
+        let mime = desktop_views::aggregate_string(&view.aggregate, "mime_type", "unknown");
+        let status = desktop_views::aggregate_string(&view.aggregate, "status", "Unknown");
+        let versions = view
+            .aggregate
+            .get("versions")
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .enumerate()
+                    .map(|(index, item)| {
+                        let hash = item
+                            .get("content_hash")
+                            .and_then(Value::as_str)
+                            .map(str::to_owned)
+                            .or_else(|| {
+                                item.get("content_hash")
+                                    .and_then(|value| value.get(0))
+                                    .and_then(Value::as_str)
+                                    .map(str::to_owned)
+                            })
+                            .unwrap_or_else(|| "(hash unavailable)".to_string());
+                        let size = item.get("size_bytes").and_then(Value::as_u64).unwrap_or(0);
+                        format!("Version {}: {} bytes — {}", index + 1, size, hash)
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            })
+            .unwrap_or_else(|| "No versions.".to_string());
+        return Ok(format!(
+            "{name}\nStatus: {status}\nType: {mime}\nVersion: {}\nLifecycle: {}\nAsset ID: {}\n{versions}",
+            view.version,
+            view.lifecycle_epoch,
+            serde_json::to_string(&id).unwrap_or_default()
+        ));
+    }
+    let view = adapter
+        .execute_query("GetFileAsset", id)
+        .await
+        .and_then(decode_loaded_aggregate)?
+        .ok_or_else(|| "no file asset found for this ID".to_string())?;
+    let (command, payload) = match action {
+        "grant-file-access" | "revoke-file-access" => {
+            let user_id = parse_id(second, "user ID")?;
+            let command = if action == "grant-file-access" {
+                "GrantFileAccess"
+            } else {
+                "RevokeFileAccess"
+            };
+            let mut command_payload = serde_json::Map::new();
+            command_payload.insert(command.to_string(), serde_json::json!({"user_id": user_id}));
+            (command, Value::Object(command_payload))
+        }
+        "quarantine-file" if !second.trim().is_empty() => (
+            "QuarantineFile",
+            serde_json::json!({"QuarantineFile": {"reason": second}}),
+        ),
+        "archive-file" => (
+            "ArchiveFile",
+            serde_json::json!({"ArchiveFile": {"reason": null}}),
+        ),
+        "quarantine-file" => return Err("a quarantine reason is required".to_string()),
+        _ => return Err("unsupported file action".to_string()),
+    };
+    let mut envelope = desktop_views::command_envelope(
+        &summary,
+        composition.device_id(),
+        command,
+        "file_asset",
+        id,
+        view.version,
+        payload,
+    );
+    envelope.expected_lifecycle_epoch = platform_kernel::LifecycleEpoch(view.lifecycle_epoch);
+    adapter.execute_command(envelope).await?;
+    Ok(format!(
+        "{command} completed. Refresh the file asset to confirm its state."
+    ))
+}
+
+fn ensure_parent_supergroup_membership(
+    parent_aggregate: &Value,
+    user_id: ObjectId,
+) -> Result<(), String> {
+    let conversation_type =
+        desktop_views::aggregate_string(parent_aggregate, "conversation_type", "Unknown");
+    if conversation_type != "Supergroup" {
+        return Err("SubTeam parent must resolve to a Supergroup".to_string());
+    }
+    let members = parent_aggregate
+        .get("members")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "parent Supergroup membership is unavailable".to_string())?;
+    let user_id = serde_json::to_value(user_id).map_err(|error| error.to_string())?;
+    if !members.contains(&user_id) {
+        return Err("target user is not a member of the parent Supergroup".to_string());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod messaging_authority_tests {
+    use super::{ensure_parent_supergroup_membership, ObjectId};
+
+    #[test]
+    fn subteam_membership_is_derived_from_the_parent_aggregate() {
+        let member = ObjectId([1; 16]);
+        let non_member = ObjectId([2; 16]);
+        let parent = serde_json::json!({
+            "conversation_type": "Supergroup",
+            "members": [member]
+        });
+
+        assert!(ensure_parent_supergroup_membership(&parent, member).is_ok());
+        assert!(ensure_parent_supergroup_membership(&parent, non_member).is_err());
+
+        let wrong_parent_type = serde_json::json!({
+            "conversation_type": "Channel",
+            "members": [member]
+        });
+        assert!(ensure_parent_supergroup_membership(&wrong_parent_type, member).is_err());
+    }
+}
+
+async fn run_messaging_action(
+    composition: Arc<SlintComposition>,
+    action: &str,
+    first: &str,
+    second: &str,
+    _third: &str,
+) -> Result<String, String> {
+    let summary = composition
+        .current_summary()
+        .await
+        .ok_or_else(|| "an authenticated session is required".to_string())?;
+    let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+    let parse_id = |raw: &str, field: &str| {
+        desktop_views::parse_object_id_wire(raw)
+            .map_err(|error| format!("invalid {field}: {error}"))
+    };
+    match action {
+        "create-conversation" => {
+            let parent = match first {
+                "SubTeam" => {
+                    let parent_id = parse_id(second, "parent Supergroup ID")?;
+                    let parent = adapter
+                        .execute_query("GetConversation", parent_id)
+                        .await
+                        .and_then(decode_loaded_aggregate)?
+                        .ok_or_else(|| {
+                            "parent Supergroup is not available in the local replica".to_string()
+                        })?;
+                    ensure_parent_supergroup_membership(&parent.aggregate, summary.user_id)?;
+                    serde_json::to_value(parent_id).map_err(|error| error.to_string())?
+                }
+                "Direct" | "Channel" | "Supergroup" => {
+                    if !second.trim().is_empty() {
+                        return Err(
+                            "a parent Supergroup ID is only valid for a SubTeam".to_string()
+                        );
+                    }
+                    Value::Null
+                }
+                _ => return Err("unsupported conversation type".to_string()),
+            };
+            let target_id = ObjectId::new_random();
+            let envelope = desktop_views::command_envelope(
+                &summary,
+                composition.device_id(),
+                "CreateConversation",
+                "conversation",
+                target_id,
+                0,
+                serde_json::json!({
+                    "CreateConversation": {
+                        "conversation_type": first,
+                        "parent_supergroup": parent
+                    }
+                }),
+            );
+            let result = adapter.execute_command(envelope).await?;
+            let id = result
+                .get("conversation_id")
+                .cloned()
+                .ok_or_else(|| "CreateConversation returned no conversation_id".to_string())?;
+            Ok(format!(
+                "Conversation created. ID: {}",
+                serde_json::to_string(&id).unwrap_or_default()
+            ))
+        }
+        "lookup-conversation" => {
+            let id = parse_id(first, "conversation ID")?;
+            let view = adapter
+                .execute_query("GetConversation", id)
+                .await
+                .and_then(decode_loaded_aggregate)?
+                .ok_or_else(|| "no conversation found for this ID".to_string())?;
+            let kind =
+                desktop_views::aggregate_string(&view.aggregate, "conversation_type", "Unknown");
+            let members = view
+                .aggregate
+                .get("members")
+                .and_then(Value::as_array)
+                .map(Vec::len)
+                .unwrap_or(0);
+            Ok(format!(
+                "Conversation: {kind}\nMembers: {members}\nVersion: {}\nLifecycle: {}\nID: {}",
+                view.version,
+                view.lifecycle_epoch,
+                serde_json::to_string(&id).unwrap_or_default()
+            ))
+        }
+        "add-member" => {
+            let id = parse_id(first, "conversation ID")?;
+            let user_id = parse_id(second, "member user ID")?;
+            let view = adapter
+                .execute_query("GetConversation", id)
+                .await
+                .and_then(decode_loaded_aggregate)?
+                .ok_or_else(|| "no conversation found for this ID".to_string())?;
+            let conversation_type =
+                desktop_views::aggregate_string(&view.aggregate, "conversation_type", "Unknown");
+            let parent_member = if conversation_type == "SubTeam" {
+                let parent_id_value = view
+                    .aggregate
+                    .get("parent_supergroup")
+                    .cloned()
+                    .filter(|value| !value.is_null())
+                    .ok_or_else(|| "SubTeam has no parent Supergroup reference".to_string())?;
+                let parent_id: ObjectId = serde_json::from_value(parent_id_value)
+                    .map_err(|error| format!("invalid parent Supergroup ID: {error}"))?;
+                let parent = adapter
+                    .execute_query("GetConversation", parent_id)
+                    .await
+                    .and_then(decode_loaded_aggregate)?
+                    .ok_or_else(|| "parent Supergroup is not available in the local replica".to_string())?;
+                ensure_parent_supergroup_membership(&parent.aggregate, user_id)?;
+                true
+            } else {
+                false
+            };
+            let mut envelope = desktop_views::command_envelope(
+                &summary,
+                composition.device_id(),
+                "AddMember",
+                "conversation",
+                id,
+                view.version,
+                serde_json::json!({
+                    "AddMember": {
+                        "user_id": user_id,
+                        "is_parent_supergroup_member": parent_member
+                    }
+                }),
+            );
+            envelope.expected_lifecycle_epoch =
+                platform_kernel::LifecycleEpoch(view.lifecycle_epoch);
+            adapter.execute_command(envelope).await?;
+            Ok(
+                "Member added. Re-open the conversation to confirm the updated membership."
+                    .to_string(),
+            )
+        }
+        "post-message" => {
+            let conversation_id = parse_id(first, "conversation ID")?;
+            if second.trim().is_empty() {
+                return Err("message text cannot be empty".to_string());
+            }
+            let envelope = desktop_views::command_envelope(
+                &summary,
+                composition.device_id(),
+                "PostMessage",
+                "message",
+                ObjectId::new_random(),
+                0,
+                serde_json::json!({
+                    "PostMessage": {
+                        "conversation_id": conversation_id,
+                        "body": second
+                    }
+                }),
+            );
+            let result = adapter.execute_command(envelope).await?;
+            let id = result
+                .get("message_id")
+                .cloned()
+                .ok_or_else(|| "PostMessage returned no message_id".to_string())?;
+            Ok(format!(
+                "Message posted. ID: {}",
+                serde_json::to_string(&id).unwrap_or_default()
+            ))
+        }
+        "lookup-message" => {
+            let id = parse_id(first, "message ID")?;
+            let view = adapter
+                .execute_query("GetMessage", id)
+                .await
+                .and_then(decode_loaded_aggregate)?
+                .ok_or_else(|| "no message found for this ID".to_string())?;
+            let status = desktop_views::aggregate_string(&view.aggregate, "status", "Unknown");
+            let body = desktop_views::aggregate_optional_string(&view.aggregate, "body");
+            Ok(format!(
+                "Message status: {status}\nVersion: {}\n{body}",
+                view.version
+            ))
+        }
+        "edit-message" | "redact-message" | "add-reaction" | "remove-reaction" => {
+            let id = parse_id(first, "message ID")?;
+            let view = adapter
+                .execute_query("GetMessage", id)
+                .await
+                .and_then(decode_loaded_aggregate)?
+                .ok_or_else(|| "no message found for this ID".to_string())?;
+            let (command, payload) = match action {
+                "edit-message" if !second.trim().is_empty() => (
+                    "EditMessage",
+                    serde_json::json!({"EditMessage": {"new_body": second}}),
+                ),
+                "edit-message" => return Err("new message text cannot be empty".to_string()),
+                "redact-message" if !second.trim().is_empty() => (
+                    "RedactMessage",
+                    serde_json::json!({"RedactMessage": {"reason": second}}),
+                ),
+                "redact-message" => return Err("a redaction reason is required".to_string()),
+                "add-reaction" if !second.trim().is_empty() => (
+                    "AddReaction",
+                    serde_json::json!({"AddReaction": {"emoji_code": second}}),
+                ),
+                "remove-reaction" if !second.trim().is_empty() => (
+                    "RemoveReaction",
+                    serde_json::json!({"RemoveReaction": {"emoji_code": second}}),
+                ),
+                _ => return Err("a reaction code is required".to_string()),
+            };
+            let mut envelope = desktop_views::command_envelope(
+                &summary,
+                composition.device_id(),
+                command,
+                "message",
+                id,
+                view.version,
+                payload,
+            );
+            envelope.expected_lifecycle_epoch =
+                platform_kernel::LifecycleEpoch(view.lifecycle_epoch);
+            adapter.execute_command(envelope).await?;
+            Ok(format!(
+                "{command} completed. Refresh the message to confirm its state."
+            ))
+        }
+        "send-connection" => {
+            let recipient_id = parse_id(first, "recipient user ID")?;
+            let envelope = desktop_views::command_envelope(
+                &summary,
+                composition.device_id(),
+                "SendConnectionRequest",
+                "connection_request",
+                ObjectId::new_random(),
+                0,
+                serde_json::json!({"SendConnectionRequest": {"recipient_id": recipient_id}}),
+            );
+            let result = adapter.execute_command(envelope).await?;
+            let id = result
+                .get("connection_request_id")
+                .cloned()
+                .ok_or_else(|| {
+                    "SendConnectionRequest returned no connection_request_id".to_string()
+                })?;
+            Ok(format!(
+                "Connection request sent. ID: {}",
+                serde_json::to_string(&id).unwrap_or_default()
+            ))
+        }
+        "lookup-connection" => {
+            let id = parse_id(first, "connection request ID")?;
+            let view = adapter
+                .execute_query("GetConnectionRequest", id)
+                .await
+                .and_then(decode_loaded_aggregate)?
+                .ok_or_else(|| "no connection request found for this ID".to_string())?;
+            let status = desktop_views::aggregate_string(&view.aggregate, "status", "Unknown");
+            Ok(format!(
+                "Connection request status: {status}\nVersion: {}\nID: {}",
+                view.version,
+                serde_json::to_string(&id).unwrap_or_default()
+            ))
+        }
+        "accept-connection" | "decline-connection" | "revoke-connection" => {
+            let id = parse_id(first, "connection request ID")?;
+            let view = adapter
+                .execute_query("GetConnectionRequest", id)
+                .await
+                .and_then(decode_loaded_aggregate)?
+                .ok_or_else(|| "no connection request found for this ID".to_string())?;
+            let (command, payload) = match action {
+                "accept-connection" => (
+                    "AcceptConnectionRequest",
+                    serde_json::json!({"AcceptConnectionRequest": null}),
+                ),
+                "decline-connection" => (
+                    "DeclineConnectionRequest",
+                    serde_json::json!({"DeclineConnectionRequest": null}),
+                ),
+                _ => (
+                    "RevokeConnectionRequest",
+                    serde_json::json!({"RevokeConnectionRequest": null}),
+                ),
+            };
+            let mut envelope = desktop_views::command_envelope(
+                &summary,
+                composition.device_id(),
+                command,
+                "connection_request",
+                id,
+                view.version,
+                payload,
+            );
+            envelope.expected_lifecycle_epoch =
+                platform_kernel::LifecycleEpoch(view.lifecycle_epoch);
+            adapter.execute_command(envelope).await?;
+            Ok(format!(
+                "{command} completed. Refresh the request to confirm its state."
+            ))
+        }
+        _ => Err("unsupported messaging action".to_string()),
+    }
+}
+
 fn decode_loaded_aggregate(
     value: Value,
 ) -> Result<Option<desktop_views::LoadedAggregateView>, String> {
@@ -235,15 +863,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let composition: SharedComposition = Arc::new(Mutex::new(None));
     let task_detail_state: Arc<Mutex<Option<(ObjectId, u64)>>> = Arc::new(Mutex::new(None));
+    let approval_detail_state: Arc<Mutex<Option<(ObjectId, u64)>>> = Arc::new(Mutex::new(None));
+    let notification_monitor_started = Arc::new(AtomicBool::new(false));
 
     let startup_state = Arc::clone(&composition);
     let startup_handle = runtime.handle().clone();
     let startup_weak = ui.as_weak();
+    let startup_notification_monitor_started = Arc::clone(&notification_monitor_started);
     ui.on_startup_retry_requested(move || {
         start_startup(
             startup_handle.clone(),
             Arc::clone(&startup_state),
             startup_weak.clone(),
+            Arc::clone(&startup_notification_monitor_started),
         );
     });
 
@@ -507,7 +1139,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let weak = mission_create_weak.clone();
         mission_create_handle.spawn(async move {
             let result = async {
-                let summary = composition.current_summary().await
+                let summary = composition
+                    .current_summary()
+                    .await
                     .ok_or_else(|| "an authenticated session is required".to_string())?;
                 let payload = serde_json::json!({
                     "CreateMission": {
@@ -534,7 +1168,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let loaded = adapter.execute_query("GetMission", id).await
                     .and_then(decode_loaded_aggregate)?;
                 Ok::<_, String>((desktop_views::object_id_wire(id)?, loaded))
-            }.await;
+            }
+            .await;
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = weak.upgrade() {
                     ui.set_busy(false);
@@ -751,6 +1386,457 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     });
 
+    // S13 Approvals: only a task loaded by canonical ID and currently in
+    // Submitted state is offered for review. The command carries the loaded
+    // aggregate version and session-derived actor/device/organization.
+    let approval_query_state = Arc::clone(&composition);
+    let approval_query_handle = runtime.handle().clone();
+    let approval_query_weak = ui.as_weak();
+    let approval_query_detail = Arc::clone(&approval_detail_state);
+    ui.on_approval_lookup_requested(move |raw_id| {
+        let target_id = match desktop_views::parse_object_id_wire(raw_id.as_str()) {
+            Ok(id) => id,
+            Err(error) => {
+                if let Some(ui) = approval_query_weak.upgrade() {
+                    ui.set_approval_detail_visible(false);
+                    ui.set_approval_detail_message(error.into());
+                }
+                return;
+            }
+        };
+        if let Some(ui) = approval_query_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_approval_detail_message("Loading task for review…".into());
+        }
+        let Some(composition) = current_composition(&approval_query_state) else {
+            if let Some(ui) = approval_query_weak.upgrade() {
+                ui.set_busy(false);
+                ui.set_approval_detail_message("The secure workspace is not initialized.".into());
+            }
+            return;
+        };
+        let weak = approval_query_weak.clone();
+        let state = Arc::clone(&approval_query_detail);
+        approval_query_handle.spawn(async move {
+            let result = DesktopCommandQueryAdapter::new(composition)
+                .execute_query("GetTask", target_id)
+                .await
+                .and_then(decode_loaded_aggregate);
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    update_approval_view(&ui, &state, target_id, result);
+                }
+            });
+        });
+    });
+
+    let approval_decision_state = Arc::clone(&composition);
+    let approval_decision_handle = runtime.handle().clone();
+    let approval_decision_weak = ui.as_weak();
+    let approval_decision_detail = Arc::clone(&approval_detail_state);
+    ui.on_approval_decision_requested(move |command_type, reason| {
+        let command_type = command_type.to_string();
+        let reason = reason.to_string();
+        if command_type != "ApproveTask" && command_type != "RejectTask" {
+            if let Some(ui) = approval_decision_weak.upgrade() {
+                ui.set_approval_detail_message("Unsupported approval decision.".into());
+            }
+            return;
+        }
+        if command_type == "RejectTask" && reason.trim().is_empty() {
+            if let Some(ui) = approval_decision_weak.upgrade() {
+                ui.set_approval_detail_message("A rejection reason is required.".into());
+            }
+            return;
+        }
+        let Some((target_id, expected_version)) = *approval_decision_detail
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        else {
+            if let Some(ui) = approval_decision_weak.upgrade() {
+                ui.set_approval_detail_message("Load a submitted task before reviewing it.".into());
+            }
+            return;
+        };
+        let Some(composition) = current_composition(&approval_decision_state) else {
+            if let Some(ui) = approval_decision_weak.upgrade() {
+                ui.set_approval_detail_message("The secure workspace is not initialized.".into());
+            }
+            return;
+        };
+        if let Some(ui) = approval_decision_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_approval_detail_message(
+                if command_type == "ApproveTask" {
+                    "Approving task…"
+                } else {
+                    "Rejecting task…"
+                }
+                .into(),
+            );
+        }
+        let weak = approval_decision_weak.clone();
+        let state = Arc::clone(&approval_decision_detail);
+        approval_decision_handle.spawn(async move {
+            let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+            let result = async {
+                let summary = composition
+                    .current_summary()
+                    .await
+                    .ok_or_else(|| "an authenticated session is required".to_string())?;
+                let payload = if command_type == "ApproveTask" {
+                    serde_json::json!({ "ApproveTask": { "reason": reason.trim() } })
+                } else {
+                    serde_json::json!({ "RejectTask": { "reason": reason.trim() } })
+                };
+                let envelope = desktop_views::command_envelope(
+                    &summary,
+                    composition.device_id(),
+                    &command_type,
+                    "task",
+                    target_id,
+                    expected_version,
+                    payload,
+                );
+                adapter.execute_command(envelope).await?;
+                adapter
+                    .execute_query("GetTask", target_id)
+                    .await
+                    .and_then(decode_loaded_aggregate)
+            }
+            .await;
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    match result {
+                        Ok(view) => {
+                            update_approval_view(&ui, &state, target_id, Ok(view));
+                            ui.set_approval_reason_input("".into());
+                            ui.set_approval_detail_message(
+                                "Decision recorded. Task refreshed.".into(),
+                            );
+                        }
+                        Err(error) => {
+                            ui.set_approval_detail_message(
+                                format!("Could not record decision: {error}").into(),
+                            );
+                        }
+                    }
+                }
+            });
+        });
+    });
+
+    // S14 Notifications: the inbox is scoped to the authenticated session user.
+    let notification_query_state = Arc::clone(&composition);
+    let notification_query_handle = runtime.handle().clone();
+    let notification_query_weak = ui.as_weak();
+    ui.on_notification_refresh_requested(move || {
+        let Some(composition) = current_composition(&notification_query_state) else {
+            if let Some(ui) = notification_query_weak.upgrade() {
+                ui.set_notification_message("Sign in to load notifications.".into());
+            }
+            return;
+        };
+        let weak = notification_query_weak.clone();
+        notification_query_handle.spawn(async move {
+            let result = async {
+                let summary = composition
+                    .current_summary()
+                    .await
+                    .ok_or_else(|| "no active session".to_string())?;
+                let adapter = DesktopCommandQueryAdapter::new(composition);
+                adapter
+                    .execute_query("ListNotifications", summary.user_id)
+                    .await
+            }
+            .await;
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    update_notification_inbox(&ui, result);
+                }
+            });
+        });
+    });
+
+    let notification_ack_state = Arc::clone(&composition);
+    let notification_ack_handle = runtime.handle().clone();
+    let notification_ack_weak = ui.as_weak();
+    ui.on_notification_acknowledge_requested(move |raw_id| {
+        let target_id = match desktop_views::parse_object_id_wire(raw_id.as_str()) {
+            Ok(id) => id,
+            Err(error) => {
+                if let Some(ui) = notification_ack_weak.upgrade() {
+                    ui.set_notification_message(format!("Invalid notification ID: {error}").into());
+                }
+                return;
+            }
+        };
+        let Some(composition) = current_composition(&notification_ack_state) else {
+            if let Some(ui) = notification_ack_weak.upgrade() {
+                ui.set_notification_message("Sign in to acknowledge notifications.".into());
+            }
+            return;
+        };
+        if let Some(ui) = notification_ack_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_notification_message("Acknowledging notification…".into());
+        }
+        let weak = notification_ack_weak.clone();
+        notification_ack_handle.spawn(async move {
+            let result = async {
+                let summary = composition
+                    .current_summary()
+                    .await
+                    .ok_or_else(|| "no active session".to_string())?;
+                let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+                let inbox = adapter
+                    .execute_query("ListNotifications", summary.user_id)
+                    .await?;
+                let notifications = inbox
+                    .pointer("/aggregate/notifications")
+                    .and_then(Value::as_array)
+                    .ok_or_else(|| "notification inbox has an invalid shape".to_string())?;
+                let notification = notifications
+                    .iter()
+                    .find(|item| {
+                        item.get("id")
+                            .and_then(|id| serde_json::from_value::<ObjectId>(id.clone()).ok())
+                            == Some(target_id)
+                    })
+                    .ok_or_else(|| {
+                        "notification is not present in the active user's inbox".to_string()
+                    })?;
+                let version = notification
+                    .get("version")
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| "notification version is missing".to_string())?;
+                let lifecycle_epoch = notification
+                    .get("lifecycle_epoch")
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| "notification lifecycle epoch is missing".to_string())?;
+                let mut envelope = desktop_views::command_envelope(
+                    &summary,
+                    composition.device_id(),
+                    "Acknowledge",
+                    "notification",
+                    target_id,
+                    version,
+                    serde_json::json!("Acknowledge"),
+                );
+                envelope.expected_lifecycle_epoch =
+                    platform_kernel::LifecycleEpoch(lifecycle_epoch);
+                adapter.execute_command(envelope).await?;
+                adapter
+                    .execute_query("ListNotifications", summary.user_id)
+                    .await
+            }
+            .await;
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    match result {
+                        Ok(inbox) => {
+                            update_notification_inbox(&ui, Ok(inbox));
+                            ui.set_notification_message("Notification acknowledged.".into());
+                        }
+                        Err(error) => {
+                            ui.set_notification_message(
+                                format!("Could not acknowledge notification: {error}").into(),
+                            );
+                        }
+                    }
+                }
+            });
+        });
+    });
+
+    let file_action_state = Arc::clone(&composition);
+    let file_action_handle = runtime.handle().clone();
+    let file_action_weak = ui.as_weak();
+    ui.on_file_action_requested(move |action, first, second| {
+        let action = action.to_string();
+        let first = first.to_string();
+        let second = second.to_string();
+        let Some(composition) = current_composition(&file_action_state) else {
+            if let Some(ui) = file_action_weak.upgrade() {
+                ui.set_file_message("Sign in to manage file assets.".into());
+            }
+            return;
+        };
+        if let Some(ui) = file_action_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_file_message("Working with the file asset…".into());
+        }
+        let weak = file_action_weak.clone();
+        file_action_handle.spawn(async move {
+            let result = run_file_action(composition, &action, &first, &second).await;
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    match result {
+                        Ok(message) if action == "lookup-file" => {
+                            ui.set_file_asset_detail_text(message.into());
+                            ui.set_file_message("File asset loaded.".into());
+                        }
+                        Ok(message) => ui.set_file_message(message.into()),
+                        Err(error) => {
+                            ui.set_file_message(format!("File operation failed: {error}").into());
+                        }
+                    }
+                }
+            });
+        });
+    });
+
+    // S16 Messaging and Connections: every operation uses the registered
+    // aggregate queries and session-bound command adapter. No list query is invented.
+    let messaging_state = Arc::clone(&composition);
+    let messaging_handle = runtime.handle().clone();
+    let messaging_weak = ui.as_weak();
+    ui.on_messaging_action_requested(move |action, first, second, third| {
+        let action = action.to_string();
+        let first = first.to_string();
+        let second = second.to_string();
+        let third = third.to_string();
+        let Some(composition) = current_composition(&messaging_state) else {
+            if let Some(ui) = messaging_weak.upgrade() {
+                ui.set_messaging_action_result("Sign in to use Messaging and Connections.".into());
+            }
+            return;
+        };
+        if let Some(ui) = messaging_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_messaging_action_result("Working…".into());
+        }
+        let weak = messaging_weak.clone();
+        messaging_handle.spawn(async move {
+            let result = run_messaging_action(composition, &action, &first, &second, &third).await;
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    ui.set_messaging_action_result(match result {
+                        Ok(message) => message.into(),
+                        Err(error) => format!("Operation failed: {error}").into(),
+                    });
+                }
+            });
+        });
+    });
+
+    // S15 Files: native dialogs are the only source of local paths. The
+    // coordinator remains the transport boundary; the UI cannot choose a route.
+    let file_upload_state = Arc::clone(&composition);
+    let file_upload_handle = runtime.handle().clone();
+    let file_upload_weak = ui.as_weak();
+    ui.on_file_upload_picker_requested(move || {
+        if let Some(ui) = file_upload_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_file_message("Choose a local file to upload (maximum 100 MiB)…".into());
+        }
+        let weak = file_upload_weak.clone();
+        let state = Arc::clone(&file_upload_state);
+        file_upload_handle.spawn(async move {
+            let selected = tokio::task::spawn_blocking(|| rfd::FileDialog::new().pick_file())
+                .await
+                .map_err(|error| format!("file picker failed: {error}"));
+            let result = match selected {
+                Ok(Some(path)) => {
+                    if let Some(composition) = current_composition(&state) {
+                        let adapter = DesktopCommandQueryAdapter::new(composition);
+                        adapter.upload_file(&path).await.map(Some)
+                    } else {
+                        Err("the secure workspace is not initialized".to_string())
+                    }
+                }
+                Ok(None) => Ok(None),
+                Err(error) => Err(error),
+            };
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    match result {
+                        Ok(Some(outcome)) => {
+                            let asset_id = serde_json::to_string(&outcome.file_asset_id)
+                                .unwrap_or_default();
+                            ui.set_file_asset_id_input(asset_id.clone().into());
+                            ui.set_file_content_hash_input(outcome.content_hash.clone().into());
+                            ui.set_file_message(
+                                format!(
+                                    "Uploaded {} bytes. File asset ID (16-byte JSON array): {}. Content hash: {}",
+                                    outcome.size_bytes, asset_id, outcome.content_hash
+                                )
+                                .into(),
+                            );
+                        }
+                        Ok(None) => ui.set_file_message("Upload cancelled.".into()),
+                        Err(error) => {
+                            ui.set_file_message(format!("Upload failed: {error}").into());
+                        }
+                    }
+                }
+            });
+        });
+    });
+
+    let file_download_state = Arc::clone(&composition);
+    let file_download_handle = runtime.handle().clone();
+    let file_download_weak = ui.as_weak();
+    ui.on_file_download_picker_requested(move |file_asset_id, content_hash| {
+        let file_asset_id = match desktop_views::parse_object_id_wire(&file_asset_id) {
+            Ok(id) => id,
+            Err(error) => {
+                if let Some(ui) = file_download_weak.upgrade() {
+                    ui.set_file_message(format!("Enter a valid file asset ID: {error}").into());
+                }
+                return;
+            }
+        };
+        let content_hash = content_hash.to_string();
+        if content_hash.trim().is_empty() {
+            if let Some(ui) = file_download_weak.upgrade() {
+                ui.set_file_message("Enter a content hash first.".into());
+            }
+            return;
+        }
+        if let Some(ui) = file_download_weak.upgrade() {
+            ui.set_busy(true);
+            ui.set_file_message("Choose a new destination for the download…".into());
+        }
+        let weak = file_download_weak.clone();
+        let state = Arc::clone(&file_download_state);
+        file_download_handle.spawn(async move {
+            let selected = tokio::task::spawn_blocking(|| rfd::FileDialog::new().save_file())
+                .await
+                .map_err(|error| format!("save dialog failed: {error}"));
+            let result = match selected {
+                Ok(Some(path)) => {
+                    if let Some(composition) = current_composition(&state) {
+                        let adapter = DesktopCommandQueryAdapter::new(composition);
+                        adapter
+                            .download_file(file_asset_id, &content_hash, &path)
+                            .await
+                            .map(|bytes| format!("Downloaded {bytes} bytes to {}.", path.display()))
+                    } else {
+                        Err("the secure workspace is not initialized".to_string())
+                    }
+                }
+                Ok(None) => Ok("Download cancelled.".to_string()),
+                Err(error) => Err(error),
+            };
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_busy(false);
+                    ui.set_file_message(match result {
+                        Ok(message) => message.into(),
+                        Err(error) => format!("Download failed: {error}").into(),
+                    });
+                }
+            });
+        });
+    });
+
     let logout_state = Arc::clone(&composition);
     let logout_task_detail = Arc::clone(&task_detail_state);
     let logout_handle = runtime.handle().clone();
@@ -805,6 +1891,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_task_detail_description("".into());
                     ui.set_task_detail_visible(false);
                     ui.set_task_detail_message("Sign in to load a task.".into());
+                    ui.set_approval_id_input("".into());
+                    ui.set_approval_reason_input("".into());
+                    ui.set_approval_detail_title("".into());
+                    ui.set_approval_detail_status("".into());
+                    ui.set_approval_detail_description("".into());
+                    ui.set_approval_detail_visible(false);
+                    ui.set_approval_detail_message("Sign in to review a task.".into());
+                    ui.set_notification_inbox_text("Sign in to load notifications.".into());
+                    ui.set_notification_id_input("".into());
+                    ui.set_notification_message("Sign in to load notifications.".into());
+                    ui.set_file_content_hash_input("".into());
+                    ui.set_file_message("Sign in to transfer files.".into());
+                    ui.set_messaging_conversation_type("Channel".into());
+                    ui.set_messaging_parent_supergroup_id("".into());
+                    ui.set_messaging_conversation_id("".into());
+                    ui.set_messaging_member_user_id("".into());
+                    ui.set_messaging_member_is_parent(false);
+                    ui.set_messaging_message_text("".into());
+                    ui.set_messaging_message_id("".into());
+                    ui.set_messaging_message_secondary("".into());
+                    ui.set_messaging_recipient_user_id("".into());
+                    ui.set_messaging_connection_request_id("".into());
+                    ui.set_messaging_action_result(
+                        "Sign in to use Messaging and Connections.".into(),
+                    );
                     ui.set_status("Signed out.".into());
                 }
             });
@@ -820,6 +1931,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         runtime.handle().clone(),
         Arc::clone(&composition),
         ui.as_weak(),
+        Arc::clone(&notification_monitor_started),
     );
 
     ui.run()?;

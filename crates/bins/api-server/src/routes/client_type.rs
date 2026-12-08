@@ -49,9 +49,9 @@ use super::{ApiError, AuthenticatedUser};
 /// `#[serde(rename_all = "snake_case")]` renders `MobileObserver` as
 /// `"mobile_observer"` and every other variant as its lowercase name —
 /// confirmed to match every real client's current login call site
-/// exactly (`"mobile"`: `mobile/lib/net/auth.dart`; `"desktop"`:
-/// `desktop-shell/src/session.rs`; `"admin"`:
-/// `admin-shell/ui/src/pages/Login.tsx`; `"web"`:
+/// exactly (`"mobile"`: `mobile-android` authentication client; `"desktop"`:
+/// `crates/bins/desktop-slint/src/composition.rs`; `"admin"`:
+/// `crates/bins/admin-slint/src/auth.rs`; `"web"`:
 /// `web-ui/src/hooks/useAuth.ts`), not assumed from the rename attribute
 /// alone.
 ///

@@ -1,8 +1,8 @@
 //! Native Slint bridge to ONYX's shared client composition.
 //!
-//! This adapter intentionally delegates to the same registries, event bus,
-//! sync agent and file coordinator as the existing desktop-shell. It does not
-//! create a parallel command model or expose session bearer tokens to the UI.
+//! This adapter delegates to the shared client-composition registries, event bus,
+//! sync agent and file coordinator. It does not create a parallel command model
+//! or expose session bearer tokens to the UI.
 
 use std::{path::Path, sync::Arc};
 
@@ -13,8 +13,127 @@ use client_composition::{
 };
 use platform_contracts::CommandEnvelope;
 use platform_kernel::{ActorContext, ObjectId};
+use sha2::{Digest, Sha256};
 
 use crate::composition::SlintComposition;
+
+const MAX_FILE_SIZE_BYTES: u64 = 100 * 1024 * 1024;
+
+fn ensure_file_size(size: u64) -> Result<(), String> {
+    if size > MAX_FILE_SIZE_BYTES {
+        Err("file exceeds the 100 MiB upload limit".to_string())
+    } else {
+        Ok(())
+    }
+}
+
+fn ensure_content_hash_matches(content: &[u8], expected_hash: &str) -> Result<(), String> {
+    let mut hasher = Sha256::new();
+    hasher.update(content);
+    let actual_hash = hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    if actual_hash != expected_hash {
+        return Err("downloaded file content does not match its recorded SHA-256 hash".to_string());
+    }
+    Ok(())
+}
+
+fn validate_file_download_access(
+    aggregate: &serde_json::Value,
+    user_id: ObjectId,
+    content_hash: &str,
+) -> Result<(), String> {
+    let status = aggregate
+        .get("status")
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| "file asset status is missing".to_string())?;
+    if status != "Active" {
+        return Err("file is not available for download in its current state".to_string());
+    }
+
+    let access = aggregate
+        .get("access")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| "file asset access list is missing".to_string())?;
+    let user_id = serde_json::to_value(user_id).map_err(|error| error.to_string())?;
+    if !access.contains(&user_id) {
+        return Err("the active user is not authorized to download this file".to_string());
+    }
+
+    let versions = aggregate
+        .get("versions")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| "file asset versions are missing".to_string())?;
+    if !versions.iter().any(|version| {
+        version
+            .get("content_hash")
+            .and_then(serde_json::Value::as_str)
+            == Some(content_hash)
+    }) {
+        return Err("content hash is not a recorded version of this file asset".to_string());
+    }
+    Ok(())
+}
+
+/// Writes a completed download without ever replacing an existing destination.
+/// A same-directory hard link is the atomic no-clobber step; if the filesystem
+/// does not support it, the operation fails closed rather than falling back to
+/// an overwriting rename.
+async fn write_download_without_overwrite(
+    destination: &Path,
+    content: &[u8],
+) -> Result<(), String> {
+    use tokio::io::AsyncWriteExt;
+
+    let file_name = destination
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("download");
+    let temporary =
+        destination.with_file_name(format!(".{file_name}.onyx-{}.tmp", uuid::Uuid::new_v4()));
+
+    let write_result = async {
+        let mut file = tokio::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)
+            .await
+            .map_err(|error| format!("creating temporary download {}: {error}", temporary.display()))?;
+        file.write_all(content)
+            .await
+            .map_err(|error| format!("writing temporary download {}: {error}", temporary.display()))?;
+        file.sync_all()
+            .await
+            .map_err(|error| format!("syncing temporary download {}: {error}", temporary.display()))?;
+        Ok::<(), String>(())
+    }
+    .await;
+
+    if let Err(error) = write_result {
+        let _ = tokio::fs::remove_file(&temporary).await;
+        return Err(error);
+    }
+
+    if let Err(error) = tokio::fs::hard_link(&temporary, destination).await {
+        let _ = tokio::fs::remove_file(&temporary).await;
+        if error.kind() == std::io::ErrorKind::AlreadyExists {
+            return Err(
+                "destination already exists; choose a new path to avoid overwriting data"
+                    .to_string(),
+            );
+        }
+        return Err(format!(
+            "creating destination {} without overwriting existing data: {error}",
+            destination.display()
+        ));
+    }
+
+    let _ = tokio::fs::remove_file(&temporary).await;
+    Ok(())
+}
 
 async fn ensure_aggregate_belongs_to_organization(
     state: &client_composition::app_state::AppState,
@@ -158,9 +277,23 @@ impl DesktopCommandQueryAdapter {
         let summary = self.session().await?;
         let state = self.app_state().await?;
         let path = path.as_ref();
-        let content = tokio::fs::read(path)
+        use tokio::io::AsyncReadExt;
+
+        let file = tokio::fs::File::open(path)
+            .await
+            .map_err(|error| format!("opening {}: {error}", path.display()))?;
+        let metadata = file
+            .metadata()
+            .await
+            .map_err(|error| format!("reading metadata for {}: {error}", path.display()))?;
+        ensure_file_size(metadata.len())?;
+        let mut limited_reader = file.take(MAX_FILE_SIZE_BYTES + 1);
+        let mut content = Vec::with_capacity(metadata.len().min(MAX_FILE_SIZE_BYTES) as usize);
+        limited_reader
+            .read_to_end(&mut content)
             .await
             .map_err(|error| format!("reading {}: {error}", path.display()))?;
+        ensure_file_size(content.len() as u64)?;
         let file_name = path
             .file_name()
             .and_then(|name| name.to_str())
@@ -186,9 +319,17 @@ impl DesktopCommandQueryAdapter {
     /// Downloads a content-addressed file into a native filesystem destination.
     pub async fn download_file(
         &self,
+        file_asset_id: ObjectId,
         content_hash: &str,
         destination_path: impl AsRef<Path>,
     ) -> Result<u64, String> {
+        let summary = self.session().await?;
+        let file_asset = self.execute_query("GetFileAsset", file_asset_id).await?;
+        let aggregate = file_asset
+            .get("aggregate")
+            .ok_or_else(|| "file asset query returned no aggregate".to_string())?;
+        validate_file_download_access(aggregate, summary.user_id, content_hash)?;
+
         let state = self.app_state().await?;
         let content = state
             .file_upload_coordinator
@@ -196,9 +337,10 @@ impl DesktopCommandQueryAdapter {
             .await
             .map_err(|error| error.to_string())?
             .ok_or_else(|| format!("no stored content for hash {content_hash}"))?;
-        tokio::fs::write(destination_path.as_ref(), &content)
-            .await
-            .map_err(|error| format!("writing {}: {error}", destination_path.as_ref().display()))?;
+        ensure_file_size(content.len() as u64)?;
+        ensure_content_hash_matches(&content, content_hash)?;
+        let destination = destination_path.as_ref();
+        write_download_without_overwrite(destination, &content).await?;
         Ok(content.len() as u64)
     }
 }
@@ -208,6 +350,66 @@ mod tests {
     use super::*;
     use desktop_session::session_authority::SessionSummary;
     use platform_kernel::OrganizationId;
+
+    #[test]
+    fn upload_size_limit_accepts_exactly_100_mib_and_rejects_larger_files() {
+        assert!(ensure_file_size(MAX_FILE_SIZE_BYTES).is_ok());
+        assert!(ensure_file_size(MAX_FILE_SIZE_BYTES + 1).is_err());
+    }
+
+    #[test]
+    fn download_hash_is_verified_before_writing() {
+        assert!(ensure_content_hash_matches(b"abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad").is_ok());
+        assert!(ensure_content_hash_matches(b"abc", "00").is_err());
+    }
+
+    #[test]
+    fn file_download_requires_active_asset_grant_and_recorded_version() {
+        let user_id = ObjectId([1; 16]);
+        let other_user = ObjectId([9; 16]);
+        let active_asset = serde_json::json!({
+            "status": "Active",
+            "access": [user_id],
+            "versions": [{"content_hash": "abc123", "size_bytes": 6}]
+        });
+        assert!(validate_file_download_access(&active_asset, user_id, "abc123").is_ok());
+        assert!(validate_file_download_access(&active_asset, other_user, "abc123").is_err());
+        assert!(validate_file_download_access(&active_asset, user_id, "not-a-version").is_err());
+
+        let quarantined = serde_json::json!({
+            "status": "Quarantined",
+            "access": [user_id],
+            "versions": [{"content_hash": "abc123", "size_bytes": 6}]
+        });
+        assert!(validate_file_download_access(&quarantined, user_id, "abc123").is_err());
+    }
+
+    #[tokio::test]
+    async fn download_finalization_never_overwrites_an_existing_file() {
+        let dir = tempfile::tempdir().expect("temporary directory");
+        let destination = dir.path().join("existing.txt");
+        tokio::fs::write(&destination, b"keep original")
+            .await
+            .expect("write existing file");
+
+        let error = write_download_without_overwrite(&destination, b"new content")
+            .await
+            .expect_err("existing destination must be preserved");
+        assert!(error.contains("already exists"));
+        assert_eq!(
+            tokio::fs::read(&destination).await.unwrap(),
+            b"keep original"
+        );
+
+        let new_destination = dir.path().join("new.txt");
+        write_download_without_overwrite(&new_destination, b"new content")
+            .await
+            .expect("write new destination");
+        assert_eq!(
+            tokio::fs::read(&new_destination).await.unwrap(),
+            b"new content"
+        );
+    }
 
     fn summary() -> SessionSummary {
         SessionSummary {

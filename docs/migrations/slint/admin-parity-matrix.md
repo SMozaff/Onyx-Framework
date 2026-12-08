@@ -182,3 +182,6 @@ Slint page 3.
   recorded status; none was silently unexamined.
 - Runtime parity is not claimed without test or screenshot evidence; `NOT RUN` applies to all
   runtime evidence (no deploy, no GUI run).
+
+
+> **Cutover amendment (2026-12-08):** The Tauri Admin reference tree used for this source-to-source comparison has been removed from PR #557's implementation branch. The Tauri column below is retained as historical parity evidence only; it is no longer an executable or maintained client. The Slint Admin source is now the sole native Admin implementation. Runtime parity remains uncertified, and this matrix must not be read as proof of GUI/platform verification.

@@ -31,37 +31,6 @@ jobs:
       - name: Advisory and source-policy audit
         run: cargo deny check advisories bans licenses sources
 
-  frontend-audit:
-    name: Frontend audit (${{ matrix.name }} )
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: desktop-shell-ui, path: crates/bins/desktop-shell/ui }
-          - { name: admin-shell-ui, path: crates/bins/admin-shell/ui }
-    defaults:
-      run:
-        working-directory: ${{ matrix.path }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: ${{ matrix.path }}/package-lock.json
-      - run: test -f package-lock.json
-      - name: Verify Node/npm platform baseline
-        run: |
-          set -euo pipefail
-          node_major="$(node -p 'process.versions.node.split(".")[0]')"
-          npm_major="$(npm --version | cut -d. -f1)"
-          test "$node_major" = "22" || { echo "::error::Frontend CI requires Node 22; found $(node --version)"; exit 1; }
-          test "$npm_major" = "10" || { echo "::error::Frontend CI requires npm 10; found $(npm --version)"; exit 1; }
-      - run: npm ci
-      - name: Production dependency audit
-        run: npm audit --omit=dev --audit-level=high
-
   dependency-manifest:
     runs-on: ubuntu-latest
     steps:
@@ -92,8 +61,9 @@ jobs:
           test -f docs/DEPENDENCY_POLICY.md
           test -f .deny.toml
           test -f .github/dependabot.yml
-          test -f crates/bins/desktop-shell/ui/package-lock.json
-          test -f crates/bins/admin-shell/ui/package-lock.json
+          test -f Cargo.lock
+          test -d crates/bins/desktop-slint
+          test -d crates/bins/admin-slint
 
   container-security:
     name: Container security (${{ matrix.name }})
