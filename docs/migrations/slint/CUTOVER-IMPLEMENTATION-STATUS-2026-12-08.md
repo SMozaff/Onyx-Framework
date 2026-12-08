@@ -43,7 +43,7 @@ This is an implementation status record, not a runtime parity certificate or rel
 
 - ID-based conversation creation/lookup, member addition, message posting/lookup/edit/redact/reactions, and connection request send/lookup/accept/decline/revoke are wired through the registered query/command adapter.
 - The UI explicitly states that no collection/list query exists; it does not invent conversation lists or a scrolling message thread.
-- The approved two-client isolated integration harness and cross-client reconnect/re-query tests are still outstanding implementation work.
+- A local two-client isolation/reconnect harness baseline now creates independent AppState instances, SQLite pools, replica/device identities and blob directories, and verifies that one client's local aggregate does not leak into the other after reconnect. Cross-client visibility after event delivery/re-query remains unverified because the local fixture has no Worker pull/sync server.
 
 ### S17 — Motion
 
@@ -62,7 +62,7 @@ This is an implementation status record, not a runtime parity certificate or rel
 
 - No Slint GUI runtime, manual Persian/IME/RTL/accessibility, or physical OS-keyring round-trip verification is claimed.
 - macOS build/package coverage is not present in the new preview workflow.
-- The D-09 two-client test harness is not complete.
+- D-09 has a local two-client isolation/reconnect harness baseline; end-to-end cross-client event delivery and synchronized aggregate visibility are not implemented or verified.
 - CI for the latest branch revision is pending; earlier PR runs exposed formatting issues that are being corrected.
 - No production Worker deployment, D1 mutation, DNS change, user-data migration, or stable release is included.
 
