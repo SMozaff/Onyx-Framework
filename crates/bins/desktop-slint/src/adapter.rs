@@ -158,9 +158,18 @@ impl DesktopCommandQueryAdapter {
         let summary = self.session().await?;
         let state = self.app_state().await?;
         let path = path.as_ref();
+        let metadata = tokio::fs::metadata(path)
+            .await
+            .map_err(|error| format!("reading metadata for {}: {error}", path.display()))?;
+        if metadata.len() > 100 * 1024 * 1024 {
+            return Err("file exceeds the 100 MiB upload limit".to_string());
+        }
         let content = tokio::fs::read(path)
             .await
             .map_err(|error| format!("reading {}: {error}", path.display()))?;
+        if content.len() > 100 * 1024 * 1024 {
+            return Err("file exceeds the 100 MiB upload limit".to_string());
+        }
         let file_name = path
             .file_name()
             .and_then(|name| name.to_str())
@@ -196,9 +205,25 @@ impl DesktopCommandQueryAdapter {
             .await
             .map_err(|error| error.to_string())?
             .ok_or_else(|| format!("no stored content for hash {content_hash}"))?;
-        tokio::fs::write(destination_path.as_ref(), &content)
+        let destination = destination_path.as_ref();
+        if tokio::fs::try_exists(destination)
             .await
-            .map_err(|error| format!("writing {}: {error}", destination_path.as_ref().display()))?;
+            .map_err(|error| format!("checking {}: {error}", destination.display()))?
+        {
+            return Err("destination already exists; choose a new path to avoid overwriting data".to_string());
+        }
+        let file_name = destination
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("download");
+        let temporary = destination.with_file_name(format!(".{file_name}.onyx-{}.tmp", uuid::Uuid::new_v4()));
+        tokio::fs::write(&temporary, &content)
+            .await
+            .map_err(|error| format!("writing temporary download {}: {error}", temporary.display()))?;
+        if let Err(error) = tokio::fs::rename(&temporary, destination).await {
+            let _ = tokio::fs::remove_file(&temporary).await;
+            return Err(format!("finalizing download {}: {error}", destination.display()));
+        }
         Ok(content.len() as u64)
     }
 }
