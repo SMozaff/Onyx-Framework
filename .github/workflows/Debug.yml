@@ -48,6 +48,8 @@ jobs:
       - name: Verify locked dependency graph
         run: cargo metadata --locked
       - name: Build Desktop and Admin Slint applications (debug, unsigned)
+        env:
+          ONYX_API_ORIGIN: "https://api.example.invalid"
         run: cargo build --locked -p desktop-slint -p admin-slint
       - name: Package native debug binaries
         shell: bash
