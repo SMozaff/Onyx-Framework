@@ -14,6 +14,8 @@ const outputPath = resolve(process.argv[2] ?? "artifacts/onyx-slint-sbom.cdx.jso
 const metadata = JSON.parse(
   execFileSync("cargo", ["metadata", "--locked", "--format-version", "1"], {
     encoding: "utf8",
+    // Large workspace dependency graphs exceed Node\'s default 1 MiB buffer.
+    maxBuffer: 64 * 1024 * 1024,
     stdio: ["ignore", "pipe", "inherit"],
   }),
 );
