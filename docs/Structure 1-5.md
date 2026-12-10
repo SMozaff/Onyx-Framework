@@ -1,7 +1,7 @@
-# Repository structure — consolidated reference
+# Moved document
 
-**Document ID:** ONYX-ARCH-LEGACY  
-**Reviewed:** 2026-12-10  
-**Source baseline:** [`34a5be81bc32`](https://github.com/SMozaff/Onyx-Framework/commit/34a5be81bc32edb2c4d56c4f2c82cec175bfd39f)
+**Status:** Compatibility redirect; not a separate source of authority.
 
-**Status:** Superseded duplicate. See [current repository structure](Structure.md). [Original redirect](https://github.com/SMozaff/Onyx-Framework/blob/34a5be81bc32edb2c4d56c4f2c82cec175bfd39f/docs/Structure%201-5.md).
+Read [the canonical document](architecture/repository-structure.md). 
+
+[Previous version](https://github.com/SMozaff/Onyx-Framework/blob/df0863c21c161b057fed495a667caef4fc3df0ed/docs/Structure%201-5.md).

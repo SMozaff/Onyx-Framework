@@ -1,0 +1,94 @@
+# Slint migration — current status
+
+## Contents
+
+- [1. Governance](#1-governance)
+- [2. Source implementation](#2-source-implementation)
+- [3. Remaining work and acceptance](#3-remaining-work-and-acceptance)
+- [4. Approved scope exclusions](#4-approved-scope-exclusions)
+- [5. Evidence and historical records](#5-evidence-and-historical-records)
+- [6. Status vocabulary](#6-status-vocabulary)
+- [7. Original blocker identifiers](#7-original-blocker-identifiers)
+
+**Document ID:** ONYX-MIG-SLINT-STATUS  
+**Reviewed:** 2026-12-10  
+**Source baseline:** [`34a5be81bc32`](https://github.com/SMozaff/Onyx-Framework/commit/34a5be81bc32edb2c4d56c4f2c82cec175bfd39f)
+
+**Status:** Active implementation record; not release acceptance.
+
+## 1. Governance
+
+Gate 0b was closed by owner direction on 2026-12-07 with open technical exceptions. The owner separately authorized removal of Tauri on 2026-12-08, as recorded in the [decision log](decision-log.md) and [original master record](https://github.com/SMozaff/Onyx-Framework/blob/34a5be81bc32edb2c4d56c4f2c82cec175bfd39f/docs/migrations/slint/MASTER-MIGRATION-RECORD.md). This resolves the apparent conflict with the earlier preservation instruction. Contract Freeze v1 remains [DRAFT / NOT FROZEN](../../slint/CONTRACT_FREEZE_V1.md). No production deployment, D1 mutation, DNS change, data migration or stable release is authorized by those decisions.
+
+## 2. Source implementation
+
+| Area | Observed state | Outstanding |
+|---|---|---|
+| Tauri retirement | Legacy Admin/Desktop trees absent; Slint-only workspace and cutover guard present | Maintain guard; do not infer release acceptance |
+| Native Admin | Authentication, users, organizations, policies, legal holds, mobile policy, profiles/import/export, EN/FA | Live lifecycle, contract and platform verification |
+| Native Desktop | Shell, shared desktop-session, login/password/logout, mission/task lookup/create, approvals, notifications, files, messaging/connection commands | Full UX and integration evidence; EN/FA and RTL implementation |
+| Messaging / sync | ID-based operations, local isolation/reconnect baseline reported | Collection/history contracts and remote convergence unverified |
+| Packaging | Unsigned Linux/Windows preview workflow; stable release excludes Slint clients | Installer, signing, channel, upgrade/rollback, macOS evidence |
+| Security / CI | PR #567 merged to update yanked Serde and Debian runtime | Required current-head checks and security disposition must be verified; merge is not a test result |
+
+Source: [workspace](../../../Cargo.toml), [Desktop host](../../../crates/bins/desktop-slint/src/main.rs), [Admin host](../../../crates/bins/admin-slint/src/main.rs), [cutover guard](../../../scripts/verify/verify_slint_only_cutover.sh), [preview](../../../.github/workflows/slint-preview.yml), [stable release](../../../.github/workflows/release.yml), [PR #567](https://github.com/SMozaff/Onyx-Framework/pull/567). The source assessment derives from the preceding audited baseline and current tree; no GUI or production test is claimed.
+
+## 3. Remaining work and acceptance
+
+| ID | Work | State |
+|---|---|---|
+| SL-R01 | Current CI, security/advisory/license evidence | Open |
+| SL-R02 | Reconcile outstanding contracts C-01/C-02/C-03/C-06/C-07/C-08/C-09/C-11, Q-14, R-17; obtain freeze | Open |
+| SL-R03 | Desktop EN/FA catalog, locale switching, RTL/IME | Open |
+| SL-R04 | Real OS keyring, restart/revocation, Admin memory-only lifecycle | Open |
+| SL-R05 | Dedicated non-production Worker and two-client event delivery/re-query convergence | Open |
+| SL-R06 | Operator-facing collection/navigation UX; approve missing query contracts before implementing | Open |
+| SL-R07 | Filesystem/platform tests and bounded download reader assessment | Open |
+| SL-R08 | Linux/Windows/macOS GUI, accessibility, Persian review | Open |
+| SL-R09 | Installers, signing, stable channel, rollback/upgrade/uninstall, release approval | Open |
+
+## 4. Approved scope exclusions
+
+See [December 8 decisions](CUTOVER-DECISION-PROPOSALS-2026-12-08.md): OS-native notifications, direct P2P transfer and custom animation are deferred; preview only. Unknown motion preference resolves to reduced motion. The existing Slint keyring namespace is retained. The former Tauri coexistence requirement is superseded by the owner-authorized removal, not by a successful coexistence test.
+
+## 5. Evidence and historical records
+
+- [Decision log](decision-log.md) — dated owner decisions; later dispositions control.
+- [Gate 0b closure](GATE-0B-CLOSURE-2026-12-07.md) — administrative closure and exceptions.
+- [Execution plan](bound-execution-plan.md) — historical requirements; later decisions supersede sequencing.
+- [Original master record](https://github.com/SMozaff/Onyx-Framework/blob/34a5be81bc32edb2c4d56c4f2c82cec175bfd39f/docs/migrations/slint/MASTER-MIGRATION-RECORD.md) — original detailed blocker IDs, evidence and amendments, preserved immutably.
+- [December 8 implementation record](https://github.com/SMozaff/Onyx-Framework/blob/34a5be81bc32edb2c4d56c4f2c82cec175bfd39f/docs/migrations/slint/CUTOVER-IMPLEMENTATION-STATUS-2026-12-08.md) — branch-era detailed implementation evidence.
+- [Admin parity matrix](admin-parity-matrix.md) — historical source mapping, not live certification.
+
+## 6. Status vocabulary
+
+Implemented means source present; tested means named test passed on a named baseline; accepted means applicable evidence and owner approval recorded. Do not equate any of these states. Percentage estimates are not acceptance evidence.
+
+## 7. Original blocker identifiers
+
+Preserve original IDs for cross-reference; SL-R numbers are navigation groupings, not replacements or closures. See the [original detailed register](https://github.com/SMozaff/Onyx-Framework/blob/34a5be81bc32edb2c4d56c4f2c82cec175bfd39f/docs/migrations/slint/MASTER-MIGRATION-RECORD.md#5-unified-blocker-register) for exact evidence and assigned roles.
+
+| Original ID | Current tracking |
+|---|---|
+| FILE-ROUTE-01 | Open or unverified; consult original acceptance criteria |
+| G0B-01 | Administrative closure recorded; technical freeze remains open |
+| G0B-02 | Open or unverified; consult original acceptance criteria |
+| G0B-03 | Open or unverified; consult original acceptance criteria |
+| G0B-04 | SL-R04; Tauri coexistence superseded |
+| G0B-05 | Open or unverified; consult original acceptance criteria |
+| G0B-06 | Open or unverified; consult original acceptance criteria |
+| G0B-07 | Open or unverified; consult original acceptance criteria |
+| G0B-08 | Open or unverified; consult original acceptance criteria |
+| G0B-09 | Open or unverified; consult original acceptance criteria |
+| G0B-10 | Open or unverified; consult original acceptance criteria |
+| G0B-11 | Open or unverified; consult original acceptance criteria |
+| G0B-12 | Open or unverified; consult original acceptance criteria |
+| G0B-13 | SL-R01; current evidence required |
+| G0B-14 | SL-R01; current evidence required |
+| DEP-01 | SL-R01; current evidence required |
+| DEP-02 | SL-R01; current evidence required |
+| I18N-FA-01 | Open or unverified; consult original acceptance criteria |
+| FILE-LOCAL-01 | Open or unverified; consult original acceptance criteria |
+| DOC-BOUND-01 | Plan exists at canonical repository path; review/approval still outstanding |
+| DEPLOY-01 | Open or unverified; consult original acceptance criteria |
+| I18N-DOC-01 | Open or unverified; consult original acceptance criteria |

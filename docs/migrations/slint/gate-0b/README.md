@@ -38,9 +38,9 @@ Audited `main` baseline: `562021f4d31e57bec8b6989234dcfb6865785da0`.
 
 The drafts above remain proposals. The current Worker source blob is `2199ca60b8129c05d552e8da8cde0bb6b7d2c0e2`, while the C-01 draft and `docs/production/api-contract.md` still refer to older source pins. Re-review is required before freezing. The current Admin/Slint session source also differs from the original Contract Freeze v1 snapshot; see [the dated contract amendment](../../../slint/CONTRACT_FREEZE_V1.md).
 
-Current unresolved items include D-05/Q-14 schema details, C-09 schema identity and validator, R-17 DTO choice, current-pin C-01/C-03 review, manual platform/accessibility/localization evidence, the missing governing BOUND plan, and security/CI dispositions. Latest checked main CI run [#2538](https://github.com/SMozaff/Onyx-Framework/actions/runs/47487845157) failed the RustSec advisory job and merge gate.
+Current unresolved items include D-05/Q-14 schema details, C-09 schema identity and validator, R-17 DTO choice, current-pin C-01/C-03 review, manual platform/accessibility/localization evidence, the then-missing governing BOUND plan, and security/CI dispositions. Latest checked main CI run [#2538](https://github.com/SMozaff/Onyx-Framework/actions/runs/47487845157) failed the RustSec advisory job and merge gate.
 
-**Gate 0b remains BLOCKED.** This reconciliation is not an owner sign-off and does not freeze any contract.
+**Historical December 6 finding: Gate 0b was blocked at that baseline.** This reconciliation is not an owner sign-off and does not freeze any contract.
 
 
 ## Owner-directed gate disposition — 2026-12-07
@@ -48,3 +48,8 @@ Current unresolved items include D-05/Q-14 schema details, C-09 schema identity 
 The project owner has directed closure of Gate 0b in its current state. Gate 0b is now recorded as **CLOSED BY OWNER DIRECTION — OPEN EXCEPTIONS**. This changes the governance gate status only; it does not promote the proposed artifacts above to approved/frozen contracts and does not close their associated technical blockers.
 
 Bounded Slint implementation may proceed under the constraints in [the owner-directed disposition](../GATE-0B-CLOSURE-2026-12-07.md). Contract Freeze v1 remains DRAFT / NOT FROZEN. Production deployment, cutover, Tauri removal and release remain unauthorized.
+
+
+## Current reading notice — 2026-12-10
+
+The [BOUND plan](../bound-execution-plan.md) now exists at its canonical repository path. The historical proposal is retained; technical contract approval remains outstanding. Consult [current status](../current-status.md#7-original-blocker-identifiers) for blocker references.

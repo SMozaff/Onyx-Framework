@@ -103,7 +103,7 @@
   - [Explicit boundaries](#explicit-boundaries)
 - [Owner-approved Desktop cutover decisions — 2026-12-08](#owner-approved-desktop-cutover-decisions--2026-12-08)
 
-**Status:** Historical decision ledger; Gate 0b CLOSED BY OWNER DIRECTION WITH OPEN EXCEPTIONS (2026-12-07); Tauri removal separately authorized 2026-12-08. Contract Freeze v1 remains draft. See [current status](MASTER-MIGRATION-RECORD.md). Earlier dated statements are historical, not current instructions.  
+**Status:** Historical decision ledger; Gate 0b CLOSED BY OWNER DIRECTION WITH OPEN EXCEPTIONS (2026-12-07); Tauri removal separately authorized 2026-12-08. Contract Freeze v1 remains draft. See [current status](current-status.md). Earlier dated statements are historical, not current instructions.  
 **Repository baseline inspected:** `913a36a5606c0241a15104cebae2c915997ea02b` (main, 2026-10-27).  
 **Decision update:** 2026-10-27.  
 **Authority:** User-confirmed decisions in the ONYX project conversation.  
@@ -880,3 +880,8 @@ The owner approved all five recommended defaults in `CUTOVER-DECISION-PROPOSALS-
 - **S17:** no custom animation until an approved visual specification; unknown reduced-motion preference means reduced motion.
 
 The owner also authorized removing the Tauri Admin and Desktop applications. PR #557 implements the Slint-only workspace transition and removes the legacy shell trees on its branch. This does not authorize production deployment, D1 mutation, DNS changes, user-data migration or a stable signed release.
+
+
+## Documentation path reconciliation — 2026-12-10
+
+The historical missing `common/` plan reference is now addressed by the checked-in [BOUND execution plan](bound-execution-plan.md). The plan is preserved and indexed; relocation does not freeze contracts or certify acceptance. See [current status](current-status.md).

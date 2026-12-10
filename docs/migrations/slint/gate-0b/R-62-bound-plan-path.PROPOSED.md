@@ -1,6 +1,6 @@
 # R-62 — governing BOUND plan path — PROPOSED (2026-11-23)
 
-**Status: PROPOSED path placement; needs owner approval.** DOC-BOUND-01 stays OPEN.
+**Status: Historical path proposal.** The plan is now present at [its canonical repository location](../bound-execution-plan.md); governing review and contract approval remain outstanding. The earlier proposed `common/` placement is superseded as a documentation path.
 
 ## Evidence
 
