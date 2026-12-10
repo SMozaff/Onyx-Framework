@@ -1,5 +1,17 @@
 # ONYX Backend Architecture
 
+**Document ID:** ONYX-ARCH-BACKEND  
+**Documentation reviewed:** 2026-12-10 (not a new technical acceptance review)
+
+## Contents
+
+- [Current deployment model](#current-deployment-model)
+- [Cloudflare Worker boundary](#cloudflare-worker-boundary)
+- [Native Rust boundary](#native-rust-boundary)
+- [Data and deployment boundaries](#data-and-deployment-boundaries)
+- [Verification expectations](#verification-expectations)
+
+
 ## Current deployment model
 
 ONYX currently has **two distinct backend implementations** in the repository. They are not one tiered request path and the Cloudflare Worker does not proxy to the native Axum API.

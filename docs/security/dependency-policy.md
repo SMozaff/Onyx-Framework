@@ -1,5 +1,24 @@
 # ONYX Dependency & Software Supply-Chain Policy
 
+**Document ID:** ONYX-SEC-DEPENDENCIES  
+**Documentation reviewed:** 2026-12-10 (not a new technical acceptance review)
+
+## Contents
+
+- [Purpose](#purpose)
+- [Repository-wide rules](#repository-wide-rules)
+- [Rust](#rust)
+- [Frontend / Node](#frontend--node)
+  - [Repository baseline](#repository-baseline)
+  - [Current intentional toolchain deviations](#current-intentional-toolchain-deviations)
+- [Dependency updates](#dependency-updates)
+- [GitHub Actions](#github-actions)
+- [Containers and deployment tooling](#containers-and-deployment-tooling)
+- [Exceptions](#exceptions)
+- [Review cadence](#review-cadence)
+- [Container scanning and SBOM control](#container-scanning-and-sbom-control)
+
+
 Status: Active control-plane policy
 Scope: Rust, Node/frontend, GitHub Actions, containers, deployment tooling, lockfiles, and release metadata.
 

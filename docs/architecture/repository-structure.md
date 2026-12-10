@@ -1,10 +1,14 @@
 # ONYX Repository Structure
 
+**Document ID:** ONYX-ARCH-REPOSITORY  
+**Documentation reviewed:** 2026-12-10 (not a new technical acceptance review)
+
 ## Contents
 
 - [Root](#root)
 - [Main implementation areas](#main-implementation-areas)
 - [Explicit inventory corrections](#explicit-inventory-corrections)
+
 
 **Inventory baseline:** `main` at `34a5be81bc32edb2c4d56c4f2c82cec175bfd39f` (2026-12-10). This is a path-level inventory, not a build or deployment report.
 

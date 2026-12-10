@@ -1,5 +1,8 @@
 # ONYX Slint Migration — BOUND Decision Log
 
+**Document ID:** ONYX-MIG-SLINT-DECISIONS  
+**Documentation reviewed:** 2026-12-10 (not a new technical acceptance review)
+
 ## Contents
 
 - [Confirmed decisions](#confirmed-decisions)
@@ -102,6 +105,8 @@
   - [ID and query contract reconciliation](#id-and-query-contract-reconciliation)
   - [Explicit boundaries](#explicit-boundaries)
 - [Owner-approved Desktop cutover decisions — 2026-12-08](#owner-approved-desktop-cutover-decisions--2026-12-08)
+- [Documentation path reconciliation — 2026-12-10](#documentation-path-reconciliation--2026-12-10)
+
 
 **Status:** Historical decision ledger; Gate 0b CLOSED BY OWNER DIRECTION WITH OPEN EXCEPTIONS (2026-12-07); Tauri removal separately authorized 2026-12-08. Contract Freeze v1 remains draft. See [current status](current-status.md). Earlier dated statements are historical, not current instructions.  
 **Repository baseline inspected:** `913a36a5606c0241a15104cebae2c915997ea02b` (main, 2026-10-27).  

@@ -1,5 +1,8 @@
 # ONYX Authentication and Authorization Model
 
+**Document ID:** ONYX-SEC-AUTH  
+**Documentation reviewed:** 2026-12-10 (not a new technical acceptance review)
+
 ## Contents
 
 - [Canonical All-Father authority](#canonical-all-father-authority)
@@ -7,6 +10,7 @@
 - [Password provisioning and secret handling](#password-provisioning-and-secret-handling)
 - [Other user classes and unrelated services](#other-user-classes-and-unrelated-services)
 - [Required verification](#required-verification)
+
 
 **Status: authoritative.** All-Father uses ONYX-managed username/password credentials. Google/Supabase identity exchange is not an accepted All-Father authentication path.
 

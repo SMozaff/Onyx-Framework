@@ -70,7 +70,7 @@ Preserve original IDs for cross-reference; SL-R numbers are navigation groupings
 
 | Original ID | Current tracking |
 |---|---|
-| FILE-ROUTE-01 | Open or unverified; consult original acceptance criteria |
+| FILE-ROUTE-01 | Route decisions preserved in ledger; verify implementation and acceptance |
 | G0B-01 | Administrative closure recorded; technical freeze remains open |
 | G0B-02 | Open or unverified; consult original acceptance criteria |
 | G0B-03 | Open or unverified; consult original acceptance criteria |
@@ -88,7 +88,7 @@ Preserve original IDs for cross-reference; SL-R numbers are navigation groupings
 | DEP-01 | SL-R01; current evidence required |
 | DEP-02 | SL-R01; current evidence required |
 | I18N-FA-01 | Open or unverified; consult original acceptance criteria |
-| FILE-LOCAL-01 | Open or unverified; consult original acceptance criteria |
+| FILE-LOCAL-01 | Approved implementation default; coordinator source present; SL-R07 verification remains |
 | DOC-BOUND-01 | Plan exists at canonical repository path; review/approval still outstanding |
 | DEPLOY-01 | Open or unverified; consult original acceptance criteria |
 | I18N-DOC-01 | Open or unverified; consult original acceptance criteria |

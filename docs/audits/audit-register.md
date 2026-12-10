@@ -1,11 +1,60 @@
 # ONYX Historical Audit Register — Current Revalidation
 
-**Current revalidation baseline:** `main` at `38c8975fd6616376d51e016b3e718b7736888514` (2026-10-23).  
-**Scope:** documentation/source inventory reconciliation, not a production-readiness assessment. ONYX's current project goal is a demo; this register does not redefine that goal.
+**Document ID:** ONYX-AUDIT-REGISTER  
+**Documentation reviewed:** 2026-12-10 (not a new technical acceptance review)
 
-> **Important:** Sections below the current revalidation table are the original 2026-08-06 audit record. Their findings, counts, line references, and “open” statuses are historical until individually rechecked. Do not treat old findings as current merely because they remain in the archive.
+## Contents
 
-## Current source and status reconciliation
+- [Historical October 23 source and status reconciliation](#historical-october-23-source-and-status-reconciliation)
+- [Historical audit snapshot](#historical-audit-snapshot)
+- [Historical findings (original numbering retained)](#historical-findings-original-numbering-retained)
+  - [C-01 — Repository does not compile as delivered](#c-01--repository-does-not-compile-as-delivered)
+  - [C-02 — E2E test suite fails to compile](#c-02--e2e-test-suite-fails-to-compile)
+  - [H-01 — Authentication is demo-grade, not production-grade](#h-01--authentication-is-demo-grade-not-production-grade)
+  - [H-02 — Token revocation is in-memory and non-durable](#h-02--token-revocation-is-in-memory-and-non-durable)
+  - [H-03 — Fully permissive CORS](#h-03--fully-permissive-cors)
+  - [H-04 — Known-vulnerable / EOL dependency versions](#h-04--known-vulnerable--eol-dependency-versions)
+  - [M-01 — Bearer token transmitted in WebSocket query string](#m-01--bearer-token-transmitted-in-websocket-query-string)
+  - [M-02 — Auth enforced per-handler rather than by route layer](#m-02--auth-enforced-per-handler-rather-than-by-route-layer)
+  - [M-03 — `ONYX_TEST_MODE` allows client-driven error injection](#m-03--onyx_test_mode-allows-client-driven-error-injection)
+  - [M-04 — `web-ui` has no lockfile](#m-04--web-ui-has-no-lockfile)
+  - [M-05 — Panic surface in long-running services](#m-05--panic-surface-in-long-running-services)
+  - [M-06 — `desktop-shell` cannot build in a headless/CI environment](#m-06--desktop-shell-cannot-build-in-a-headlessci-environment)
+  - [L-01 — Thin property-test coverage for CRDT correctness](#l-01--thin-property-test-coverage-for-crdt-correctness)
+- [3. Explicitly Verified as SOUND (no action)](#3-explicitly-verified-as-sound-no-action)
+- [4. Change Log (sandbox modifications)](#4-change-log-sandbox-modifications)
+  - [Verification evidence](#verification-evidence)
+  - [Decision log (owner-confirmed, this session)](#decision-log-owner-confirmed-this-session)
+- [5. Open Questions for the Project Owner](#5-open-questions-for-the-project-owner)
+- [6. Session 3 — Pitch-Build Verification & Additional Fixes](#6-session-3--pitch-build-verification--additional-fixes)
+  - [`npm audit` findings (informational, not blocking)](#npm-audit-findings-informational-not-blocking)
+  - [Full-tree verification (this session, after all fixes)](#full-tree-verification-this-session-after-all-fixes)
+- [7. Session 4 — CI Pipeline Audit (`.github/workflows/ci.yml`)](#7-session-4--ci-pipeline-audit-githubworkflowsciyml)
+  - [Correction to an earlier statement (session 2)](#correction-to-an-earlier-statement-session-2)
+  - [Files delivered this session](#files-delivered-this-session)
+  - [Still unverified (flagged, not claimed)](#still-unverified-flagged-not-claimed)
+- [8. Session 5 — Real CI Log Analysis (post-outage jobs)](#8-session-5--real-ci-log-analysis-post-outage-jobs)
+  - [Explicitly ruled out during investigation (stated for the record, not left implicit)](#explicitly-ruled-out-during-investigation-stated-for-the-record-not-left-implicit)
+  - [Full verification after both fixes](#full-verification-after-both-fixes)
+- [9. Session 6 — Three New Real CI Logs (post-outage, new job types)](#9-session-6--three-new-real-ci-logs-post-outage-new-job-types)
+  - [Widening the clippy check surfaced a larger pre-existing gap — not yet fully resolved](#widening-the-clippy-check-surfaced-a-larger-pre-existing-gap--not-yet-fully-resolved)
+  - [Verification after fixes applied this session](#verification-after-fixes-applied-this-session)
+- [10. Open Question — `result_large_err` Scope](#10-open-question--result_large_err-scope)
+  - [Resolution — Session 7](#resolution--session-7)
+  - [Resolution — H1-H7 hardening pass (subsequent session)](#resolution--h1-h7-hardening-pass-subsequent-session)
+- [11. Current remediation status — 2026-10-03](#11-current-remediation-status--2026-10-03)
+  - [12. Remediation change log — current pass](#12-remediation-change-log--current-pass)
+- [13. Total Critical/High Fix Plan reconciliation — 2026-10-03](#13-total-criticalhigh-fix-plan-reconciliation--2026-10-03)
+  - [Remaining external enforcement action](#remaining-external-enforcement-action)
+  - [Verification boundary](#verification-boundary)
+
+
+**Historical revalidation baseline:** `main` at `38c8975fd6616376d51e016b3e718b7736888514` (2026-10-23).  
+**Scope:** documentation/source inventory reconciliation, not a production-readiness assessment. This register preserves earlier demo-era audit scope; it does not define the current project goal.
+
+> **Important:** Sections below the October revalidation table are the original 2026-08-06 audit record. Their findings, counts, line references, and “open” statuses are historical until individually rechecked. Do not treat old findings as current merely because they remain in the archive.
+
+## Historical October 23 source and status reconciliation
 
 | Item | Current evidence | Reconciled status |
 |---|---|---|

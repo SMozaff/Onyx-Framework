@@ -2,6 +2,12 @@
 
 **Document ID:** ONYX-MIG-SLINT-INDEX · **Reviewed:** 2026-12-10
 
+## Contents
+
+- [1. Canonical reading order](#1-canonical-reading-order)
+- [2. Supporting documents](#2-supporting-documents)
+- [3. Reference rules](#3-reference-rules)
+
 ## 1. Canonical reading order
 
 1. [Current status and remaining work](current-status.md)
