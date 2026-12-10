@@ -105,3 +105,7 @@ Admin now has a shared generation-scoped memory-only authority, expiry-aware ser
 ### Candidate CI reconciliation
 
 Main run 48512539448 (2eeda04affe6) passed all required jobs, confirming the prior decision-ledger path correction. After independent workflow consolidation, run 48516668943 failed source-contracts because Team 8 still required retired Debug.yml. This candidate repoints the inventory to slint-preview.yml and checks the consolidated debug jobs, locked builds, artifact names and lockfile validation. The native run 48516668975 reported Rust formatting differences; the candidate applies its exact diff. Fresh CI is still required.
+
+## EX-04 owner approval and initial implementation candidate
+
+All ten EX04-D01–D10 decisions approved; see [governance ledger](../../governance/increment-decisions.md). Candidate retains local identity on unavailable refresh, denies bearer tokens during backoff, caps exponential delay at 60 seconds, and retains rejection/logout behavior. Desktop adapter enforces mandatory password change. Initial UI status wiring and regression coverage added. Remaining work: validate active socket teardown, automatic retry scheduling and rejection UI cleanup, local domain authorization and exact CI evidence. Not accepted or frozen.
