@@ -249,7 +249,10 @@ impl SessionAuthority {
 
     pub async fn access_token(&self, generation: u64) -> Option<String> {
         let resolution = self
-            .resolve_token_with(generation, |token| async move { refresh_session(&token).await })
+            .resolve_token_with(
+                generation,
+                |token| async move { refresh_session(&token).await },
+            )
             .await;
         for session in resolution.revoke {
             revoke_in_background(session);
@@ -458,7 +461,6 @@ mod tests {
         .expect("serialize");
         assert_eq!(body["client_type"], "admin");
     }
-
 
     fn active_session(authority: &SessionAuthority, expires_soon: bool) -> u64 {
         let mut session = session_from_body(ALLFATHER_BODY).expect("valid session");

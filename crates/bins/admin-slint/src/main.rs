@@ -141,23 +141,25 @@ fn error_text(lang: Lang, error: LoginError) -> &'static str {
 }
 
 /// Runs one Users write on a worker thread, then reloads the list on success.
-fn run_user_write<F, Fut>(
-    weak: slint::Weak<AppWindow>,
-    session: SessionSlot,
-    lang: Lang,
-    action: F,
-) where
+fn run_user_write<F, Fut>(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: Lang, action: F)
+where
     F: FnOnce(String) -> Fut + Send + 'static,
     Fut: std::future::Future<Output = Result<(), UsersError>>,
 {
-    run_org_call(weak, session, lang, action, |weak, session, lang, result| {
-        if let Some(ui) = weak.upgrade() {
-            match result {
-                Ok(()) => load_users(weak, session, lang),
-                Err(error) => show_error(&ui, lang, error),
+    run_org_call(
+        weak,
+        session,
+        lang,
+        action,
+        |weak, session, lang, result| {
+            if let Some(ui) = weak.upgrade() {
+                match result {
+                    Ok(()) => load_users(weak, session, lang),
+                    Err(error) => show_error(&ui, lang, error),
+                }
             }
-        }
-    });
+        },
+    );
 }
 
 type SelectedPolicy = Arc<Mutex<Option<policy::PolicyRow>>>;
@@ -227,7 +229,9 @@ fn reset_session_ui(ui: &AppWindow, message: &str) {
     ui.set_users(ModelRc::new(VecModel::from(Vec::<UserItem>::new())));
     ui.set_profiles(ModelRc::new(VecModel::from(Vec::<ProfileItem>::new())));
     ui.set_policies(ModelRc::new(VecModel::from(Vec::<PolicyItem>::new())));
-    ui.set_policy_versions(ModelRc::new(VecModel::from(Vec::<PolicyVersionItem>::new())));
+    ui.set_policy_versions(ModelRc::new(
+        VecModel::from(Vec::<PolicyVersionItem>::new()),
+    ));
     ui.set_pending_rules(ModelRc::new(VecModel::from(Vec::<PendingRuleItem>::new())));
     ui.set_legal_holds(ModelRc::new(VecModel::from(Vec::<HoldItem>::new())));
     ui.set_orgs(ModelRc::new(VecModel::from(Vec::<OrgItem>::new())));
@@ -399,8 +403,8 @@ fn load_orgs(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: Lang) {
         |token| async move { orgs::list_orgs(&token).await },
         move |weak, _session, lang, result| {
             let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+                return;
+            };
             match result {
                 Ok(rows) => {
                     let items: Vec<OrgItem> = rows
@@ -441,8 +445,8 @@ fn load_org_admins(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: Lan
         move |token| async move { orgs::list_admins(&token, &call_id).await },
         move |weak, _session, lang, result| {
             let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+                return;
+            };
             match result {
                 Ok(rows) => {
                     let items: Vec<AdminItem> = rows
@@ -482,8 +486,8 @@ fn org_write<F, Fut>(
         action,
         move |weak, session, lang, result| {
             let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+                return;
+            };
             match result {
                 Ok(()) => match admins_of {
                     Some(org_id) => load_org_admins(weak.clone(), session, lang, org_id),
@@ -504,8 +508,8 @@ fn load_mobile_access(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: 
         |token| async move { settings::get_mobile_access(&token).await },
         move |weak, _session, lang, result| {
             let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+                return;
+            };
             match result {
                 Ok(policy) => apply_mobile_access(&ui, &policy),
                 Err(error) => {
@@ -551,8 +555,8 @@ fn load_policies(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: Lang)
         move |token| async move { policy::list_policies(&token, &org).await },
         move |weak, _session, lang, result| {
             let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+                return;
+            };
             match result {
                 Ok(rows) => {
                     let items: Vec<PolicyItem> = rows
@@ -590,8 +594,8 @@ fn load_policy_detail(
         move |token| async move { policy::policy_detail(&token, &org, &id).await },
         move |weak, _session, lang, result| {
             let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+                return;
+            };
             match result {
                 Ok(policy::PolicyDetail::Found(row)) => {
                     let versions: Vec<PolicyVersionItem> = row
@@ -697,8 +701,8 @@ fn policy_command(
         },
         move |weak, session, lang, result| {
             let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+                return;
+            };
             ui.set_policy_command_busy(false);
             match result {
                 Ok(response) => {
@@ -757,8 +761,8 @@ fn load_hold_detail(
         move |token| async move { legal_hold::hold_detail(&token, &org, &id).await },
         move |weak, _session, lang, result| {
             let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+                return;
+            };
             match result {
                 Ok(legal_hold::HoldDetail::Found(hold)) => {
                     ui.set_legal_hold_selected_id(hold.id().to_string().into());
@@ -805,8 +809,8 @@ fn load_holds(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: Lang) {
         move |token| async move { legal_hold::list_holds(&token, &org).await },
         move |weak, _session, lang, result| {
             let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+                return;
+            };
             match result {
                 Ok(rows) => {
                     let items: Vec<HoldItem> = rows
@@ -834,8 +838,8 @@ fn load_profiles(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: Lang)
         |token| async move { profiles::list_profiles(&token).await },
         move |weak, _session, lang, result| {
             let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+                return;
+            };
             match result {
                 Ok(rows) => {
                     let items: Vec<ProfileItem> = rows
@@ -976,8 +980,8 @@ fn main() -> Result<(), slint::PlatformError> {
     let weak = ui.as_weak();
     ui.on_sign_in(move |username, password| {
         let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+            return;
+        };
         if ui.get_busy() || ui.get_signed_in() {
             return;
         }
@@ -1331,8 +1335,8 @@ fn main() -> Result<(), slint::PlatformError> {
     let (weak, session, lang) = (ui.as_weak(), write_session.clone(), write_lang.clone());
     ui.on_create_org_admin(move |username, email, password| {
         let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+            return;
+        };
         let org_id = ui.get_selected_org_id().to_string();
         let (username, email, password) = (
             username.to_string(),
@@ -1489,8 +1493,8 @@ fn main() -> Result<(), slint::PlatformError> {
             return;
         }
         let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+            return;
+        };
         {
             let Ok(mut rules) = pending.lock() else {
                 return;
@@ -1509,8 +1513,8 @@ fn main() -> Result<(), slint::PlatformError> {
     let (weak, pending) = (ui.as_weak(), pending_rules.clone());
     ui.on_remove_policy_rule(move |index| {
         let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+            return;
+        };
         if let Ok(mut rules) = pending.lock() {
             let index = index as usize;
             if index < rules.len() {
@@ -1674,8 +1678,8 @@ fn main() -> Result<(), slint::PlatformError> {
     );
     ui.on_release_legal_hold(move || {
         let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+            return;
+        };
         let reason = ui.get_legal_hold_release_reason_input().trim().to_string();
         if reason.is_empty() {
             return;
@@ -1712,8 +1716,8 @@ fn main() -> Result<(), slint::PlatformError> {
     let (weak, session, lang) = (ui.as_weak(), write_session.clone(), write_lang.clone());
     ui.on_save_mobile_access(move |top, senior, team, supervisor, staff| {
         let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+            return;
+        };
         let version = i64::from(ui.get_mobile_version());
         let mut classes = Vec::new();
         for (on, class) in [
@@ -1755,8 +1759,8 @@ fn main() -> Result<(), slint::PlatformError> {
     let (weak, session, lang) = (ui.as_weak(), write_session.clone(), write_lang.clone());
     ui.on_save_profile(move || {
         let Some(ui) = weak.upgrade() else {
-                    return;
-                };
+            return;
+        };
         let team_memberships: Vec<String> = ui
             .get_form_teams()
             .split(';')
