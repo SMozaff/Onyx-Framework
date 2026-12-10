@@ -113,3 +113,7 @@ All ten EX04-D01–D10 decisions approved; see [governance ledger](../../governa
 ### EX-04 build recovery (2026-12-10)
 
 Main 78eccaf89200 contains merged EX-03 and EX-04 candidates. Native run 48561232320 failed both platforms at Rust formatting; CI 48561232362 also failed Format while i18n and source-contracts passed. This correction applies the formatter's reported differences only, plus clarification of the bearer-provider documentation. It does not claim successful compilation, native acceptance, or completion of remaining EX-04 lifecycle boundaries.
+
+### EX-04 clippy recovery (2026-12-10)
+
+Run 48562782688 (`CI`) and run 48562782508 (native Slint preview) both failed clippy with a single `result_large_err` error: `admin-slint`'s `SessionAuthority::install` returns the rejected `AdminSession` in its `Err` variant so the caller can revoke it without cloning. `AdminSession` is intentionally not `Clone`, and `install` runs once per sign-in on an error path, so the function keeps its signature and documents a per-function `#[allow(clippy::result_large_err)]`, matching the crate-level allow already recorded for `api-server` in the audit register. The same run also hit a transient `apt-get` failure (empty package lists) in `native-ui-evidence`, unrelated to repository content; CI is re-run after this correction. Compilation success is not claimed until the new run reports it.

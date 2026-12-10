@@ -190,6 +190,13 @@ impl SessionAuthority {
         Some(state.generation)
     }
 
+    // `AdminSession` is returned on failure so the caller can revoke it
+    // without cloning (it is deliberately not `Clone`). That makes the `Err`
+    // variant larger than clippy's 128-byte threshold, but install runs once
+    // per sign-in on an error path only; boxing it would add an allocation to
+    // buy nothing. Same reasoning as the documented crate-level allow in
+    // `api-server`.
+    #[allow(clippy::result_large_err)]
     pub fn install(&self, generation: u64, session: AdminSession) -> Result<(), AdminSession> {
         let Ok(mut state) = self.state.lock() else {
             return Err(session);
