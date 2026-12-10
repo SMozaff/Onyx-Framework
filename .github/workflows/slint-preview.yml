@@ -1,4 +1,4 @@
-name: Slint Preview Artifacts
+name: Native Slint Verification and Artifacts
 
 on:
   pull_request:
@@ -10,10 +10,17 @@ on:
       - "crates/bins/admin-slint/**"
       - "scripts/generate-cargo-sbom.mjs"
       - ".github/workflows/slint-preview.yml"
+      - "crates/transports/relay-websocket-adapter/**"
   push:
+    branches: [main]
     tags:
       - "slint-preview-*"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      debug_artifacts:
+        description: Build additional Windows debug executables
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -63,6 +70,8 @@ jobs:
         run: cargo install cargo-deny --locked
       - name: Audit advisories, licenses, bans and sources
         run: cargo deny check advisories bans licenses sources
+      - name: Clippy native applications and relay adapter
+        run: cargo clippy --locked -p desktop-slint -p admin-slint -p relay-websocket-adapter --all-targets -- -D warnings
       - name: Build Slint Desktop and Admin
         env:
           ONYX_API_ORIGIN: "https://api.example.invalid"
@@ -70,7 +79,7 @@ jobs:
       - name: Test Slint Desktop and Admin
         env:
           ONYX_API_ORIGIN: "https://api.example.invalid"
-        run: cargo test --locked --release --target ${{ matrix.target }} -p desktop-slint -p admin-slint
+        run: cargo test --locked --release --target ${{ matrix.target }} -p desktop-slint -p admin-slint -p relay-websocket-adapter
       - name: Generate CycloneDX 1.5 SBOM
         env:
           CARGO_BUILD_TARGET: ${{ matrix.target }}
@@ -122,8 +131,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
+          pattern: onyx-slint-preview-*
           path: release-assets
       - name: Publish tag-gated GitHub prerelease
         env:
@@ -152,3 +162,59 @@ jobs:
               --title "ONYX Slint Preview $GITHUB_REF_NAME" \
               --notes-file release-notes.md
           fi
+
+  debug-backend:
+    if: github.event_name == 'workflow_dispatch' && inputs.debug_artifacts
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
+        with:
+          toolchain: "1.97.1"
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+      - name: Verify locked dependency graph
+        run: cargo metadata --locked
+      - name: Build api-server (debug)
+        env:
+          SQLX_OFFLINE: "true"
+        run: cargo build --locked -p api-server
+      - name: Package backend debug binary
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          cp target/debug/api-server.exe artifacts/
+          cp start-backend.ps1 artifacts/ || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: onyx-backend-windows-debug
+          path: artifacts/*
+          if-no-files-found: error
+
+  debug-slint-applications:
+    if: github.event_name == 'workflow_dispatch' && inputs.debug_artifacts
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@89b12181fb390509a0842a86cc55eeb8eb928c1d # stable
+        with:
+          toolchain: "1.97.1"
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+      - name: Verify locked dependency graph
+        run: cargo metadata --locked
+      - name: Build Desktop and Admin Slint applications (debug, unsigned)
+        env:
+          ONYX_API_ORIGIN: "https://api.example.invalid"
+        run: cargo build --locked -p desktop-slint -p admin-slint
+      - name: Package native debug binaries
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          cp target/debug/desktop-slint.exe artifacts/
+          cp target/debug/admin-slint.exe artifacts/
+          (cd artifacts && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: onyx-slint-windows-debug
+          path: artifacts/*
+          if-no-files-found: error
