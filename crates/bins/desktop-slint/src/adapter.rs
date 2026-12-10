@@ -177,7 +177,8 @@ impl DesktopCommandQueryAdapter {
     }
 
     async fn session(&self) -> Result<desktop_session::session_authority::SessionSummary, String> {
-        let summary = self.composition
+        let summary = self
+            .composition
             .current_summary()
             .await
             .ok_or_else(|| "an authenticated desktop session is required".to_string())?;

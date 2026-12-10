@@ -219,7 +219,8 @@ fn start_sync_monitor(
                     SessionConnectivity::Reconnecting => "Reconnecting",
                     SessionConnectivity::Ready if status.online => "Connected",
                     SessionConnectivity::Ready => "Disconnected",
-                }.to_string();
+                }
+                .to_string();
                 let pending = status.pending_outbox_count.to_string();
                 let conflicts = status.open_conflict_count.to_string();
                 let weak = weak.clone();

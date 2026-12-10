@@ -49,7 +49,6 @@ pub enum SessionConnectivity {
     Reconnecting,
 }
 
-
 /// Non-secret identity of the live session, for building local state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionSummary {
@@ -324,7 +323,7 @@ impl SessionAuthority {
     }
 
     /// Returns a usable access token, rotating it first when it is close to
-    /// expiry. `None` means no usable credential, so the user must sign in.
+    /// expiry. `None` denies remote access; local identity may remain available.
     pub async fn current_access_token(&self) -> Option<String> {
         {
             let state = self.state.read().await;
@@ -352,7 +351,10 @@ impl SessionAuthority {
             if live.retry_at.is_none() && live.access_expires_at > Instant::now() + REFRESH_SKEW {
                 return Some(live.access_token.clone());
             }
-            if live.retry_at.is_some_and(|deadline| deadline > Instant::now()) {
+            if live
+                .retry_at
+                .is_some_and(|deadline| deadline > Instant::now())
+            {
                 return None;
             }
             live.stored.refresh_token.clone()
@@ -413,9 +415,8 @@ impl SessionAuthority {
                     let mut state = self.state.write().await;
                     let live = state.live.as_mut()?;
                     live.reconnecting = false;
-                    live.retry_at = Some(
-                        Instant::now() + Duration::from_secs(live.retry_delay_seconds),
-                    );
+                    live.retry_at =
+                        Some(Instant::now() + Duration::from_secs(live.retry_delay_seconds));
                     live.retry_delay_seconds =
                         (live.retry_delay_seconds * 2).min(MAX_RETRY_SECONDS);
                 }
@@ -773,10 +774,20 @@ mod tests {
             "transient failure keeps the stored token"
         );
         assert!(authority.current_summary().await.is_some());
-        assert_eq!(authority.connectivity().await, SessionConnectivity::OfflineDegraded);
+        assert_eq!(
+            authority.connectivity().await,
+            SessionConnectivity::OfflineDegraded
+        );
         push_refresh(&api, Ok(pair(1, 3600)));
         // Advance the retry deadline deterministically without sleeping.
-        authority.state.write().await.live.as_mut().unwrap().retry_at = Some(Instant::now());
+        authority
+            .state
+            .write()
+            .await
+            .live
+            .as_mut()
+            .unwrap()
+            .retry_at = Some(Instant::now());
         assert_eq!(p.bearer_token().await.unwrap(), "generated-access-1");
         assert_eq!(authority.connectivity().await, SessionConnectivity::Ready);
     }

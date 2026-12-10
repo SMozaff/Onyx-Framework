@@ -109,3 +109,7 @@ Main run 48512539448 (2eeda04affe6) passed all required jobs, confirming the pri
 ## EX-04 owner approval and initial implementation candidate
 
 All ten EX04-D01–D10 decisions approved; see [governance ledger](../../governance/increment-decisions.md). Candidate retains local identity on unavailable refresh, denies bearer tokens during backoff, caps exponential delay at 60 seconds, and retains rejection/logout behavior. Desktop adapter enforces mandatory password change. Initial UI status wiring and regression coverage added. Remaining work: validate active socket teardown, automatic retry scheduling and rejection UI cleanup, local domain authorization and exact CI evidence. Not accepted or frozen.
+
+### EX-04 build recovery (2026-12-10)
+
+Main 78eccaf89200 contains merged EX-03 and EX-04 candidates. Native run 48561232320 failed both platforms at Rust formatting; CI 48561232362 also failed Format while i18n and source-contracts passed. This correction applies the formatter's reported differences only, plus clarification of the bearer-provider documentation. It does not claim successful compilation, native acceptance, or completion of remaining EX-04 lifecycle boundaries.
