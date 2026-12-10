@@ -75,6 +75,10 @@ These principles guide the product as it continues to take shape.
 
 ---
 
+## Technical documentation
+
+Start with the [documentation index](docs/README.md) or the [Slint migration reading order](docs/migrations/slint/README.md).
+
 ## Explore the ONYX project
 
 ONYX is an actively developing project, and its capabilities and experience may continue to evolve. This repository is the home of that work.

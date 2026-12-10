@@ -1,5 +1,23 @@
 # Admin Slint Parity Matrix — S6 (2026-11-23)
 
+## Contents
+
+- [Cross-cutting parity state](#cross-cutting-parity-state)
+- [AD-01 — Login](#ad-01--login)
+- [AD-02 — Lazy route loading](#ad-02--lazy-route-loading)
+- [AD-03 — Users](#ad-03--users)
+- [AD-04 — Policy and settings](#ad-04--policy-and-settings)
+- [AD-05 — Staff profiles](#ad-05--staff-profiles)
+- [AD-06 — Organizations](#ad-06--organizations)
+- [AD-07 — Admin access required](#ad-07--admin-access-required)
+- [Fixes delivered in the S5 completion branch (input to this audit)](#fixes-delivered-in-the-s5-completion-branch-input-to-this-audit)
+- [Open gaps carried forward (R-24 … R-28)](#open-gaps-carried-forward-r-24--r-28)
+- [R-26 — Users screen search / sort / paging (determination, 2026-11-23)](#r-26--users-screen-search--sort--paging-determination-2026-11-23)
+- [R-28 — Latin-digit display formatting (implemented 2026-11-23)](#r-28--latin-digit-display-formatting-implemented-2026-11-23)
+- [Acceptance](#acceptance)
+
+> **Historical parity evidence (2026-11-23).** Retired source and developer-local planning paths refer to the audit baseline, not the current tree. See [current migration status](MASTER-MIGRATION-RECORD.md). This matrix is not runtime acceptance.
+
 - **Scope:** control-by-control parity between the Tauri Admin client
   (`crates/bins/admin-shell/ui/src/pages/`, reference only — must not be modified for Slint
   work) and the Slint Admin host (`crates/bins/admin-slint/ui/app.slint` plus the Rust host

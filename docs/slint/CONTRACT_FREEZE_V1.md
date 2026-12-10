@@ -1,5 +1,26 @@
 # ONYX Slint: Contract Freeze v1 (DRAFT)
 
+## Contents
+
+- [1. C-07 Session lifecycle (Slint host)](#1-c-07-session-lifecycle-slint-host)
+  - [Gaps that block freeze of C-07](#gaps-that-block-freeze-of-c-07)
+- [2. C-08 Secret storage](#2-c-08-secret-storage)
+  - [Gaps that block freeze of C-08](#gaps-that-block-freeze-of-c-08)
+- [3. C-02 Core-to-UI commands and view models (partial)](#3-c-02-core-to-ui-commands-and-view-models-partial)
+  - [Gaps that block freeze of C-02](#gaps-that-block-freeze-of-c-02)
+- [4. Other contracts (status only)](#4-other-contracts-status-only)
+- [5. Blockers still open for Gate 0b](#5-blockers-still-open-for-gate-0b)
+- [6. Freeze procedure](#6-freeze-procedure)
+- [Migration governance reference](#migration-governance-reference)
+- [Dated amendment — 2026-12-06 (current-main source reconciliation; still DRAFT)](#dated-amendment--2026-12-06-current-main-source-reconciliation-still-draft)
+  - [C-07 / C-08 current source evidence](#c-07--c-08-current-source-evidence)
+  - [Other contract status at this baseline](#other-contract-status-at-this-baseline)
+  - [Evidence still required before freezing](#evidence-still-required-before-freezing)
+- [Dated governance amendment — 2026-12-07](#dated-governance-amendment--2026-12-07)
+- [Dated amendment — 2026-12-08 (owner-authorized Tauri removal; still DRAFT)](#dated-amendment--2026-12-08-owner-authorized-tauri-removal-still-draft)
+
+> **Current navigation (2026-12-10):** [current migration status](../migrations/slint/MASTER-MIGRATION-RECORD.md). December 8 owner-authorized removal is present on main; this remains a draft contract, not a freeze or test certificate.
+
 > **Current-reading notice (2026-12-07):** This document's original body is an October-era snapshot and contains source paths and behavior descriptions that are stale against current `main`. Do not treat it as a frozen contract. Read the dated source-reconciliation amendment at the end before relying on any C-02/C-07/C-08 statement. Gate 0b was administratively closed by project-owner direction on 2026-12-07 with open technical exceptions; its technical exit criteria are not certified as passed. Contract Freeze v1 remains DRAFT / NOT FROZEN.
 
 

@@ -1,5 +1,13 @@
 # ONYX Authentication and Authorization Model
 
+## Contents
+
+- [Canonical All-Father authority](#canonical-all-father-authority)
+- [Client and API contract](#client-and-api-contract)
+- [Password provisioning and secret handling](#password-provisioning-and-secret-handling)
+- [Other user classes and unrelated services](#other-user-classes-and-unrelated-services)
+- [Required verification](#required-verification)
+
 **Status: authoritative.** All-Father uses ONYX-managed username/password credentials. Google/Supabase identity exchange is not an accepted All-Father authentication path.
 
 ## Canonical All-Father authority
@@ -13,7 +21,7 @@
 
 ## Client and API contract
 
-- Admin Shell uses `getServerAddress()` to target the Cloudflare Worker and posts `{ username, password, client_type: "admin" }` to `/api/auth/login`. It stores the returned ONYX token pair and sends the access token on protected requests.
+- Native Admin Slint resolves the API origin through `src/api.rs` and uses Rust `src/auth.rs` to post `{ username, password, client_type: "admin" }` to `/api/auth/login`. It holds the returned ONYX token pair in process memory only and sends the access token on protected requests (Q-01).
 - Web and mobile clients use ONYX credential authentication; there is no Google/Supabase fallback.
 - Axum's legacy `POST /api/auth/supabase` route and its Supabase-specific principal bootstrap have been removed. Axum's ordinary username/password login rejects the reserved `allfather` username so it cannot become an alternate master-account path.
 - The Worker has no `POST /api/auth/supabase` route. The retired path cannot issue an ONYX session.
