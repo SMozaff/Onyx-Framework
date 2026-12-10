@@ -93,3 +93,7 @@ No new owner approval is inferred from agreement to this reconciliation stage.
 ## 6. Verification and freeze gate
 
 Run CI against exact candidate. Record source and test evidence by contract, platform and environment; preserve historic failures without calling them current. No production D1 or live deployment for tests without separate authorization. Contract owners reconcile every open boundary and obtain explicit owner approval for the exact version, source pin, evidence and deferrals. Until then Contract Freeze v1 stays draft. 
+
+## Implementation candidate — EX-02 (2026-12-10)
+
+Owner agreed to proceed with EX-02/EX-03. Native Admin single creation now sends the existing staff-sheet request (required first/last name and national ID, optional email/class), distinguishes 201 report delivery from an uncertain outcome, and keeps the workbook in memory for explicit save. The save path refuses overwrite; logout discards the pending workbook. No Worker contract or production data change. Automated tests are added but acceptance remains pending CI and GUI verification. EX-03 must guard callbacks and session ownership before this candidate is accepted.

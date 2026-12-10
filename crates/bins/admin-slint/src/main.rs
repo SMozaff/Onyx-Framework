@@ -48,6 +48,10 @@ fn apply_language(ui: &AppWindow, lang: Lang) {
     s.set_status_inactive(text(lang, "common.inactive").into());
     s.set_loading(text(lang, "common.loading").into());
     s.set_create_user_button(text(lang, "common.createUser").into());
+    s.set_staff_first_name_label(text(lang, "common.staffFirstName").into());
+    s.set_staff_last_name_label(text(lang, "common.staffLastName").into());
+    s.set_staff_national_id_label(text(lang, "common.staffNationalId").into());
+    s.set_staff_save_report_label(text(lang, "common.staffSaveReport").into());
     s.set_email_label(text(lang, "settings.notificationsEmail").into());
     s.set_class_label(text(lang, "common.class").into());
     s.set_parent_label(text(lang, "common.parent").into());
@@ -785,6 +789,13 @@ fn load_users(weak: slint::Weak<AppWindow>, session: Arc<Mutex<Option<AdminSessi
     });
 }
 
+fn clear_staff_form(ui: &AppWindow) {
+    ui.set_create_user_first_name("".into());
+    ui.set_create_user_last_name("".into());
+    ui.set_create_user_national_id("".into());
+    ui.set_create_user_email("".into());
+}
+
 fn new_request_id() -> String {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -799,6 +810,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let lang = Rc::new(Cell::new(Lang::En));
     // Memory-only session slot (Q-01): never written to disk or the keyring.
     let session: Arc<Mutex<Option<AdminSession>>> = Arc::new(Mutex::new(None));
+    let pending_staff_report: Arc<Mutex<Option<Arc<Vec<u8>>>>> = Arc::new(Mutex::new(None));
 
     let weak = ui.as_weak();
     let lang_for_switch = lang.clone();
@@ -883,8 +895,12 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     let session = sign_out_session;
+    let report_to_clear = pending_staff_report.clone();
     let weak = ui.as_weak();
     ui.on_sign_out(move || {
+        if let Ok(mut report) = report_to_clear.lock() {
+            *report = None;
+        }
         // Dropping the session clears the in-memory tokens.
         if let Ok(mut slot) = session.lock() {
             *slot = None;
@@ -894,28 +910,121 @@ fn main() -> Result<(), slint::PlatformError> {
             ui.set_is_all_father(false);
             ui.set_signed_in_as("".into());
             ui.set_error_text("".into());
+            ui.set_staff_report_pending(false);
+            ui.set_staff_create_busy(false);
+            ui.set_staff_save_busy(false);
+            ui.set_staff_notice("".into());
+            clear_staff_form(&ui);
         }
     });
 
     let weak_create = ui.as_weak();
     let session_create = write_session.clone();
     let lang_create = write_lang.clone();
-    ui.on_create_user(move |username, email, password, class| {
-        let (username, email, password) = (
-            username.to_string(),
-            email.to_string(),
-            password.to_string(),
+    let report_slot = pending_staff_report.clone();
+    ui.on_create_user(move |first_name, last_name, national_id, email, class| {
+        let Some(ui) = weak_create.upgrade() else { return };
+        if ui.get_staff_create_busy() || ui.get_staff_report_pending() || ui.get_is_all_father() {
+            return;
+        }
+        let (first_name, last_name, national_id, email, class) = (
+            first_name.trim().to_string(),
+            last_name.trim().to_string(),
+            national_id.trim().to_string(),
+            email.trim().to_string(),
+            class.to_string(),
         );
-        let class = class.to_string();
-        let class = if class.is_empty() { None } else { Some(class) };
-        run_user_write(
+        if first_name.is_empty() || last_name.is_empty() || national_id.is_empty() {
+            return;
+        }
+        ui.set_staff_create_busy(true);
+        ui.set_staff_notice("".into());
+        let report_slot = report_slot.clone();
+        run_org_call(
             weak_create.clone(),
             session_create.clone(),
             lang_create.get(),
             move |token| async move {
-                users::create_user(&token, &username, &email, &password, class.as_deref()).await
+                users::create_user(
+                    &token,
+                    &first_name,
+                    &last_name,
+                    &national_id,
+                    (!email.is_empty()).then_some(email.as_str()),
+                    (!class.is_empty()).then_some(class.as_str()),
+                )
+                .await
+            },
+            move |weak, session, lang, result| {
+                let Some(ui) = weak.upgrade() else { return };
+                ui.set_staff_create_busy(false);
+                match result {
+                    Ok(users::StaffCreation::Report(bytes)) => {
+                        if let Ok(mut slot) = report_slot.lock() {
+                            *slot = Some(Arc::new(bytes));
+                            ui.set_staff_report_pending(true);
+                            ui.set_staff_notice(text(lang, "common.staffReportReady").into());
+                        } else {
+                            ui.set_staff_notice(text(lang, "common.staffReportUnavailable").into());
+                        }
+                        clear_staff_form(&ui);
+                        load_users(weak, session, lang);
+                    }
+                    Ok(users::StaffCreation::CreatedWithoutReport) => {
+                        clear_staff_form(&ui);
+                        ui.set_staff_notice(text(lang, "common.staffReportUnavailable").into());
+                        load_users(weak, session, lang);
+                    }
+                    Ok(users::StaffCreation::Uncertain) => {
+                        clear_staff_form(&ui);
+                        ui.set_staff_notice(text(lang, "common.staffCreationUncertain").into());
+                        load_users(weak, session, lang);
+                    }
+                    Err(error) => show_error(&ui, lang, error),
+                }
             },
         );
+    });
+
+    let weak_save = ui.as_weak();
+    let lang_save = write_lang.clone();
+    let report_slot = pending_staff_report.clone();
+    ui.on_save_staff_report(move || {
+        let Some(ui) = weak_save.upgrade() else { return };
+        if ui.get_staff_save_busy() || !ui.get_signed_in() {
+            return;
+        }
+        let Some(report) = report_slot.lock().ok().and_then(|slot| slot.clone()) else {
+            return;
+        };
+        ui.set_staff_save_busy(true);
+        let weak = weak_save.clone();
+        let slot = report_slot.clone();
+        let lang = lang_save.get();
+        std::thread::spawn(move || {
+            let result = profiles::save_creation_report(report.as_slice());
+            let _ = slint::invoke_from_event_loop(move || {
+                let Some(ui) = weak.upgrade() else { return };
+                let Ok(mut slot) = slot.lock() else { return };
+                if !slot.as_ref().is_some_and(|current| Arc::ptr_eq(current, &report)) {
+                    return;
+                }
+                ui.set_staff_save_busy(false);
+                match result {
+                    Ok(true) => {
+                        *slot = None;
+                        ui.set_staff_report_pending(false);
+                        ui.set_staff_notice(text(lang, "common.staffReportSaved").into());
+                    }
+                    Ok(false) => {
+                        ui.set_staff_notice(text(lang, "common.staffReportReady").into());
+                    }
+                    Err(_) => {
+                        ui.set_staff_notice(text(lang, "common.staffReportSaveFailed").into());
+                    }
+                }
+            });
+        });
     });
 
     let weak_class = ui.as_weak();

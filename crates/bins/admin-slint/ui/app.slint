@@ -95,6 +95,10 @@ export global Strings {
     in-out property <string> status-inactive;
     in-out property <string> loading;
     in-out property <string> create-user-button;
+    in-out property <string> staff-first-name-label;
+    in-out property <string> staff-last-name-label;
+    in-out property <string> staff-national-id-label;
+    in-out property <string> staff-save-report-label;
     in-out property <string> email-label;
     in-out property <string> class-label;
     in-out property <string> parent-label;
@@ -201,9 +205,14 @@ export component AppWindow inherits Window {
     in-out property <string> org-error: "";
     in-out property <string> profiles-error: "";
     in-out property <bool> users-loading: false;
-    in-out property <string> create-user-username: "";
+    in-out property <string> create-user-first-name: "";
+    in-out property <string> create-user-last-name: "";
+    in-out property <string> create-user-national-id: "";
     in-out property <string> create-user-email: "";
-    in-out property <string> create-user-password: "";
+    in-out property <string> staff-notice: "";
+    in-out property <bool> staff-report-pending: false;
+    in-out property <bool> staff-create-busy: false;
+    in-out property <bool> staff-save-busy: false;
     in-out property <bool> mobile-top: false;
     in-out property <bool> mobile-senior: false;
     in-out property <bool> mobile-team: false;
@@ -275,7 +284,8 @@ export component AppWindow inherits Window {
     callback sign-in(string, string);
     callback sign-out();
     callback select-page(int);
-    callback create-user(string, string, string, string);
+    callback create-user(string, string, string, string, string);
+    callback save-staff-report();
     callback set-class(string, string);
     callback set-parent(string, string);
     callback toggle-active(string, bool);
@@ -449,26 +459,45 @@ export component AppWindow inherits Window {
                     }
                     if root.page == 0: VerticalLayout {
                         spacing: 10px;
-                        HorizontalLayout {
+                        if !root.is-all-father: VerticalLayout {
                             spacing: 8px;
-                            new-username := LineEdit {
-                                placeholder-text: Strings.username-label;
-                                text <=> root.create-user-username;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                LineEdit {
+                                    placeholder-text: Strings.staff-first-name-label;
+                                    text <=> root.create-user-first-name;
+                                }
+                                LineEdit {
+                                    placeholder-text: Strings.staff-last-name-label;
+                                    text <=> root.create-user-last-name;
+                                }
+                                LineEdit {
+                                    placeholder-text: Strings.staff-national-id-label;
+                                    text <=> root.create-user-national-id;
+                                }
                             }
-                            new-email := LineEdit {
-                                placeholder-text: Strings.email-label;
-                                text <=> root.create-user-email;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                LineEdit {
+                                    placeholder-text: Strings.email-label;
+                                    text <=> root.create-user-email;
+                                }
+                                new-class := ComboBox { model: root.class-options; }
+                                Button {
+                                    text: Strings.create-user-button;
+                                    enabled: root.create-user-first-name != "" && root.create-user-last-name != "" && root.create-user-national-id != "" && !root.users-loading && !root.staff-create-busy && !root.staff-report-pending;
+                                    clicked => { root.create-user(root.create-user-first-name, root.create-user-last-name, root.create-user-national-id, root.create-user-email, new-class.current-value); }
+                                }
                             }
-                            new-password := LineEdit {
-                                placeholder-text: Strings.password-label;
-                                input-type: InputType.password;
-                                text <=> root.create-user-password;
+                            if root.staff-notice != "": Text {
+                                text: root.staff-notice;
+                                color: Theme.text;
+                                wrap: word-wrap;
                             }
-                            new-class := ComboBox { model: root.class-options; }
-                            Button {
-                                text: Strings.create-user-button;
-                                enabled: root.create-user-username != "" && root.create-user-email != "" && root.create-user-password != "" && !root.users-loading;
-                                clicked => { root.create-user(new-username.text, new-email.text, new-password.text, new-class.current-value); }
+                            if root.staff-report-pending: Button {
+                                text: Strings.staff-save-report-label;
+                                enabled: !root.staff-save-busy;
+                                clicked => { root.save-staff-report(); }
                             }
                         }
                         for item in root.users: HorizontalLayout {
