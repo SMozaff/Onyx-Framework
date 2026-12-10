@@ -7,7 +7,7 @@ RUN apt-get update \
 COPY . .
 RUN cargo build --locked --release -p worker
 
-FROM gcr.io/distroless/cc-debian12:nonroot AS runtime
+FROM gcr.io/distroless/cc-debian13:nonroot AS runtime
 COPY --from=builder /workspace/target/release/worker /usr/local/bin/worker
 EXPOSE 9090
 ENV ONYX_METRICS_BIND=0.0.0.0:9090 ONYX_ENV=production
