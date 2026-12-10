@@ -28,6 +28,7 @@ pub enum ConcurrencyCode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UsersError {
+    Unauthorized,
     Forbidden,
     Failed,
     /// The Worker rejected a command because a concurrency value was missing or stale.
@@ -55,7 +56,10 @@ pub enum StaffCreation {
 const XLSX_MIME: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 fn is_creation_workbook(content_type: &str, bytes: &[u8]) -> bool {
-    content_type.split(';').next().is_some_and(|kind| kind.trim() == XLSX_MIME)
+    content_type
+        .split(';')
+        .next()
+        .is_some_and(|kind| kind.trim() == XLSX_MIME)
         && bytes.starts_with(b"PK\x03\x04")
 }
 
@@ -77,7 +81,9 @@ fn client() -> Result<reqwest::Client, UsersError> {
 }
 
 fn map_status(status: reqwest::StatusCode) -> Result<(), UsersError> {
-    if status == reqwest::StatusCode::FORBIDDEN {
+    if status == reqwest::StatusCode::UNAUTHORIZED {
+        Err(UsersError::Unauthorized)
+    } else if status == reqwest::StatusCode::FORBIDDEN {
         Err(UsersError::Forbidden)
     } else if status.is_success() {
         Ok(())
@@ -225,6 +231,10 @@ mod tests {
     #[test]
     fn status_mapping_distinguishes_forbidden_from_other_failures() {
         assert_eq!(map_status(reqwest::StatusCode::OK), Ok(()));
+        assert_eq!(
+            map_status(reqwest::StatusCode::UNAUTHORIZED),
+            Err(UsersError::Unauthorized)
+        );
         assert_eq!(
             map_status(reqwest::StatusCode::FORBIDDEN),
             Err(UsersError::Forbidden)

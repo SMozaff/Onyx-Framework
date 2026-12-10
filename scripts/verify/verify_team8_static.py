@@ -47,7 +47,7 @@ def text(path: str) -> str:
 required = [
     # Current workflow inventory for demo, runtime, and artifact checks.
     ".github/workflows/ci.yml", ".github/workflows/release.yml",
-    ".github/workflows/Debug.yml",
+    ".github/workflows/slint-preview.yml",
     ".github/workflows/cloudflare-worker-check.yml",
     ".github/workflows/allfather-auth-smoke.yml", ".github/workflows/deploy-cloudflare-edge.yml",
     ".github/workflows/security.yml", ".github/workflows/provision-allfather-password.yml",
@@ -321,8 +321,8 @@ check("find \"release/${VERSION}\" -type f" in release_script,
 # against. `cargo metadata --locked` (no `--no-deps`) does perform full
 # resolution and correctly fails in the same test. Both release.yml (all
 # three build jobs) and release.sh are fixed to drop `--no-deps`; so is
-# ci.yml's own equivalent step and the separate Debug.yml workflow, which
-# had the identical broken pattern in three more places. The
+# ci.yml's own equivalent step and the former Debug.yml workflow, now
+# consolidated into slint-preview.yml. The
 # `release_script` half of this check previously required
 # `cargo generate-lockfile` -- the same self-defeating bug fixed in the
 # Dockerfiles above (release.sh called it immediately before its own
@@ -336,6 +336,22 @@ check("cargo metadata --locked" in release_workflow
       "release workflow/script lockfile validation missing, still uses "
       "the ineffective --no-deps flag, or release script still "
       "regenerates the lockfile before a --locked build")
+
+# The former Debug.yml was consolidated into the native Slint workflow.
+# Preserve the artifact contract rather than requiring the retired filename.
+native_workflow = text(".github/workflows/slint-preview.yml")
+for marker in [
+    "debug-backend:",
+    "debug-slint-applications:",
+    "cargo build --locked -p api-server",
+    "cargo build --locked -p desktop-slint -p admin-slint",
+    "onyx-backend-windows-debug",
+    "onyx-slint-windows-debug",
+    "cargo metadata --locked",
+]:
+    check(marker in native_workflow, f"consolidated native workflow missing: {marker}")
+check("cargo metadata --locked --no-deps" not in native_workflow,
+      "consolidated native workflow uses ineffective lockfile validation")
 
 # The former runbook and formal go-live/signoff documents are absent from the
 # current repository tree. Do not silently assume they exist or require them

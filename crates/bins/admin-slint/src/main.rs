@@ -12,7 +12,7 @@ mod profiles;
 mod settings;
 mod users;
 
-use auth::{AdminSession, LoginError};
+use auth::LoginError;
 use i18n::{text, Lang};
 use slint::{Model, ModelRc, VecModel};
 use std::cell::Cell;
@@ -141,49 +141,164 @@ fn error_text(lang: Lang, error: LoginError) -> &'static str {
 }
 
 /// Runs one Users write on a worker thread, then reloads the list on success.
-fn run_user_write<F, Fut>(
-    weak: slint::Weak<AppWindow>,
-    session: Arc<Mutex<Option<AdminSession>>>,
-    lang: Lang,
-    action: F,
-) where
+fn run_user_write<F, Fut>(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: Lang, action: F)
+where
     F: FnOnce(String) -> Fut + Send + 'static,
     Fut: std::future::Future<Output = Result<(), UsersError>>,
 {
-    let token = match session
-        .lock()
-        .ok()
-        .and_then(|slot| slot.as_ref().map(|s| s.access_token().to_owned()))
-    {
-        Some(token) => token,
-        None => return,
-    };
-    if let Some(ui) = weak.upgrade() {
-        ui.set_users_loading(true);
-        ui.set_users_error("".into());
-    }
-    std::thread::spawn(move || {
-        let result = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .map_err(|_| UsersError::Failed)
-            .and_then(|rt| rt.block_on(action(token)));
-        let _ = slint::invoke_from_event_loop(move || {
-            let Some(ui) = weak.upgrade() else { return };
-            ui.set_users_loading(false);
-            match result {
-                Ok(()) => load_users(weak.clone(), session, lang),
-                Err(error) => show_error(&ui, lang, error),
+    run_org_call(
+        weak,
+        session,
+        lang,
+        action,
+        |weak, session, lang, result| {
+            if let Some(ui) = weak.upgrade() {
+                match result {
+                    Ok(()) => load_users(weak, session, lang),
+                    Err(error) => show_error(&ui, lang, error),
+                }
             }
-        });
-    });
+        },
+    );
 }
 
-type SessionSlot = Arc<Mutex<Option<AdminSession>>>;
 type SelectedPolicy = Arc<Mutex<Option<policy::PolicyRow>>>;
 type SelectedHold = Arc<Mutex<Option<legal_hold::HoldRow>>>;
 type PendingRules = Arc<Mutex<Vec<serde_json::Value>>>;
 type PendingApply = Arc<Mutex<Option<legal_hold::ApplyRequest>>>;
+type SessionSlot = Arc<AdminContext>;
+type PendingStaffReport = Arc<Mutex<Option<Arc<Vec<u8>>>>>;
+
+/// All tenant-specific UI working state is discarded when authority ends.
+#[derive(Default)]
+struct AdminContext {
+    authority: auth::SessionAuthority,
+    pending_staff_report: PendingStaffReport,
+    selected_policy: SelectedPolicy,
+    pending_rules: PendingRules,
+    pending_policy_create: Arc<Mutex<Option<policy::CreateRequest>>>,
+    selected_hold: SelectedHold,
+    pending_apply: PendingApply,
+}
+
+impl AdminContext {
+    /// Returns whether an unsaved sensitive workbook was discarded.
+    fn clear(&self) -> bool {
+        if let Ok(mut selected) = self.selected_policy.lock() {
+            *selected = None;
+        }
+        if let Ok(mut rules) = self.pending_rules.lock() {
+            rules.clear();
+        }
+        if let Ok(mut pending) = self.pending_policy_create.lock() {
+            *pending = None;
+        }
+        if let Ok(mut selected) = self.selected_hold.lock() {
+            *selected = None;
+        }
+        if let Ok(mut pending) = self.pending_apply.lock() {
+            *pending = None;
+        }
+        self.pending_staff_report
+            .lock()
+            .is_ok_and(|mut report| report.take().is_some())
+    }
+}
+
+fn session_end_message(lang: Lang, key: &str, discarded_report: bool) -> String {
+    let message = text(lang, key);
+    if discarded_report {
+        format!("{message} {}", text(lang, "common.staffReportDiscarded"))
+    } else {
+        message.to_string()
+    }
+}
+
+fn reset_session_ui(ui: &AppWindow, message: &str) {
+    ui.set_signed_in(false);
+    ui.set_is_all_father(false);
+    ui.set_signed_in_as("".into());
+    ui.set_page(0);
+    ui.set_busy(false);
+    ui.set_users_loading(false);
+    ui.set_staff_create_busy(false);
+    ui.set_staff_save_busy(false);
+    ui.set_staff_report_pending(false);
+    ui.set_staff_notice("".into());
+    clear_staff_form(ui);
+    ui.set_users(ModelRc::new(VecModel::from(Vec::<UserItem>::new())));
+    ui.set_profiles(ModelRc::new(VecModel::from(Vec::<ProfileItem>::new())));
+    ui.set_policies(ModelRc::new(VecModel::from(Vec::<PolicyItem>::new())));
+    ui.set_policy_versions(ModelRc::new(
+        VecModel::from(Vec::<PolicyVersionItem>::new()),
+    ));
+    ui.set_pending_rules(ModelRc::new(VecModel::from(Vec::<PendingRuleItem>::new())));
+    ui.set_legal_holds(ModelRc::new(VecModel::from(Vec::<HoldItem>::new())));
+    ui.set_orgs(ModelRc::new(VecModel::from(Vec::<OrgItem>::new())));
+    ui.set_org_admins(ModelRc::new(VecModel::from(Vec::<AdminItem>::new())));
+    ui.set_users_error("".into());
+    ui.set_org_error("".into());
+    ui.set_profiles_error("".into());
+    ui.set_mobile_top(false);
+    ui.set_mobile_senior(false);
+    ui.set_mobile_team(false);
+    ui.set_mobile_supervisor(false);
+    ui.set_mobile_staff(false);
+    ui.set_mobile_version(0);
+    ui.set_mobile_status("".into());
+    ui.set_mobile_error("".into());
+    ui.set_mobile_load_failed(false);
+    ui.set_mobile_saved(false);
+    ui.set_policy_error("".into());
+    ui.set_policy_status("".into());
+    ui.set_policy_name_input("".into());
+    ui.set_policy_command_busy(false);
+    ui.set_policy_rule_key("".into());
+    ui.set_selected_policy_id("".into());
+    ui.set_rule_type_input("FeatureToggle".into());
+    ui.set_rule_key_input("".into());
+    ui.set_rule_value_input("".into());
+    ui.set_rules_pending(0);
+    ui.set_selected_policy_name("".into());
+    ui.set_selected_policy_status("".into());
+    ui.set_selected_policy_version(0);
+    ui.set_policy_evaluation_detail("".into());
+    ui.set_policy_evaluation_detail_visible(false);
+    ui.set_legal_hold_error("".into());
+    ui.set_legal_hold_target_input("".into());
+    ui.set_legal_hold_type_input("".into());
+    ui.set_legal_hold_reason_input("".into());
+    ui.set_legal_hold_release_reason_input("".into());
+    ui.set_legal_hold_view_id("".into());
+    ui.set_legal_hold_selected_id("".into());
+    ui.set_legal_hold_state("".into());
+    ui.set_legal_hold_can_release(false);
+    ui.set_form_owner("".into());
+    ui.set_form_name("".into());
+    ui.set_form_title("".into());
+    ui.set_form_email("".into());
+    ui.set_form_phone("".into());
+    ui.set_form_department("".into());
+    ui.set_form_class("".into());
+    ui.set_form_parent("".into());
+    ui.set_form_teams("".into());
+    ui.set_form_photo("".into());
+    ui.set_import_status("".into());
+    ui.set_selected_org_id("".into());
+    ui.set_selected_org_name("".into());
+    ui.set_selected_org_active(false);
+    ui.set_pending_org_id("".into());
+    ui.set_pending_org_active(false);
+    ui.set_org_confirm_visible(false);
+    ui.set_pending_admin_id("".into());
+    ui.set_pending_admin_active(false);
+    ui.set_admin_confirm_visible(false);
+    ui.set_org_create_name("".into());
+    ui.set_org_admin_username("".into());
+    ui.set_org_admin_email("".into());
+    ui.set_org_admin_password("".into());
+    ui.set_error_text(message.into());
+}
 
 /// Text for the four owner-approved concurrency identifiers. The code is mapped
 /// by its stable identifier; message text is never inspected.
@@ -203,6 +318,7 @@ fn concurrency_text(lang: Lang, code: ConcurrencyCode) -> &'static str {
 /// Shared failure text.
 fn error_message(lang: Lang, error: UsersError) -> &'static str {
     match error {
+        UsersError::Unauthorized => text(lang, "auth.adminSessionEnded"),
         UsersError::Forbidden => text(lang, "auth.adminAccessRequired"),
         UsersError::Failed => text(lang, "status.failed"),
         UsersError::Conflict(code) => concurrency_text(lang, code),
@@ -227,13 +343,8 @@ fn run_org_call<T, F, Fut, D>(
     Fut: std::future::Future<Output = Result<T, UsersError>>,
     D: FnOnce(slint::Weak<AppWindow>, SessionSlot, Lang, Result<T, UsersError>) + Send + 'static,
 {
-    let token = match session
-        .lock()
-        .ok()
-        .and_then(|slot| slot.as_ref().map(|s| s.access_token().to_owned()))
-    {
-        Some(token) => token,
-        None => return,
+    let Some(generation) = session.authority.active_generation() else {
+        return;
     };
     if let Some(ui) = weak.upgrade() {
         ui.set_users_loading(true);
@@ -244,11 +355,40 @@ fn run_org_call<T, F, Fut, D>(
             .enable_all()
             .build()
             .map_err(|_| UsersError::Failed)
-            .and_then(|rt| rt.block_on(action(token)));
+            .and_then(|rt| {
+                rt.block_on(async {
+                    let token = session
+                        .authority
+                        .access_token(generation)
+                        .await
+                        .ok_or(UsersError::Unauthorized)?;
+                    if !session.authority.is_active(generation) {
+                        return Err(UsersError::Unauthorized);
+                    }
+                    let result = action(token).await;
+                    if matches!(&result, Err(UsersError::Unauthorized)) {
+                        session.authority.invalidate_and_revoke(generation);
+                    }
+                    result
+                })
+            });
         let _ = slint::invoke_from_event_loop(move || {
-            if let Some(ui) = weak.upgrade() {
-                ui.set_users_loading(false);
+            // An earlier tenant's result must not populate a new session.
+            if !session.authority.is_current(generation) {
+                return;
             }
+            let Some(ui) = weak.upgrade() else {
+                return;
+            };
+            if !session.authority.is_active(generation) {
+                let discarded = session.clear();
+                reset_session_ui(
+                    &ui,
+                    &session_end_message(lang, "auth.adminSessionEnded", discarded),
+                );
+                return;
+            }
+            ui.set_users_loading(false);
             done(weak, session, lang, result);
         });
     });
@@ -262,7 +402,9 @@ fn load_orgs(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: Lang) {
         lang,
         |token| async move { orgs::list_orgs(&token).await },
         move |weak, _session, lang, result| {
-            let Some(ui) = weak.upgrade() else { return };
+            let Some(ui) = weak.upgrade() else {
+                return;
+            };
             match result {
                 Ok(rows) => {
                     let items: Vec<OrgItem> = rows
@@ -302,7 +444,9 @@ fn load_org_admins(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: Lan
         lang,
         move |token| async move { orgs::list_admins(&token, &call_id).await },
         move |weak, _session, lang, result| {
-            let Some(ui) = weak.upgrade() else { return };
+            let Some(ui) = weak.upgrade() else {
+                return;
+            };
             match result {
                 Ok(rows) => {
                     let items: Vec<AdminItem> = rows
@@ -341,7 +485,9 @@ fn org_write<F, Fut>(
         lang,
         action,
         move |weak, session, lang, result| {
-            let Some(ui) = weak.upgrade() else { return };
+            let Some(ui) = weak.upgrade() else {
+                return;
+            };
             match result {
                 Ok(()) => match admins_of {
                     Some(org_id) => load_org_admins(weak.clone(), session, lang, org_id),
@@ -361,7 +507,9 @@ fn load_mobile_access(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: 
         lang,
         |token| async move { settings::get_mobile_access(&token).await },
         move |weak, _session, lang, result| {
-            let Some(ui) = weak.upgrade() else { return };
+            let Some(ui) = weak.upgrade() else {
+                return;
+            };
             match result {
                 Ok(policy) => apply_mobile_access(&ui, &policy),
                 Err(error) => {
@@ -388,11 +536,7 @@ fn apply_mobile_access(ui: &AppWindow, policy: &settings::MobileAccess) {
 
 /// Organization of the signed-in admin; policy calls are scoped to it.
 fn org_id_of(session: &SessionSlot) -> Option<String> {
-    session
-        .lock()
-        .ok()?
-        .as_ref()
-        .map(|s| s.organization_id.clone())
+    session.authority.organization_id()
 }
 
 fn show_policy_error(ui: &AppWindow, lang: Lang, error: UsersError) {
@@ -410,7 +554,9 @@ fn load_policies(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: Lang)
         lang,
         move |token| async move { policy::list_policies(&token, &org).await },
         move |weak, _session, lang, result| {
-            let Some(ui) = weak.upgrade() else { return };
+            let Some(ui) = weak.upgrade() else {
+                return;
+            };
             match result {
                 Ok(rows) => {
                     let items: Vec<PolicyItem> = rows
@@ -447,7 +593,9 @@ fn load_policy_detail(
         lang,
         move |token| async move { policy::policy_detail(&token, &org, &id).await },
         move |weak, _session, lang, result| {
-            let Some(ui) = weak.upgrade() else { return };
+            let Some(ui) = weak.upgrade() else {
+                return;
+            };
             match result {
                 Ok(policy::PolicyDetail::Found(row)) => {
                     let versions: Vec<PolicyVersionItem> = row
@@ -552,7 +700,9 @@ fn policy_command(
             policy::send_command(&token, &org, "policy", command, &concurrency, payload).await
         },
         move |weak, session, lang, result| {
-            let Some(ui) = weak.upgrade() else { return };
+            let Some(ui) = weak.upgrade() else {
+                return;
+            };
             ui.set_policy_command_busy(false);
             match result {
                 Ok(response) => {
@@ -610,7 +760,9 @@ fn load_hold_detail(
         lang,
         move |token| async move { legal_hold::hold_detail(&token, &org, &id).await },
         move |weak, _session, lang, result| {
-            let Some(ui) = weak.upgrade() else { return };
+            let Some(ui) = weak.upgrade() else {
+                return;
+            };
             match result {
                 Ok(legal_hold::HoldDetail::Found(hold)) => {
                     ui.set_legal_hold_selected_id(hold.id().to_string().into());
@@ -656,7 +808,9 @@ fn load_holds(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: Lang) {
         lang,
         move |token| async move { legal_hold::list_holds(&token, &org).await },
         move |weak, _session, lang, result| {
-            let Some(ui) = weak.upgrade() else { return };
+            let Some(ui) = weak.upgrade() else {
+                return;
+            };
             match result {
                 Ok(rows) => {
                     let items: Vec<HoldItem> = rows
@@ -683,7 +837,9 @@ fn load_profiles(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: Lang)
         lang,
         |token| async move { profiles::list_profiles(&token).await },
         move |weak, _session, lang, result| {
-            let Some(ui) = weak.upgrade() else { return };
+            let Some(ui) = weak.upgrade() else {
+                return;
+            };
             match result {
                 Ok(rows) => {
                     let items: Vec<ProfileItem> = rows
@@ -721,28 +877,16 @@ fn opt(value: slint::SharedString) -> Option<String> {
 }
 
 /// Loads the Users list with the in-memory token. Runs off the UI thread.
-fn load_users(weak: slint::Weak<AppWindow>, session: Arc<Mutex<Option<AdminSession>>>, lang: Lang) {
-    let token = match session
-        .lock()
-        .ok()
-        .and_then(|slot| slot.as_ref().map(|s| s.access_token().to_owned()))
-    {
-        Some(token) => token,
-        None => return,
-    };
-    if let Some(ui) = weak.upgrade() {
-        ui.set_users_loading(true);
-        ui.set_users_error("".into());
-    }
-    std::thread::spawn(move || {
-        let result = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .map_err(|_| UsersError::Failed)
-            .and_then(|rt| rt.block_on(users::list_users(&token)));
-        let _ = slint::invoke_from_event_loop(move || {
-            let Some(ui) = weak.upgrade() else { return };
-            ui.set_users_loading(false);
+fn load_users(weak: slint::Weak<AppWindow>, session: SessionSlot, lang: Lang) {
+    run_org_call(
+        weak,
+        session,
+        lang,
+        |token| async move { users::list_users(&token).await },
+        |weak, _session, lang, result| {
+            let Some(ui) = weak.upgrade() else {
+                return;
+            };
             match result {
                 Ok(rows) => {
                     let items: Vec<UserItem> = rows
@@ -785,8 +929,8 @@ fn load_users(weak: slint::Weak<AppWindow>, session: Arc<Mutex<Option<AdminSessi
                     ui.set_users_error(error_message(lang, error).into());
                 }
             }
-        });
-    });
+        },
+    );
 }
 
 fn clear_staff_form(ui: &AppWindow) {
@@ -809,8 +953,14 @@ fn main() -> Result<(), slint::PlatformError> {
     apply_language(&ui, Lang::En);
     let lang = Rc::new(Cell::new(Lang::En));
     // Memory-only session slot (Q-01): never written to disk or the keyring.
-    let session: Arc<Mutex<Option<AdminSession>>> = Arc::new(Mutex::new(None));
-    let pending_staff_report: Arc<Mutex<Option<Arc<Vec<u8>>>>> = Arc::new(Mutex::new(None));
+    let session: SessionSlot = Arc::new(AdminContext::default());
+    let exit_session = session.clone();
+    let pending_staff_report = session.pending_staff_report.clone();
+    let selected_policy = session.selected_policy.clone();
+    let pending_rules = session.pending_rules.clone();
+    let pending_policy_create = session.pending_policy_create.clone();
+    let selected_hold = session.selected_hold.clone();
+    let pending_apply = session.pending_apply.clone();
 
     let weak = ui.as_weak();
     let lang_for_switch = lang.clone();
@@ -829,10 +979,15 @@ fn main() -> Result<(), slint::PlatformError> {
     let write_session = session.clone();
     let weak = ui.as_weak();
     ui.on_sign_in(move |username, password| {
-        let Some(ui) = weak.upgrade() else { return };
-        if ui.get_busy() {
+        let Some(ui) = weak.upgrade() else {
+            return;
+        };
+        if ui.get_busy() || ui.get_signed_in() {
             return;
         }
+        let Some(generation) = session.authority.begin_login() else {
+            return;
+        };
         ui.set_busy(true);
         ui.set_error_text("".into());
 
@@ -851,27 +1006,41 @@ fn main() -> Result<(), slint::PlatformError> {
                 .and_then(|rt| rt.block_on(auth::sign_in(&username, &password, &request_id)));
 
             let _ = slint::invoke_from_event_loop(move || {
-                let Some(ui) = weak.upgrade() else { return };
+                let Some(ui) = weak.upgrade() else {
+                    if let Ok(old) = result {
+                        auth::revoke_in_background(old);
+                    }
+                    return;
+                };
+                if !session.authority.is_current(generation) {
+                    if let Ok(old) = result {
+                        auth::revoke_in_background(old);
+                    }
+                    return;
+                }
                 ui.set_busy(false);
                 match result {
-                    Ok(new_session) if !new_session.is_admin => {
-                        // Match the Admin authorization boundary. The Worker remains the
-                        // authorization boundary; no non-admin session is retained.
-                        ui.set_signed_in(false);
-                        ui.set_is_all_father(false);
-                        ui.set_signed_in_as("".into());
-                        ui.set_error_text(text(current_lang, "auth.adminAccessRequired").into());
+                    Ok(new_session) if !new_session.is_authorized() => {
+                        auth::revoke_in_background(new_session);
+                        reset_session_ui(&ui, text(current_lang, "auth.adminAccessRequired"));
                     }
                     Ok(new_session) => {
-                        ui.set_signed_in_as(new_session.username.clone().into());
-                        // Client-side UX only: the Worker remains the authorization boundary.
-                        ui.set_is_all_father(new_session.role == "ALL_FATHER");
-                        ui.set_page(0);
-                        ui.set_signed_in(true);
-                        if let Ok(mut slot) = session.lock() {
-                            *slot = Some(new_session);
+                        let username = new_session.username.clone();
+                        let all_father = new_session.role == "ALL_FATHER";
+                        match session.authority.install(generation, new_session) {
+                            Ok(()) => {
+                                ui.set_signed_in_as(username.into());
+                                // Server-side authorization remains authoritative.
+                                ui.set_is_all_father(all_father);
+                                ui.set_page(0);
+                                ui.set_signed_in(true);
+                                load_users(ui.as_weak(), session, current_lang);
+                            }
+                            Err(old) => {
+                                auth::revoke_in_background(old);
+                                reset_session_ui(&ui, text(current_lang, "auth.adminSessionEnded"));
+                            }
                         }
-                        load_users(ui.as_weak(), session.clone(), current_lang);
                     }
                     Err(error) => ui.set_error_text(error_text(current_lang, error).into()),
                 }
@@ -895,26 +1064,43 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     let session = sign_out_session;
-    let report_to_clear = pending_staff_report.clone();
+    let sign_out_lang = write_lang.clone();
     let weak = ui.as_weak();
     ui.on_sign_out(move || {
-        if let Ok(mut report) = report_to_clear.lock() {
-            *report = None;
-        }
-        // Dropping the session clears the in-memory tokens.
-        if let Ok(mut slot) = session.lock() {
-            *slot = None;
-        }
+        let Some((generation, old)) = session.authority.end_session() else {
+            return;
+        };
+        let discarded = session.clear();
+        let lang = sign_out_lang.get();
         if let Some(ui) = weak.upgrade() {
-            ui.set_signed_in(false);
-            ui.set_is_all_father(false);
-            ui.set_signed_in_as("".into());
-            ui.set_error_text("".into());
-            ui.set_staff_report_pending(false);
-            ui.set_staff_create_busy(false);
-            ui.set_staff_save_busy(false);
-            ui.set_staff_notice("".into());
-            clear_staff_form(&ui);
+            reset_session_ui(
+                &ui,
+                if discarded {
+                    text(lang, "common.staffReportDiscarded")
+                } else {
+                    ""
+                },
+            );
+        }
+        if let Some(old) = old {
+            let session = session.clone();
+            let weak = weak.clone();
+            std::thread::spawn(move || {
+                let confirmed = auth::revoke_blocking(&old);
+                if !confirmed {
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if !session.authority.is_current(generation) {
+                            return;
+                        }
+                        if let Some(ui) = weak.upgrade() {
+                            ui.set_error_text(
+                                session_end_message(lang, "auth.adminLogoutUnconfirmed", discarded)
+                                    .into(),
+                            );
+                        }
+                    });
+                }
+            });
         }
     });
 
@@ -923,7 +1109,9 @@ fn main() -> Result<(), slint::PlatformError> {
     let lang_create = write_lang.clone();
     let report_slot = pending_staff_report.clone();
     ui.on_create_user(move |first_name, last_name, national_id, email, class| {
-        let Some(ui) = weak_create.upgrade() else { return };
+        let Some(ui) = weak_create.upgrade() else {
+            return;
+        };
         if ui.get_staff_create_busy() || ui.get_staff_report_pending() || ui.get_is_all_father() {
             return;
         }
@@ -956,7 +1144,9 @@ fn main() -> Result<(), slint::PlatformError> {
                 .await
             },
             move |weak, session, lang, result| {
-                let Some(ui) = weak.upgrade() else { return };
+                let Some(ui) = weak.upgrade() else {
+                    return;
+                };
                 ui.set_staff_create_busy(false);
                 match result {
                     Ok(users::StaffCreation::Report(bytes)) => {
@@ -987,13 +1177,19 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     let weak_save = ui.as_weak();
+    let session_save = write_session.clone();
     let lang_save = write_lang.clone();
     let report_slot = pending_staff_report.clone();
     ui.on_save_staff_report(move || {
-        let Some(ui) = weak_save.upgrade() else { return };
+        let Some(ui) = weak_save.upgrade() else {
+            return;
+        };
         if ui.get_staff_save_busy() || !ui.get_signed_in() {
             return;
         }
+        let Some(generation) = session_save.authority.active_generation() else {
+            return;
+        };
         let Some(report) = report_slot.lock().ok().and_then(|slot| slot.clone()) else {
             return;
         };
@@ -1001,12 +1197,25 @@ fn main() -> Result<(), slint::PlatformError> {
         let weak = weak_save.clone();
         let slot = report_slot.clone();
         let lang = lang_save.get();
+        let session = session_save.clone();
         std::thread::spawn(move || {
-            let result = profiles::save_creation_report(report.as_slice());
+            let result = profiles::save_creation_report(report.as_slice(), || {
+                session.authority.is_active(generation)
+            });
             let _ = slint::invoke_from_event_loop(move || {
-                let Some(ui) = weak.upgrade() else { return };
-                let Ok(mut slot) = slot.lock() else { return };
-                if !slot.as_ref().is_some_and(|current| Arc::ptr_eq(current, &report)) {
+                if !session.authority.is_active(generation) {
+                    return;
+                }
+                let Some(ui) = weak.upgrade() else {
+                    return;
+                };
+                let Ok(mut slot) = slot.lock() else {
+                    return;
+                };
+                if !slot
+                    .as_ref()
+                    .is_some_and(|current| Arc::ptr_eq(current, &report))
+                {
                     return;
                 }
                 ui.set_staff_save_busy(false);
@@ -1125,7 +1334,9 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let (weak, session, lang) = (ui.as_weak(), write_session.clone(), write_lang.clone());
     ui.on_create_org_admin(move |username, email, password| {
-        let Some(ui) = weak.upgrade() else { return };
+        let Some(ui) = weak.upgrade() else {
+            return;
+        };
         let org_id = ui.get_selected_org_id().to_string();
         let (username, email, password) = (
             username.to_string(),
@@ -1162,8 +1373,6 @@ fn main() -> Result<(), slint::PlatformError> {
         );
     });
 
-    let selected_policy: SelectedPolicy = Arc::new(Mutex::new(None));
-    let pending_rules: PendingRules = Arc::new(Mutex::new(Vec::new()));
     let (weak, session, lang, selected, pending) = (
         ui.as_weak(),
         write_session.clone(),
@@ -1192,8 +1401,6 @@ fn main() -> Result<(), slint::PlatformError> {
         );
     });
 
-    let pending_policy_create: Arc<Mutex<Option<policy::CreateRequest>>> =
-        Arc::new(Mutex::new(None));
     let (weak, session, lang, selected, pending) = (
         ui.as_weak(),
         write_session.clone(),
@@ -1285,7 +1492,9 @@ fn main() -> Result<(), slint::PlatformError> {
         if key.is_empty() {
             return;
         }
-        let Some(ui) = weak.upgrade() else { return };
+        let Some(ui) = weak.upgrade() else {
+            return;
+        };
         {
             let Ok(mut rules) = pending.lock() else {
                 return;
@@ -1303,7 +1512,9 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let (weak, pending) = (ui.as_weak(), pending_rules.clone());
     ui.on_remove_policy_rule(move |index| {
-        let Some(ui) = weak.upgrade() else { return };
+        let Some(ui) = weak.upgrade() else {
+            return;
+        };
         if let Ok(mut rules) = pending.lock() {
             let index = index as usize;
             if index < rules.len() {
@@ -1365,8 +1576,6 @@ fn main() -> Result<(), slint::PlatformError> {
         )
     });
 
-    let selected_hold: SelectedHold = Arc::new(Mutex::new(None));
-    let pending_apply: PendingApply = Arc::new(Mutex::new(None));
     let (weak, session, lang, selected) = (
         ui.as_weak(),
         write_session.clone(),
@@ -1441,7 +1650,9 @@ fn main() -> Result<(), slint::PlatformError> {
                 legal_hold::apply(&token, &target_id, &target_type, &reason, &key).await
             },
             move |weak, session, lang, result| {
-                let Some(ui) = weak.upgrade() else { return };
+                let Some(ui) = weak.upgrade() else {
+                    return;
+                };
                 match result {
                     Ok(hold_id) => {
                         if let Ok(mut slot) = pending_done.lock() {
@@ -1466,7 +1677,9 @@ fn main() -> Result<(), slint::PlatformError> {
         selected_hold.clone(),
     );
     ui.on_release_legal_hold(move || {
-        let Some(ui) = weak.upgrade() else { return };
+        let Some(ui) = weak.upgrade() else {
+            return;
+        };
         let reason = ui.get_legal_hold_release_reason_input().trim().to_string();
         if reason.is_empty() {
             return;
@@ -1485,7 +1698,9 @@ fn main() -> Result<(), slint::PlatformError> {
             lang.get(),
             move |token| async move { legal_hold::release(&token, &org, &hold, &reason).await },
             move |weak, session, lang, result| {
-                let Some(ui) = weak.upgrade() else { return };
+                let Some(ui) = weak.upgrade() else {
+                    return;
+                };
                 match result {
                     Ok(()) => {
                         ui.set_legal_hold_release_reason_input("".into());
@@ -1500,7 +1715,9 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let (weak, session, lang) = (ui.as_weak(), write_session.clone(), write_lang.clone());
     ui.on_save_mobile_access(move |top, senior, team, supervisor, staff| {
-        let Some(ui) = weak.upgrade() else { return };
+        let Some(ui) = weak.upgrade() else {
+            return;
+        };
         let version = i64::from(ui.get_mobile_version());
         let mut classes = Vec::new();
         for (on, class) in [
@@ -1521,7 +1738,9 @@ fn main() -> Result<(), slint::PlatformError> {
             lang.get(),
             move |token| async move { settings::put_mobile_access(&token, &classes, version).await },
             move |weak, _session, lang, result| {
-                let Some(ui) = weak.upgrade() else { return };
+                let Some(ui) = weak.upgrade() else {
+                    return;
+                };
                 match result {
                     Ok(policy) => {
                         apply_mobile_access(&ui, &policy);
@@ -1539,7 +1758,9 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let (weak, session, lang) = (ui.as_weak(), write_session.clone(), write_lang.clone());
     ui.on_save_profile(move || {
-        let Some(ui) = weak.upgrade() else { return };
+        let Some(ui) = weak.upgrade() else {
+            return;
+        };
         let team_memberships: Vec<String> = ui
             .get_form_teams()
             .split(';')
@@ -1582,22 +1803,39 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let (weak, session, lang) = (ui.as_weak(), write_session.clone(), write_lang.clone());
     ui.on_import_profiles(move || {
+        let Some(generation) = session.authority.active_generation() else {
+            return;
+        };
+        let action_session = session.clone();
         run_org_call(
             weak.clone(),
             session.clone(),
             lang.get(),
-            move |token| async move {
+            move |_token| async move {
                 let picked = tokio::task::spawn_blocking(profiles::pick_import_file)
                     .await
                     .map_err(|_| UsersError::Failed)?;
                 let Some((bytes, content_type)) = picked else {
                     return Ok(None);
                 };
+                let token = action_session
+                    .authority
+                    .access_token(generation)
+                    .await
+                    .ok_or(UsersError::Unauthorized)?;
+                if !action_session.authority.is_active(generation) {
+                    return Err(UsersError::Unauthorized);
+                }
                 let report = profiles::import_bytes(&token, bytes, content_type).await?;
+                if !action_session.authority.is_active(generation) {
+                    return Err(UsersError::Unauthorized);
+                }
                 // The report holds one-time passwords. It is saved only where the user chooses.
                 let summary = format!("{} / {} / {}", report.total, report.created, report.failed);
                 let saved = tokio::task::spawn_blocking(move || {
-                    profiles::save_file(&report.bytes, "onyx-creation-report.xlsx")
+                    profiles::save_file(&report.bytes, "onyx-creation-report.xlsx", || {
+                        action_session.authority.is_active(generation)
+                    })
                 })
                 .await
                 .map_err(|_| UsersError::Failed)??;
@@ -1623,6 +1861,10 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let (weak, session, lang) = (ui.as_weak(), write_session.clone(), write_lang.clone());
     ui.on_export_profiles(move |format| {
+        let Some(generation) = session.authority.active_generation() else {
+            return;
+        };
+        let action_session = session.clone();
         let format = format.to_string();
         run_org_call(
             weak.clone(),
@@ -1631,10 +1873,17 @@ fn main() -> Result<(), slint::PlatformError> {
             move |token| async move {
                 let bytes = profiles::export_bytes(&token, &format).await?;
                 let file_name = format!("profiles.{format}");
-                tokio::task::spawn_blocking(move || profiles::save_file(&bytes, &file_name))
-                    .await
-                    .map_err(|_| UsersError::Failed)?
-                    .map(|_| ())
+                if !action_session.authority.is_active(generation) {
+                    return Err(UsersError::Unauthorized);
+                }
+                tokio::task::spawn_blocking(move || {
+                    profiles::save_file(&bytes, &file_name, || {
+                        action_session.authority.is_active(generation)
+                    })
+                })
+                .await
+                .map_err(|_| UsersError::Failed)?
+                .map(|_| ())
             },
             move |weak, _session, lang, result| {
                 if let Some(ui) = weak.upgrade() {
@@ -1647,5 +1896,12 @@ fn main() -> Result<(), slint::PlatformError> {
         );
     });
 
-    ui.run()
+    let result = ui.run();
+    // Closing the window also drops the memory-only session. Revocation is
+    // best effort and bounded by the logout request timeout.
+    if let Some((_, Some(old))) = exit_session.authority.end_session() {
+        let _ = auth::revoke_blocking(&old);
+    }
+    exit_session.clear();
+    result
 }
