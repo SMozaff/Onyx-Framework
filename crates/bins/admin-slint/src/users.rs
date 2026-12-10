@@ -36,10 +36,27 @@ pub enum UsersError {
 
 #[derive(Serialize)]
 struct CreateUserBody<'a> {
-    username: &'a str,
-    email: &'a str,
-    password: &'a str,
+    first_name: &'a str,
+    last_name: &'a str,
+    national_id: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    contact_email: Option<&'a str>,
     class: Option<&'a str>,
+}
+
+/// A successful account creation must be distinguished from delivery of its
+/// one-time-password workbook. Never retry a creation automatically.
+pub enum StaffCreation {
+    Report(Vec<u8>),
+    CreatedWithoutReport,
+    Uncertain,
+}
+
+const XLSX_MIME: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+fn is_creation_workbook(content_type: &str, bytes: &[u8]) -> bool {
+    content_type.split(';').next().is_some_and(|kind| kind.trim() == XLSX_MIME)
+        && bytes.starts_with(b"PK\x03\x04")
 }
 
 #[derive(Serialize)]
@@ -103,24 +120,50 @@ pub async fn list_users(access_token: &str) -> Result<Vec<UserRow>, UsersError> 
 
 pub async fn create_user(
     access_token: &str,
-    username: &str,
-    email: &str,
-    password: &str,
+    first_name: &str,
+    last_name: &str,
+    national_id: &str,
+    contact_email: Option<&str>,
     class: Option<&str>,
-) -> Result<(), UsersError> {
+) -> Result<StaffCreation, UsersError> {
     let response = client()?
         .post(format!("{API_BASE}/api/admin/users"))
         .bearer_auth(access_token)
         .json(&CreateUserBody {
-            username,
-            email,
-            password,
+            first_name,
+            last_name,
+            national_id,
+            contact_email,
             class,
         })
         .send()
-        .await
-        .map_err(|_| UsersError::Failed)?;
-    map_status(response.status())
+        .await;
+    let Ok(response) = response else {
+        return Ok(StaffCreation::Uncertain);
+    };
+    let status = response.status();
+    if status != reqwest::StatusCode::CREATED {
+        if status.is_server_error()
+            || status.is_success()
+            || status == reqwest::StatusCode::REQUEST_TIMEOUT
+        {
+            return Ok(StaffCreation::Uncertain);
+        }
+        map_status(status)?;
+        return Ok(StaffCreation::Uncertain);
+    }
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_owned();
+    match response.bytes().await {
+        Ok(bytes) if is_creation_workbook(&content_type, &bytes) => {
+            Ok(StaffCreation::Report(bytes.to_vec()))
+        }
+        _ => Ok(StaffCreation::CreatedWithoutReport),
+    }
 }
 
 pub async fn set_class(
@@ -199,9 +242,10 @@ mod tests {
     #[test]
     fn create_user_payload_preserves_worker_contract() {
         let body = serde_json::to_value(CreateUserBody {
-            username: "operator",
-            email: "operator@example.test",
-            password: "temporary-secret",
+            first_name: "Ada",
+            last_name: "Lovelace",
+            national_id: "0000000000",
+            contact_email: Some("operator@example.test"),
             class: Some("staff"),
         })
         .expect("serialize request");
@@ -209,12 +253,36 @@ mod tests {
         assert_eq!(
             body,
             serde_json::json!({
-                "username": "operator",
-                "email": "operator@example.test",
-                "password": "temporary-secret",
+                "first_name": "Ada",
+                "last_name": "Lovelace",
+                "national_id": "0000000000",
+                "contact_email": "operator@example.test",
                 "class": "staff"
             })
         );
+        assert!(body.get("username").is_none());
+        assert!(body.get("password").is_none());
+    }
+
+    #[test]
+    fn optional_contact_email_is_omitted() {
+        let body = serde_json::to_value(CreateUserBody {
+            first_name: "Ada",
+            last_name: "Lovelace",
+            national_id: "0000000000",
+            contact_email: None,
+            class: None,
+        })
+        .expect("serialize request");
+        assert!(body.get("contact_email").is_none());
+        assert!(body["class"].is_null());
+    }
+
+    #[test]
+    fn creation_report_requires_xlsx_content_type_and_zip_signature() {
+        assert!(is_creation_workbook(XLSX_MIME, b"PK\x03\x04data"));
+        assert!(!is_creation_workbook("application/json", b"PK\x03\x04data"));
+        assert!(!is_creation_workbook(XLSX_MIME, b"not a workbook"));
     }
 
     #[test]

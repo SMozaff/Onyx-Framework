@@ -210,6 +210,34 @@ pub fn save_file(bytes: &[u8], file_name: &str) -> Result<bool, UsersError> {
     Ok(true)
 }
 
+/// Save a sensitive single-creation report only to a newly selected file.
+/// Never overwrite an existing report or persist an unsaved report implicitly.
+pub fn save_creation_report(bytes: &[u8]) -> Result<bool, UsersError> {
+    use std::io::Write;
+
+    let Some(path) = rfd::FileDialog::new()
+        .add_filter("Excel", &["xlsx"])
+        .set_file_name("onyx-creation-report.xlsx")
+        .save_file()
+    else {
+        return Ok(false);
+    };
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(&path).map_err(|_| UsersError::Failed)?;
+    if file.write_all(bytes).and_then(|()| file.sync_all()).is_err() {
+        drop(file);
+        let _ = std::fs::remove_file(path);
+        return Err(UsersError::Failed);
+    }
+    Ok(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
