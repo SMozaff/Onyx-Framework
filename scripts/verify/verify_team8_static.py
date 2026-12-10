@@ -80,7 +80,7 @@ required = [
     *[f"tests/end-to-end/{name}.rs" for name in [
         "test_harness", "mission_lifecycle", "task_workflow", "conflict_resolution",
         "approval_workflow", "notification_sync", "p2p_sync", "background_sync"]],
-    "docs/DECISIONS.md",
+    "docs/governance/increment-decisions.md",
 ]
 for item in required:
     check((ROOT / item).is_file(), f"required Team 8 artifact absent: {item}")
@@ -343,7 +343,7 @@ check("cargo metadata --locked" in release_workflow
 # the absence explicitly. Add these gates back only when the artifacts exist.
 
 # Decision record.
-decisions = text("docs/DECISIONS.md")
+decisions = text("docs/governance/increment-decisions.md")
 for ruling in [f"R{i}" for i in range(1, 12)]:
     check(ruling in decisions, f"Team 8 ruling not recorded: {ruling}")
 for decision in [f"T8-D{i}" for i in range(1, 18)]:

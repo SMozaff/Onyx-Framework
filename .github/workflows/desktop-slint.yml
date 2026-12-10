@@ -1,4 +1,4 @@
-name: Desktop Slint and Relay Adapter
+name: Native Slint and Relay Adapter
 
 on:
   pull_request:
@@ -7,14 +7,17 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "crates/bins/desktop-slint/**"
+      - "crates/bins/admin-slint/**"
       - "crates/transports/relay-websocket-adapter/**"
       - ".github/workflows/desktop-slint.yml"
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
       - "Cargo.toml"
       - "Cargo.lock"
       - "crates/bins/desktop-slint/**"
+      - "crates/bins/admin-slint/**"
       - "crates/transports/relay-websocket-adapter/**"
       - ".github/workflows/desktop-slint.yml"
 
@@ -47,10 +50,10 @@ jobs:
       - name: Verify locked dependency graph
         run: cargo metadata --locked --format-version 1 > cargo-metadata.json
       - name: Format
-        run: cargo fmt -p desktop-slint -p relay-websocket-adapter -- --check
+        run: cargo fmt -p desktop-slint -p admin-slint -p relay-websocket-adapter -- --check
       - name: Clippy
-        run: cargo clippy -p desktop-slint -p relay-websocket-adapter --all-targets -- -D warnings
+        run: cargo clippy -p desktop-slint -p admin-slint -p relay-websocket-adapter --all-targets -- -D warnings
       - name: Tests
-        run: cargo test -p desktop-slint -p relay-websocket-adapter
+        run: cargo test -p desktop-slint -p admin-slint -p relay-websocket-adapter
       - name: Release build
-        run: cargo build -p desktop-slint --release
+        run: cargo build --locked -p desktop-slint -p admin-slint --release
