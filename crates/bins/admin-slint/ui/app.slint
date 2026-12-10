@@ -382,7 +382,7 @@ export component AppWindow inherits Window {
                 Button {
                     text: root.busy ? Strings.signing-in-button : Strings.sign-in-button;
                     enabled: !root.busy;
-                    clicked => { root.sign-in(username.text, password.text); }
+                    clicked => { root.sign-in(username.text, password.text); password.text = ""; }
                 }
             }
         }

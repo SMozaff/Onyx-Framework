@@ -49,7 +49,9 @@ fn client() -> Result<reqwest::Client, UsersError> {
 }
 
 fn check(status: reqwest::StatusCode) -> Result<(), UsersError> {
-    if status == reqwest::StatusCode::FORBIDDEN {
+    if status == reqwest::StatusCode::UNAUTHORIZED {
+        Err(UsersError::Unauthorized)
+    } else if status == reqwest::StatusCode::FORBIDDEN {
         Err(UsersError::Forbidden)
     } else if status.is_success() {
         Ok(())

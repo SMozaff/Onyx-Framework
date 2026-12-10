@@ -90,7 +90,9 @@ fn client() -> Result<reqwest::Client, UsersError> {
 }
 
 fn check(status: reqwest::StatusCode) -> Result<(), UsersError> {
-    if status == reqwest::StatusCode::FORBIDDEN {
+    if status == reqwest::StatusCode::UNAUTHORIZED {
+        Err(UsersError::Unauthorized)
+    } else if status == reqwest::StatusCode::FORBIDDEN {
         Err(UsersError::Forbidden)
     } else if status.is_success() {
         Ok(())
@@ -202,17 +204,27 @@ pub fn pick_import_file() -> Option<(Vec<u8>, &'static str)> {
 }
 
 /// Opens a save dialog and writes the bytes. `Ok(false)` means cancelled.
-pub fn save_file(bytes: &[u8], file_name: &str) -> Result<bool, UsersError> {
+pub fn save_file(
+    bytes: &[u8],
+    file_name: &str,
+    is_current: impl FnOnce() -> bool,
+) -> Result<bool, UsersError> {
     let Some(path) = rfd::FileDialog::new().set_file_name(file_name).save_file() else {
         return Ok(false);
     };
+    if !is_current() {
+        return Ok(false);
+    }
     std::fs::write(path, bytes).map_err(|_| UsersError::Failed)?;
     Ok(true)
 }
 
 /// Save a sensitive single-creation report only to a newly selected file.
 /// Never overwrite an existing report or persist an unsaved report implicitly.
-pub fn save_creation_report(bytes: &[u8]) -> Result<bool, UsersError> {
+pub fn save_creation_report(
+    bytes: &[u8],
+    is_current: impl FnOnce() -> bool,
+) -> Result<bool, UsersError> {
     use std::io::Write;
 
     let Some(path) = rfd::FileDialog::new()
@@ -222,6 +234,9 @@ pub fn save_creation_report(bytes: &[u8]) -> Result<bool, UsersError> {
     else {
         return Ok(false);
     };
+    if !is_current() {
+        return Ok(false);
+    }
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -230,7 +245,11 @@ pub fn save_creation_report(bytes: &[u8]) -> Result<bool, UsersError> {
         options.mode(0o600);
     }
     let mut file = options.open(&path).map_err(|_| UsersError::Failed)?;
-    if file.write_all(bytes).and_then(|()| file.sync_all()).is_err() {
+    if file
+        .write_all(bytes)
+        .and_then(|()| file.sync_all())
+        .is_err()
+    {
         drop(file);
         let _ = std::fs::remove_file(path);
         return Err(UsersError::Failed);

@@ -132,6 +132,9 @@ pub(crate) async fn check(response: reqwest::Response) -> Result<reqwest::Respon
     if status.is_success() {
         return Ok(response);
     }
+    if status == reqwest::StatusCode::UNAUTHORIZED {
+        return Err(UsersError::Unauthorized);
+    }
     if status == reqwest::StatusCode::FORBIDDEN {
         return Err(UsersError::Forbidden);
     }
