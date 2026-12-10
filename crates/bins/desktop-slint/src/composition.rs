@@ -607,6 +607,7 @@ mod desktop_login_tests {
         lookup_status: StdMutex<u16>,
         login_status: StdMutex<u16>,
         password_status: StdMutex<u16>,
+        must_change_password: StdMutex<bool>,
         login_body: StdMutex<Option<serde_json::Value>>,
         password_body: StdMutex<Option<serde_json::Value>>,
     }
@@ -625,6 +626,7 @@ mod desktop_login_tests {
     ) -> (StatusCode, Json<serde_json::Value>) {
         *mock.login_body.lock().unwrap() = Some(body);
         let status = *mock.login_status.lock().unwrap();
+        let must_change_password = *mock.must_change_password.lock().unwrap();
         (
             StatusCode::from_u16(status).unwrap(),
             Json(json!({
@@ -636,7 +638,7 @@ mod desktop_login_tests {
                     "username": "tester",
                     "organization_id": uuid::Uuid::from_bytes([2; 16]).to_string(),
                     "is_admin": false,
-                    "must_change_password": true
+                    "must_change_password": must_change_password
                 }
             })),
         )
@@ -706,7 +708,7 @@ mod desktop_login_tests {
             .await
             .expect("login");
         assert_eq!(summary.server_address, origin);
-        assert!(summary.must_change_password);
+        assert!(!summary.must_change_password);
         let body = mock.login_body.lock().unwrap().clone().expect("login body");
         assert_eq!(
             body.get("organization").and_then(|v| v.as_str()),
@@ -742,6 +744,29 @@ mod desktop_login_tests {
             .await
             .expect_err("unknown query must fail explicitly");
         assert!(unknown.contains("no handler registered"));
+    }
+
+    #[tokio::test]
+    async fn required_password_change_closes_local_queries() {
+        let mock = Arc::new(ServerMock::default());
+        *mock.lookup_status.lock().unwrap() = 200;
+        *mock.login_status.lock().unwrap() = 200;
+        *mock.must_change_password.lock().unwrap() = true;
+        let origin = serve(mock.clone()).await;
+        let (composition, _dir) = open(&origin).await;
+
+        let summary = composition
+            .login("Acme", "tester", "password")
+            .await
+            .expect("login");
+        assert!(summary.must_change_password);
+
+        let adapter = crate::adapter::DesktopCommandQueryAdapter::new(Arc::clone(&composition));
+        let error = adapter
+            .execute_query("ListNotifications", summary.user_id)
+            .await
+            .expect_err("local queries stay closed until the password changes");
+        assert!(error.contains("password change is required"));
     }
 
     #[tokio::test]
