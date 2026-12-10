@@ -2971,3 +2971,22 @@ This current ruling supersedes the older wording in this section that named Supa
 The historical `desktop-shell — Complete` entry above records the former Tauri host and is retained as historical decision evidence. The owner has since authorized retiring both Tauri desktop shells. PR #557 removes `crates/bins/desktop-shell/` and `crates/bins/admin-shell/` from its branch and uses `crates/bins/desktop-slint/` and `crates/bins/admin-slint/` as the native Desktop/Admin applications. The Cloudflare Worker, D1, sync relay, native Axum API and Supabase service integrations are not Tauri shells and remain in scope.
 
 The approved cutover defaults and current implementation/evidence boundaries are recorded in `docs/migrations/slint/CUTOVER-IMPLEMENTATION-STATUS-2026-12-08.md`. This branch-level source transition is not a production deployment or runtime parity certification.
+
+## 2026-12-10 — EX-04 Desktop offline-degraded session decisions
+
+Owner explicitly approved all EX-04 decisions in the conversation: “Approved all ex 04”.
+
+| ID | Approved ruling |
+|---|---|
+| EX04-D01 | Retain authenticated local session during temporary server unavailability. |
+| EX04-D02 | Expired access token blocks remote operations; preserve permitted local operations. |
+| EX04-D03 | Offline restart requires successful server authentication. |
+| EX04-D04 | Automatic credential refresh with bounded backoff. |
+| EX04-D05 | Confirmed credential revocation immediately invalidates session. |
+| EX04-D06 | Offline changes use existing local persistence and synchronization. |
+| EX04-D07 | Preserve domain policies, roles, tenant boundaries and concurrency controls. |
+| EX04-D08 | Admin excluded from offline continuity. |
+| EX04-D09 | Distinguish online, offline, reconnecting and authentication-required UI states. |
+| EX04-D10 | Logout immediately invalidates local authority and attempts remote revocation. |
+
+Approval establishes policy, not technical acceptance or production authorization. No new offline restart authentication, privilege grant or remote authorization is introduced.

@@ -1,4 +1,4 @@
-//! Session-owned relay credential authority for the Tauri desktop shell.
+//! Session-owned relay credential authority for the native Desktop shell.
 //!
 //! This replaces the test-only `StaticAuthorityProvider` in the logged-in
 //! composition (P-01 Track A). The rules:
@@ -38,6 +38,17 @@ use crate::session::{self, RefreshError, SessionApi, SessionError, StoredSession
 
 /// Rotate the access token this long before its stated expiry.
 pub const REFRESH_SKEW: Duration = Duration::from_secs(30);
+const MAX_RETRY_SECONDS: u64 = 60;
+
+/// Presentation-only state; local identity is not a remote credential.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionConnectivity {
+    AuthenticationRequired,
+    Ready,
+    OfflineDegraded,
+    Reconnecting,
+}
+
 
 /// Non-secret identity of the live session, for building local state.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,6 +76,9 @@ struct LiveSession {
     stored: StoredSession,
     access_token: String,
     access_expires_at: Instant,
+    retry_at: Option<Instant>,
+    retry_delay_seconds: u64,
+    reconnecting: bool,
 }
 
 #[derive(Default)]
@@ -212,6 +226,9 @@ impl SessionAuthority {
                 stored,
                 access_token: result.pair.access_token,
                 access_expires_at: Instant::now() + Duration::from_secs(result.pair.expires_in),
+                retry_at: None,
+                retry_delay_seconds: 1,
+                reconnecting: false,
             });
             // Logout may have started during the login call. It is waiting for
             // the gate and will revoke this pair, so report the sign-in as
@@ -259,6 +276,9 @@ impl SessionAuthority {
                         stored: rotated,
                         access_token: pair.access_token,
                         access_expires_at: Instant::now() + Duration::from_secs(pair.expires_in),
+                        retry_at: None,
+                        retry_delay_seconds: 1,
+                        reconnecting: false,
                     });
                 }
                 self.cancel_connection_attempts().await;
@@ -287,6 +307,22 @@ impl SessionAuthority {
         state.live.as_ref().map(|live| summary_of(&live.stored))
     }
 
+    pub async fn connectivity(&self) -> SessionConnectivity {
+        let state = self.state.read().await;
+        if state.logging_out {
+            return SessionConnectivity::AuthenticationRequired;
+        }
+        match state.live.as_ref() {
+            None => SessionConnectivity::AuthenticationRequired,
+            Some(live) if live.reconnecting => SessionConnectivity::Reconnecting,
+            Some(live) if live.retry_at.is_some() => SessionConnectivity::OfflineDegraded,
+            Some(live) if live.access_expires_at <= Instant::now() => {
+                SessionConnectivity::OfflineDegraded
+            }
+            Some(_) => SessionConnectivity::Ready,
+        }
+    }
+
     /// Returns a usable access token, rotating it first when it is close to
     /// expiry. `None` means no usable credential, so the user must sign in.
     pub async fn current_access_token(&self) -> Option<String> {
@@ -296,7 +332,7 @@ impl SessionAuthority {
                 return None;
             }
             let live = state.live.as_ref()?;
-            if live.access_expires_at > Instant::now() + REFRESH_SKEW {
+            if live.retry_at.is_none() && live.access_expires_at > Instant::now() + REFRESH_SKEW {
                 return Some(live.access_token.clone());
             }
         }
@@ -313,8 +349,11 @@ impl SessionAuthority {
                 return None;
             }
             let live = state.live.as_ref()?;
-            if live.access_expires_at > Instant::now() + REFRESH_SKEW {
+            if live.retry_at.is_none() && live.access_expires_at > Instant::now() + REFRESH_SKEW {
                 return Some(live.access_token.clone());
+            }
+            if live.retry_at.is_some_and(|deadline| deadline > Instant::now()) {
+                return None;
             }
             live.stored.refresh_token.clone()
         };
@@ -328,8 +367,14 @@ impl SessionAuthority {
             .stored
             .server_address
             .clone();
-        let api = (self.api_for)(&server).ok()?;
-        match api.refresh(&presented_refresh).await {
+        if let Some(live) = self.state.write().await.live.as_mut() {
+            live.reconnecting = true;
+        }
+        let result = match (self.api_for)(&server) {
+            Ok(api) => api.refresh(&presented_refresh).await,
+            Err(_) => Err(RefreshError::Unavailable),
+        };
+        match result {
             Ok(pair) => {
                 let token = pair.access_token.clone();
                 let rotated_record = {
@@ -338,6 +383,9 @@ impl SessionAuthority {
                     live.stored.refresh_token = pair.refresh_token;
                     live.access_token = pair.access_token;
                     live.access_expires_at = Instant::now() + Duration::from_secs(pair.expires_in);
+                    live.retry_at = None;
+                    live.retry_delay_seconds = 1;
+                    live.reconnecting = false;
                     live.stored.clone()
                 };
                 if let Err(error) = session::save(&self.storage, &rotated_record).await {
@@ -353,17 +401,26 @@ impl SessionAuthority {
                 }
                 Some(token)
             }
-            Err(error) => {
-                // Fail closed. Both outcomes drop the in-memory pair and stop
-                // connection attempts that still hold the old token.
+            Err(RefreshError::Rejected) => {
                 self.state.write().await.live = None;
                 self.cancel_connection_attempts().await;
-                if error == RefreshError::Rejected {
-                    tracing::warn!("session refresh rejected; sign-in required");
-                    self.delete_keyring_record().await;
-                } else {
-                    tracing::warn!("session refresh unavailable; sign-in required");
+                self.delete_keyring_record().await;
+                tracing::warn!("session refresh rejected; sign-in required");
+                None
+            }
+            Err(RefreshError::Unavailable) => {
+                {
+                    let mut state = self.state.write().await;
+                    let live = state.live.as_mut()?;
+                    live.reconnecting = false;
+                    live.retry_at = Some(
+                        Instant::now() + Duration::from_secs(live.retry_delay_seconds),
+                    );
+                    live.retry_delay_seconds =
+                        (live.retry_delay_seconds * 2).min(MAX_RETRY_SECONDS);
                 }
+                self.cancel_connection_attempts().await;
+                tracing::warn!("session refresh unavailable; local session retained");
                 None
             }
         }
@@ -692,7 +749,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn refresh_unavailable_clears_session_and_keeps_keyring_record() {
+    async fn refresh_unavailable_retains_local_session_and_keeps_keyring_record() {
         let (authority, api, storage) = fixture();
         push_login(&api, login_ok(1, 0));
         // Empty refresh queue: the fake reports Unavailable.
@@ -715,6 +772,13 @@ mod tests {
             storage.raw().is_some(),
             "transient failure keeps the stored token"
         );
+        assert!(authority.current_summary().await.is_some());
+        assert_eq!(authority.connectivity().await, SessionConnectivity::OfflineDegraded);
+        push_refresh(&api, Ok(pair(1, 3600)));
+        // Advance the retry deadline deterministically without sleeping.
+        authority.state.write().await.live.as_mut().unwrap().retry_at = Some(Instant::now());
+        assert_eq!(p.bearer_token().await.unwrap(), "generated-access-1");
+        assert_eq!(authority.connectivity().await, SessionConnectivity::Ready);
     }
 
     #[tokio::test]

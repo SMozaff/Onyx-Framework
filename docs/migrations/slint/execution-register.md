@@ -97,3 +97,7 @@ Run CI against exact candidate. Record source and test evidence by contract, pla
 ## Implementation candidate — EX-02 (2026-12-10)
 
 Owner agreed to proceed with EX-02/EX-03. Native Admin single creation now sends the existing staff-sheet request (required first/last name and national ID, optional email/class), distinguishes 201 report delivery from an uncertain outcome, and keeps the workbook in memory for explicit save. The save path refuses overwrite; logout discards the pending workbook. No Worker contract or production data change. Automated tests are added but acceptance remains pending CI and GUI verification. EX-03 must guard callbacks and session ownership before this candidate is accepted.
+
+## EX-04 owner approval and initial implementation candidate
+
+All ten EX04-D01–D10 decisions approved; see [governance ledger](../../governance/increment-decisions.md). Candidate retains local identity on unavailable refresh, denies bearer tokens during backoff, caps exponential delay at 60 seconds, and retains rejection/logout behavior. Desktop adapter enforces mandatory password change. Initial UI status wiring and regression coverage added. Remaining work: validate active socket teardown, automatic retry scheduling and rejection UI cleanup, local domain authorization and exact CI evidence. Not accepted or frozen.
