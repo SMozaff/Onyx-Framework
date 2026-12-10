@@ -53,3 +53,6 @@ Bounded Slint implementation may proceed under the constraints in [the owner-dir
 ## Current reading notice — 2026-12-10
 
 The [BOUND plan](../bound-execution-plan.md) now exists at its canonical repository path. The historical proposal is retained; technical contract approval remains outstanding. Consult [current status](../current-status.md#7-original-blocker-identifiers) for blocker references.
+
+
+The 2026-12-08 separate owner direction authorizes Tauri source removal; the December 7 non-authorization statement above is historical. See [current execution register](../execution-register.md) for source-backed contract reconciliation.

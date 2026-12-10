@@ -1,0 +1,95 @@
+# Slint contract reconciliation and execution register
+
+**Document ID:** ONYX-MIG-SLINT-EXEC-01  
+**Status:** Source reconciliation and recommended execution order; DRAFT, NOT FROZEN  
+**Reviewed:** 2026-12-10  
+**Source baseline:** [7b35c603f998](https://github.com/SMozaff/Onyx-Framework/commit/7b35c603f99890850600888bc4b4b65c2f28cc1d)
+
+## Contents
+
+- [1. Authority and scope](#1-authority-and-scope)
+- [2. Contract register](#2-contract-register)
+- [3. Confirmed defects and acceptance criteria](#3-confirmed-defects-and-acceptance-criteria)
+- [4. Execution order](#4-execution-order)
+- [5. Owner decisions required](#5-owner-decisions-required)
+- [6. Verification and freeze gate](#6-verification-and-freeze-gate)
+
+## 1. Authority and scope
+
+Read [current status](current-status.md) for implementation progress and [decision log](decision-log.md) for approvals. Gate 0b is administratively closed with exceptions; Tauri removal separately authorized. No production deployment, D1 mutation, stable release or freeze is authorized. This register does not invent contracts or grant authority. The inspection is selective and source-level; no local builds or tests were run. Priority is a recommendation, not an owner ruling. P0 = blocks reliable core behavior or required CI; P1 = parity/acceptance; P2 = deferred or release-dependent.
+
+## 2. Contract register
+
+| ID | Source reconciliation | State / next evidence |
+|---|---|---|
+| C-01 | Worker dispatch blob `2199ca60b8129c05d552e8da8cde0bb6b7d2c0e2`; Admin staff create incompatibility below; org-admin GET requires organization_id and Slint supplies it | P0; route/DTO/auth/error/idempotency and tests per consumer; old API pin remains historical |
+| C-02 | Desktop adapter executes commands/queries, subscribes by organization, exposes sync/files; Admin callbacks exist, but staff create defect and full view mapping remain | P0/P1; registry envelope and teardown tests, per-screen mapping |
+| C-03 | Admin policy parses string and nested error code; four concurrency identifiers tested in source; generic UsersError collapses other failures; Worker also emits ROUTING/FEATURE_UNAVAILABLE; FA concurrency strings English | P0/P1; reconcile actual response variants, safe typed mapping and localized coverage |
+| C-04 | Theme token specification exists; not accepted as complete contrast proof | P1; compare Admin/Desktop UI tokens and contrast |
+| C-05 | Slint views exist; no per-OS accessibility/IME/component acceptance established | P1; keyboard, tables, text, focus, scaling and screen-reader matrix |
+| C-06 / Q-14 | Admin EN/FA catalog and locale callback; Desktop missing equivalent localization; four inspected FA concurrency keys English | P1; approved preference schema, shared catalog, translation and RTL evidence |
+| C-07 | Desktop shared authority rotates and restores; Admin no refresh or server logout; transient Desktop policy contradiction | P0; state-machine decision and lifecycle regression tests |
+| C-08 | Desktop refresh-only OS keyring, stable namespace; Admin memory-only | P0/P1; real store/read/delete and unavailable-keyring notice, redaction and session isolation |
+| C-09 | Historical SQL fixtures, diagnostic-event schema, translation schema exist; none established as approved endpoint fixture schema | P1; identify actual approved schema or approve a new dedicated API fixture envelope and validator; do not apply diagnostic schema to SQL/HTTP fixtures |
+| C-10 | File coordinator, native dialogs, in-app notifications and local harness are approved; custom motion/native notifications/direct P2P deferred | P1; filesystem and platform tests, bounded download and cancellation review |
+| C-11 | Unsigned Linux/Windows preview workflow; stable distribution prohibited pending signing and approval | P2 for stable promotion; P1 for preview evidence and packaging decisions |
+| R-17 | Admin create checks status only; list parses separate row, GET includes required org ID; Worker create 201 lacks timestamps by design | P1; recommend preserve create and list as separate DTOs; owner approval and regression test |
+
+Primary evidence: [source](https://github.com/SMozaff/Onyx-Framework/blob/7b35c603f99890850600888bc4b4b65c2f28cc1d/deploy/cloudflare/edge-gateway/src/index.ts#L2230-L2307), [source](https://github.com/SMozaff/Onyx-Framework/blob/7b35c603f99890850600888bc4b4b65c2f28cc1d/crates/bins/desktop-slint/src/adapter.rs), [source](https://github.com/SMozaff/Onyx-Framework/blob/7b35c603f99890850600888bc4b4b65c2f28cc1d/crates/bins/admin-slint/src/policy.rs#L104-L145), [source](https://github.com/SMozaff/Onyx-Framework/blob/7b35c603f99890850600888bc4b4b65c2f28cc1d/shared/i18n/fa.json#L530-L533), [source](https://github.com/SMozaff/Onyx-Framework/blob/7b35c603f99890850600888bc4b4b65c2f28cc1d/crates/bins/admin-slint/src/i18n.rs), [source](https://github.com/SMozaff/Onyx-Framework/blob/7b35c603f99890850600888bc4b4b65c2f28cc1d/.github/workflows/slint-preview.yml). See [BOUND contract requirements](bound-execution-plan.md#31-contract-register) and [draft freeze](../../slint/CONTRACT_FREEZE_V1.md).
+
+## 3. Confirmed defects and acceptance criteria
+
+### 3.1 EX-01 — CI verifier path regression (P0)
+
+[CI 48508741314](https://github.com/SMozaff/Onyx-Framework/actions/runs/48508741314) failed source-contracts and merge-gate. Job 149021234200 reports 11 R and 17 T8-D missing markers because verifier reads redirect docs/DECISIONS.md. All 28 markers are present in the canonical ledger. Update only the required path and read path in verifier; retain every assertion and report path. All listed security jobs, check, i18n and native-ui-evidence passed in that run. Acceptance: fresh CI source-contracts and merge-gate green, no rule weakened.
+
+### 3.2 EX-02 — Staff creation contract (P0)
+
+Admin `CreateUserBody` sends username/email/password/class to POST /api/admin/users and discards success body. Worker rejects username/password, requires staff sheet fields and returns XLSX containing one-time password. Evidence: [source](https://github.com/SMozaff/Onyx-Framework/blob/7b35c603f99890850600888bc4b4b65c2f28cc1d/crates/bins/admin-slint/src/users.rs#L30-L117), [source](https://github.com/SMozaff/Onyx-Framework/blob/7b35c603f99890850600888bc4b4b65c2f28cc1d/deploy/cloudflare/edge-gateway/src/index.ts#L804-L840), [staff rules](../../product/staff-and-team-rules.md). Adapt existing Admin form to canonical fields and generated credentials; reuse approved secure report handling patterns from profiles import. Never log/report passwords outside the authorized creation workbook. Acceptance: valid request yields 201 XLSX with correct MIME and generated ID; invalid/unauthorized input rejected; explicit file save and failure/cancel path do not claim account creation failed after server success; no duplicated creation on retry; staff first-login password change tested. Confirm whether previously postponed single-create UX is now in scope before changes that exceed existing bounded implementation.
+
+### 3.3 EX-03 — Admin session lifecycle (P0)
+
+[source](https://github.com/SMozaff/Onyx-Framework/blob/7b35c603f99890850600888bc4b4b65c2f28cc1d/crates/bins/admin-slint/src/auth.rs) retains token pair but no refresh operation; [source](https://github.com/SMozaff/Onyx-Framework/blob/7b35c603f99890850600888bc4b4b65c2f28cc1d/crates/bins/admin-slint/src/main.rs#L819-L899) logout clears only local slot. Implement expiry handling, serialized rotation, fail-closed refresh errors, server revocation, stale callback/request generation guard; never persist Admin tokens. Acceptance: expiry, concurrent refresh, rejection/network/server failure, explicit logout, server revocation, restart, non-admin denial and redaction covered. Do not copy Desktop keyring policy.
+
+### 3.4 EX-04 — Desktop outage semantics (P0, decision first)
+
+[source](https://github.com/SMozaff/Onyx-Framework/blob/7b35c603f99890850600888bc4b4b65c2f28cc1d/crates/applications/desktop-session/src/session_authority.rs#L230-L370) clears live state and cancels connections after refresh failure, keeps keyring on unavailable and deletes on rejection. October draft says retain session/retry; November [storage policy](desktop-token-storage-policy.md) specifies failed startup restore returns login, not a complete already-active outage policy. Distinguish local identity/state from remote authority. No expired token may authorize a remote operation. Owner must decide local offline availability, retry and explicit reauthentication policy for an active session versus startup. Acceptance: transient outage, rejected/revoked credential, recovery, concurrent rotation, offline operation boundary and logout are distinct test cases. Do not silently relax fail-closed authority.
+
+### 3.5 EX-05 — Contract formalization (P1)
+
+R-17: [source](https://github.com/SMozaff/Onyx-Framework/blob/7b35c603f99890850600888bc4b4b65c2f28cc1d/crates/bins/admin-slint/src/orgs.rs#L110-L145), [source](https://github.com/SMozaff/Onyx-Framework/blob/7b35c603f99890850600888bc4b4b65c2f28cc1d/deploy/cloudflare/edge-gateway/src/index.ts#L617-L654) and [source](https://github.com/SMozaff/Onyx-Framework/blob/7b35c603f99890850600888bc4b4b65c2f28cc1d/deploy/cloudflare/edge-gateway/src/index.ts#L2297-L2307) establish separate create/list shapes, no native timestamp mismatch. Recommend source-faithful Option A, with GET org scope, create 201 shape and role tests. C-03: [source](https://github.com/SMozaff/Onyx-Framework/blob/7b35c603f99890850600888bc4b4b65c2f28cc1d/crates/bins/admin-slint/src/policy.rs#L104-L145) and [source](https://github.com/SMozaff/Onyx-Framework/blob/7b35c603f99890850600888bc4b4b65c2f28cc1d/crates/bins/admin-slint/src/policy.rs#L470-L501) cover code parsing but not all UI routes. C-09: BOUND §3.1 requires endpoint/error JSON and mock view models, not diagnostic-event schema. Preserve existing proposals; update exact pin and acceptance cases before freeze.
+
+## 4. Execution order
+
+| Stage | Priority | Scope / dependencies | Exit evidence |
+|---|---|---|---|
+| EX-01 | P0 | Fix canonical verifier path | CI source-contracts and merge-gate |
+| EX-02 | P0 | Staff creation DTO/form/report; existing backend contract, scope check | Worker + Admin request/response/report tests |
+| EX-03 | P0 | Admin session lifecycle; existing Q-01 | Auth/refresh/logout/generation tests |
+| EX-04 | P0 | Desktop outage policy; owner decision first | State-machine and recovery evidence |
+| EX-05 | P1 | C-01/C-02/C-03/R-17; parallel read-only mapping with EX-02/03 | Current-pin route/DTO/error/view map and tests |
+| EX-06 | P1 | C-09 fixture provenance and schema; owner decision | Valid/invalid fixture validator and coverage |
+| EX-07 | P1 | C-04/C-05/C-06/Q-14, EN/FA; owner schema and translation review | Preference tests, locale coverage, contrast/RTL |
+| EX-08 | P1 | Mission/task/message collections; approve missing query contracts first | Registry/projection and UX tests |
+| EX-09 | P1 | C-08/C-10 real keyring, bounded file downloads, local and remote two-client verification | Per-OS, non-production Worker convergence and isolation |
+| EX-10 | P1/P2 | GUI/accessibility, preview/installers and C-11 stable distribution decisions | Platform matrix, artifact evidence, explicit release approval |
+
+Do not treat estimates as evidence. Independent tasks may run in parallel only after their boundary contracts are established.
+
+## 5. Owner decisions required
+
+| Decision | Recommended direction (not approved here) |
+|---|---|
+| D-05 / Q-14 | Approve exact per-app non-secret preferences schema, defaults, OS location, corruption/version fallback, All-Father scope; existing proposal is starting point |
+| C-09 | Confirm prior approved schema identity or approve dedicated API fixture schema; distinguish SQL, diagnostics and translation artifacts |
+| C-07 Desktop | Resolve active transient outage behavior while refusing expired/revoked remote credentials |
+| R-17 | Approve existing Worker create/list DTO distinction (Option A) |
+| Staff creation | Confirm single-create UX/report scope in light of earlier postponement and current backend |
+| C-06 / D-01/D-03 | Confirm FA translation review, RTL and locale policy |
+| C-11 / D-08 | Installer, signing, channel and promotion authority; no stable release until separately approved |
+
+No new owner approval is inferred from agreement to this reconciliation stage.
+
+## 6. Verification and freeze gate
+
+Run CI against exact candidate. Record source and test evidence by contract, platform and environment; preserve historic failures without calling them current. No production D1 or live deployment for tests without separate authorization. Contract owners reconcile every open boundary and obtain explicit owner approval for the exact version, source pin, evidence and deferrals. Until then Contract Freeze v1 stays draft. 

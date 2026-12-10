@@ -19,6 +19,8 @@
 - [Dated governance amendment — 2026-12-07](#dated-governance-amendment--2026-12-07)
 - [Dated amendment — 2026-12-08 (owner-authorized Tauri removal; still DRAFT)](#dated-amendment--2026-12-08-owner-authorized-tauri-removal-still-draft)
 
+> **Latest source reconciliation:** [execution register](../migrations/slint/execution-register.md) records current defects and decisions needed before freeze. No approval implied.
+
 > **Current navigation (2026-12-10):** [current migration status](../migrations/slint/MASTER-MIGRATION-RECORD.md). December 8 owner-authorized removal is present on main; this remains a draft contract, not a freeze or test certificate.
 
 > **Current-reading notice (2026-12-07):** This document's original body is an October-era snapshot and contains source paths and behavior descriptions that are stale against current `main`. Do not treat it as a frozen contract. Read the dated source-reconciliation amendment at the end before relying on any C-02/C-07/C-08 statement. Gate 0b was administratively closed by project-owner direction on 2026-12-07 with open technical exceptions; its technical exit criteria are not certified as passed. Contract Freeze v1 remains DRAFT / NOT FROZEN.

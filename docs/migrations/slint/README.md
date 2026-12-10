@@ -11,6 +11,7 @@
 ## 1. Canonical reading order
 
 1. [Current status and remaining work](current-status.md)
+   - [Contract reconciliation and execution register](execution-register.md)
 2. [Owner decision ledger](decision-log.md)
 3. [Gate 0b disposition](GATE-0B-CLOSURE-2026-12-07.md)
 4. [December 8 approved defaults](CUTOVER-DECISION-PROPOSALS-2026-12-08.md)

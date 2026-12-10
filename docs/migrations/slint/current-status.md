@@ -35,6 +35,8 @@ Source: [workspace](../../../Cargo.toml), [Desktop host](../../../crates/bins/de
 
 ## 3. Remaining work and acceptance
 
+See the [contract reconciliation and prioritized execution register](execution-register.md) for source-backed defects, decision dependencies and acceptance tests. CI run [48508741314](https://github.com/SMozaff/Onyx-Framework/actions/runs/48508741314) passed security/check/i18n/native UI evidence but failed source-contracts and merge-gate due to the relocated decision ledger. The verifier path correction is included with the execution register; fresh CI evidence is required.
+
 | ID | Work | State |
 |---|---|---|
 | SL-R01 | Current CI, security/advisory/license evidence | Open |

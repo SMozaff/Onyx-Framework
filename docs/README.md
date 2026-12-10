@@ -18,7 +18,7 @@
 | Backend | [Architecture](architecture/backend-architecture.md) |
 | Security | [Authentication](security/authentication-model.md), [Dependencies](security/dependency-policy.md) |
 | Governance | [Increment decisions](governance/increment-decisions.md), [Phase 1 decisions](../DECISIONS.md) |
-| Slint | [Migration index](migrations/slint/README.md), [Current status](migrations/slint/current-status.md) |
+| Slint | [Migration index](migrations/slint/README.md), [Current status](migrations/slint/current-status.md), [Execution register](migrations/slint/execution-register.md) |
 | Contracts | [API](production/api-contract.md), [OpenAPI](api/openapi.json), [Slint draft](slint/CONTRACT_FREEZE_V1.md) |
 | Audits | [Audit register](audits/audit-register.md), [UI inventory](audits/desktop-ui-ux-forensic-inventory/README.md) |
 
@@ -94,6 +94,7 @@ One canonical current record per subject. Distinguish requirements, source imple
 - [migrations/slint/bound-execution-plan.md](migrations/slint/bound-execution-plan.md)
 - [migrations/slint/current-status.md](migrations/slint/current-status.md)
 - [migrations/slint/decision-log.md](migrations/slint/decision-log.md)
+- [migrations/slint/execution-register.md](migrations/slint/execution-register.md)
 - [migrations/slint/desktop-token-storage-policy.md](migrations/slint/desktop-token-storage-policy.md)
 - [migrations/slint/gate-0b/C-01-route-reconciliation.PROPOSED.md](migrations/slint/gate-0b/C-01-route-reconciliation.PROPOSED.md)
 - [migrations/slint/gate-0b/C-03-error-map.PROPOSED.md](migrations/slint/gate-0b/C-03-error-map.PROPOSED.md)
