@@ -88,7 +88,7 @@ for item in required:
 # Docker contract and reproducible-online-build workaround.
 #
 # Runtime base: the hardened service images ship `gcr.io/distroless/
-# cc-debian12:nonroot`, whose `:nonroot` tag enforces an unprivileged user
+# cc-debian13:nonroot`, whose `:nonroot` tag enforces an unprivileged user
 # (65532) itself and drops the util-linux/acl/systemd/ncurses/perl/curl CVE
 # surface that `debian:bookworm-slim` carries. Distroless has no shell, so it
 # cannot carry a `USER` instruction -- the tag is the whole mechanism, which is
@@ -96,7 +96,7 @@ for item in required:
 # explicit non-root USER" rather than by grepping for `USER` alone. Both
 # sanctioned bases are accepted; every other runtime base still fails, and a
 # sanctioned base left running as root still fails, so the gate stays closed.
-DISTROLESS_NONROOT = "gcr.io/distroless/cc-debian12:nonroot"
+DISTROLESS_NONROOT = "gcr.io/distroless/cc-debian13:nonroot"
 SANCTIONED_RUNTIME_BASES = ("debian:bookworm-slim", DISTROLESS_NONROOT)
 for dockerfile in sorted((ROOT / "deploy/docker").glob("*.Dockerfile")):
     body = dockerfile.read_text(encoding="utf-8")
