@@ -209,13 +209,17 @@ fn start_sync_monitor(
             let Some(composition) = current_composition(&state) else {
                 continue;
             };
-            let adapter = DesktopCommandQueryAdapter::new(composition);
+            let connectivity = composition.session.connectivity().await;
+            let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
             if let Ok(status) = adapter.get_sync_status().await {
-                let status_text = if status.online {
-                    "Connected".to_string()
-                } else {
-                    "Disconnected".to_string()
-                };
+                use desktop_session::session_authority::SessionConnectivity;
+                let status_text = match connectivity {
+                    SessionConnectivity::AuthenticationRequired => "Authentication required",
+                    SessionConnectivity::OfflineDegraded => "Offline — local session retained",
+                    SessionConnectivity::Reconnecting => "Reconnecting",
+                    SessionConnectivity::Ready if status.online => "Connected",
+                    SessionConnectivity::Ready => "Disconnected",
+                }.to_string();
                 let pending = status.pending_outbox_count.to_string();
                 let conflicts = status.open_conflict_count.to_string();
                 let weak = weak.clone();

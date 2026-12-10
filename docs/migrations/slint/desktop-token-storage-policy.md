@@ -34,3 +34,6 @@
 ## Migration record reference
 
 For current migration status, decision authority, blockers and gate state, consult the [Slint Migration Master Record](MASTER-MIGRATION-RECORD.md). This policy remains the detailed source for its token-storage scope; the master record does not change its delegated-decision attribution.
+## 2026-12-10 active-session amendment
+
+Owner-approved EX04-D01–D10 in [governance ledger](../../governance/increment-decisions.md) distinguish transient active-session outage from startup restore. Retain permitted local work, deny unavailable/expired remote credentials, retry with bounded backoff, invalidate on rejection or logout. Existing refresh-only keyring and fail-closed startup policy remain unchanged.

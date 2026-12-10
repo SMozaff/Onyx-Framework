@@ -177,10 +177,14 @@ impl DesktopCommandQueryAdapter {
     }
 
     async fn session(&self) -> Result<desktop_session::session_authority::SessionSummary, String> {
-        self.composition
+        let summary = self.composition
             .current_summary()
             .await
-            .ok_or_else(|| "an authenticated desktop session is required".to_string())
+            .ok_or_else(|| "an authenticated desktop session is required".to_string())?;
+        if summary.must_change_password {
+            return Err("password change is required before local operations".to_string());
+        }
+        Ok(summary)
     }
 
     async fn app_state(&self) -> Result<Arc<client_composition::app_state::AppState>, String> {
