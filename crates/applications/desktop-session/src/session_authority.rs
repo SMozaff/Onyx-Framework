@@ -61,6 +61,15 @@ pub struct SessionSummary {
     pub must_change_password: bool,
 }
 
+/// Opaque identity for one authenticated local session generation.
+///
+/// Callers must capture this value before starting asynchronous work and
+/// validate it again before authorizing or publishing the result. The value is
+/// deliberately not derived from wall-clock time and is never exposed to the
+/// UI as a credential.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SessionGeneration(u64);
+
 /// Result of a successful sign-in.
 #[derive(Debug, Clone)]
 pub struct SignInOutcome {
@@ -315,6 +324,23 @@ impl SessionAuthority {
         state.live.as_ref().map(|live| summary_of(&live.stored))
     }
 
+    /// Captures the generation of the currently usable local session.
+    pub async fn current_generation(&self) -> Option<SessionGeneration> {
+        let state = self.state.read().await;
+        if state.logging_out || state.live.is_none() {
+            return None;
+        }
+        Some(SessionGeneration(state.generation))
+    }
+
+    /// Returns whether the captured generation still owns local authority.
+    /// This check is intended for the execution and result-publication
+    /// boundaries of asynchronous operations.
+    pub async fn is_generation_current(&self, generation: SessionGeneration) -> bool {
+        let state = self.state.read().await;
+        !state.logging_out && state.live.is_some() && state.generation == generation.0
+    }
+
     pub async fn connectivity(&self) -> SessionConnectivity {
         let state = self.state.read().await;
         if state.logging_out {
@@ -420,7 +446,10 @@ impl SessionAuthority {
                 Some(token)
             }
             Err(RefreshError::Rejected) => {
-                self.state.write().await.live = None;
+                let mut state = self.state.write().await;
+                state.live = None;
+                state.generation = state.generation.wrapping_add(1);
+                drop(state);
                 self.cancel_connection_attempts().await;
                 self.delete_keyring_record().await;
                 tracing::warn!("session refresh rejected; sign-in required");
@@ -860,6 +889,22 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn rejected_refresh_invalidates_the_captured_generation() {
+        let (authority, api, _storage) = fixture();
+        push_login(&api, login_ok(1, 0));
+        push_refresh(&api, Err(RefreshError::Rejected));
+        authority
+            .sign_in("generated-user", "generated-password")
+            .await
+            .unwrap();
+        let generation = authority.current_generation().await.unwrap();
+
+        assert!(authority.current_access_token().await.is_none());
+        assert!(!authority.is_generation_current(generation).await);
+        assert!(authority.current_generation().await.is_none());
+    }
+
+    #[tokio::test]
     async fn logout_clears_memory_and_keyring_and_revokes_the_latest_pair() {
         let (authority, api, storage) = fixture();
         push_login(&api, login_ok(1, 0));
@@ -1107,6 +1152,27 @@ mod tests {
             provider(&authority).bearer_token().await.unwrap(),
             "generated-access-5"
         );
+    }
+
+    #[tokio::test]
+    async fn session_replacement_invalidates_the_previous_generation() {
+        let (authority, api, _storage) = fixture();
+        push_login(&api, login_ok(3600, 0));
+        push_login(&api, login_ok(3600, 1));
+        authority
+            .sign_in("generated-user", "generated-password")
+            .await
+            .unwrap();
+        let previous = authority.current_generation().await.unwrap();
+
+        authority
+            .sign_in("generated-user", "generated-password")
+            .await
+            .unwrap();
+        let current = authority.current_generation().await.unwrap();
+        assert_ne!(previous, current);
+        assert!(!authority.is_generation_current(previous).await);
+        assert!(authority.is_generation_current(current).await);
     }
 
     #[tokio::test]

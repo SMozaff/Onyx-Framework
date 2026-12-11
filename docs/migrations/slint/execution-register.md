@@ -127,3 +127,11 @@ Worker authRefresh consumes the token once before issuing its replacement. Autom
 ### EX-04 periodic recovery and relay I/O cancellation
 
 Main 32021d981c89b merged PR 573. Native run 48771270343 failed formatting; its exact reported change is applied. CI 48771270237 additionally detected yanked owned_ttf_parser 0.25.1; dependency recovery remains separate and no audit bypass is introduced. Desktop sync monitor now requests expiry-aware credentials every five seconds, using existing serialized refresh/backoff/no-replay rules. Uncertain rotation has a separate reauthentication-required presentation. Established relay sockets carry the connection cancellation token into send/receive/close; cancelled I/O drops the socket. Idle sockets are not proactively closed until polled; runtime teardown, stale UI guards, established-socket regression coverage and CI remain required. No contract freeze or production changes.
+
+### EX-04 invalidated-runtime cleanup candidate
+
+Adds serialized composition login/logout/runtime retirement and shares explicit logout UI reset with detected invalidation. Clears the file asset and adapter response fields as well. Applies exact relay formatting diff from native run 48773489046. Remaining: generation-safe UI publication (including busy-state invalidation), file-dialog and adapter generation binding, immediate idle socket teardown and regression evidence. No acceptance or dependency-audit bypass.
+
+### EX-04 session-generation and stale-operation boundary
+
+The Desktop session authority now exposes an opaque generation captured from the live authenticated session and an authoritative validity check. Confirmed refresh rejection advances the generation and removes the live session; temporary refresh unavailability and uncertain rotation retain the approved local-session semantics. Desktop command, query, upload and download operations capture the generation before asynchronous work and revalidate it before authorization, filesystem finalization and result publication. Notification and synchronization monitors discard snapshots after a session transition. Regression tests cover confirmed rejection and same-user session replacement invalidating prior generations. Formatting is verified locally; full workspace and hosted CI evidence remain tied to the final pushed revision.
