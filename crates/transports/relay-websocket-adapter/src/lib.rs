@@ -176,6 +176,7 @@ impl TungsteniteRelaySocketFactory {
         peer: &PeerInfo,
         bearer_token: &str,
         timeout: Duration,
+        cancellation: CancellationToken,
     ) -> Result<Box<dyn RelaySocket>, TransportError> {
         // H4(b): mint a narrow, short-lived, single-use ticket scoped to
         // this specific target replica, rather than sending the real
@@ -228,7 +229,10 @@ impl TungsteniteRelaySocketFactory {
                 other => TransportError::Platform(format!("relay handshake failed: {other}")),
             })?;
 
-        Ok(Box::new(TungsteniteRelaySocket { stream }))
+        Ok(Box::new(TungsteniteRelaySocket {
+            stream: Some(stream),
+            cancellation,
+        }))
     }
 }
 
@@ -250,48 +254,65 @@ impl RelaySocketFactory for TungsteniteRelaySocketFactory {
             tokio::select! {
                 biased;
                 _ = cancellation.cancelled() => Err(TransportError::ConnectionLost),
-                result = self.connect_inner(relay_url, peer, bearer_token, timeout) => result,
+                result = self.connect_inner(relay_url, peer, bearer_token, timeout, cancellation.clone()) => result,
             }
         } else {
-            self.connect_inner(relay_url, peer, bearer_token, timeout)
+            self.connect_inner(relay_url, peer, bearer_token, timeout, CancellationToken::new())
                 .await
         }
     }
 }
 
 struct TungsteniteRelaySocket {
-    stream: WebSocketStream<MaybeTlsStream<TcpStream>>,
+    stream: Option<WebSocketStream<MaybeTlsStream<TcpStream>>>,
+    cancellation: CancellationToken,
 }
 
 #[async_trait]
 impl RelaySocket for TungsteniteRelaySocket {
     async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), TransportError> {
-        self.stream
-            .send(Message::Binary(bytes.into()))
-            .await
-            .map_err(|_| TransportError::ConnectionLost)
+        let stream = self.stream.as_mut().ok_or(TransportError::ConnectionLost)?;
+        let result = tokio::select! {
+            biased;
+            _ = self.cancellation.cancelled() => Err(TransportError::ConnectionLost),
+            result = stream.send(Message::Binary(bytes.into())) => {
+                result.map_err(|_| TransportError::ConnectionLost)
+            }
+        };
+        if result.is_err() {
+            self.stream = None;
+        }
+        result
     }
 
     async fn recv_binary(&mut self) -> Result<Vec<u8>, TransportError> {
-        // Loops rather than returning on the first frame because a WebSocket
-        // peer may interleave Ping/Pong and Text frames with the binary ones
-        // this protocol actually uses. Returning an error on those would tear
-        // down a healthy connection over ordinary keepalive traffic.
         loop {
-            match self.stream.next().await {
+            let stream = self.stream.as_mut().ok_or(TransportError::ConnectionLost)?;
+            let frame = tokio::select! {
+                biased;
+                _ = self.cancellation.cancelled() => None,
+                frame = stream.next() => frame,
+            };
+            match frame {
                 Some(Ok(Message::Binary(bytes))) => return Ok(bytes.to_vec()),
-                Some(Ok(Message::Close(_))) | None => return Err(TransportError::ConnectionLost),
+                Some(Ok(Message::Close(_))) | Some(Err(_)) | None => {
+                    self.stream = None;
+                    return Err(TransportError::ConnectionLost);
+                }
                 Some(Ok(_)) => continue,
-                Some(Err(_)) => return Err(TransportError::ConnectionLost),
             }
         }
     }
 
     async fn close(&mut self) -> Result<(), TransportError> {
-        self.stream
-            .close(None)
-            .await
-            .map_err(|_| TransportError::ConnectionLost)
+        let Some(mut stream) = self.stream.take() else {
+            return Ok(());
+        };
+        tokio::select! {
+            biased;
+            _ = self.cancellation.cancelled() => Ok(()),
+            result = stream.close(None) => result.map_err(|_| TransportError::ConnectionLost),
+        }
     }
 }
 

@@ -209,6 +209,8 @@ fn start_sync_monitor(
             let Some(composition) = current_composition(&state) else {
                 continue;
             };
+            // Single-flight authority applies expiry, backoff and no-replay checks.
+            let _ = composition.session.current_access_token().await;
             let connectivity = composition.session.connectivity().await;
             let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
             if let Ok(status) = adapter.get_sync_status().await {
@@ -216,6 +218,9 @@ fn start_sync_monitor(
                 let status_text = match connectivity {
                     SessionConnectivity::AuthenticationRequired => "Authentication required",
                     SessionConnectivity::OfflineDegraded => "Offline — local session retained",
+                    SessionConnectivity::ReauthenticationRequired => {
+                        "Sign out and sign in to restore remote access"
+                    }
                     SessionConnectivity::Reconnecting => "Reconnecting",
                     SessionConnectivity::Ready if status.online => "Connected",
                     SessionConnectivity::Ready => "Disconnected",

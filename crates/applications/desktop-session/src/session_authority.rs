@@ -46,6 +46,7 @@ pub enum SessionConnectivity {
     AuthenticationRequired,
     Ready,
     OfflineDegraded,
+    ReauthenticationRequired,
     Reconnecting,
 }
 
@@ -321,7 +322,7 @@ impl SessionAuthority {
         }
         match state.live.as_ref() {
             None => SessionConnectivity::AuthenticationRequired,
-            Some(live) if live.refresh_uncertain => SessionConnectivity::OfflineDegraded,
+            Some(live) if live.refresh_uncertain => SessionConnectivity::ReauthenticationRequired,
             Some(live) if live.reconnecting => SessionConnectivity::Reconnecting,
             Some(live) if live.retry_at.is_some() => SessionConnectivity::OfflineDegraded,
             Some(live) if live.access_expires_at <= Instant::now() => {
@@ -434,7 +435,9 @@ impl SessionAuthority {
                 }
                 self.cancel_connection_attempts().await;
                 self.delete_keyring_record().await;
-                tracing::warn!("refresh outcome uncertain; reauthentication required for remote work");
+                tracing::warn!(
+                    "refresh outcome uncertain; reauthentication required for remote work"
+                );
                 None
             }
             Err(RefreshError::Unavailable) => {
