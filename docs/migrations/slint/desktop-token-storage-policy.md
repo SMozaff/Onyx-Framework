@@ -37,3 +37,7 @@ For current migration status, decision authority, blockers and gate state, consu
 ## 2026-12-10 active-session amendment
 
 Owner-approved EX04-D01–D10 in [governance ledger](../../governance/increment-decisions.md) distinguish transient active-session outage from startup restore. Retain permitted local work, deny unavailable/expired remote credentials, retry with bounded backoff, invalidate on rejection or logout. Existing refresh-only keyring and fail-closed startup policy remain unchanged.
+
+### Single-use refresh safety
+
+Retry only on connection-establishment failures. An ambiguous refresh outcome (timeout after possible transmission, non-401 HTTP failure, or invalid response) must never replay the old refresh token. Clear the persisted record; during the existing launch, preserve permitted local identity but require fresh sign-in before remote work. On startup, require sign-in. This preserves EX04-D01–D10 without changing Worker token semantics.

@@ -111,14 +111,15 @@ pub struct LoginResult {
 ///
 /// `Rejected` is a definitive server answer (401 `INVALID_REFRESH_TOKEN`: the
 /// token is revoked, replayed, expired or the account is inactive). Callers
-/// clear the stored refresh token on `Rejected`. `Unavailable` (network,
-/// timeout, 5xx, malformed body) is not a verdict on the session, so the
-/// stored token is kept for the next launch. Neither variant carries server
-/// text.
+/// clear the stored refresh token on `Rejected`. `Unavailable` denotes a
+/// connection failure before transmission and permits retry. `Uncertain`
+/// means the single-use token may have been consumed; never replay it.
+/// No variant carries server text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RefreshError {
     Rejected,
     Unavailable,
+    Uncertain,
 }
 
 /// Session HTTP contract. Implementations must not put tokens in URLs or error
@@ -186,6 +187,7 @@ impl HttpSessionApi {
     pub fn with_timeout(server_address: &str, timeout: Duration) -> Result<Self, SessionError> {
         let client = reqwest::Client::builder()
             .timeout(timeout)
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|e| SessionError::Network(e.to_string()))?;
         Ok(Self {
@@ -274,21 +276,24 @@ impl SessionApi for HttpSessionApi {
             .json(&serde_json::json!({ "refresh_token": refresh_token }))
             .send()
             .await
-            .map_err(|_| RefreshError::Unavailable)?;
+            .map_err(|error| {
+                if error.is_connect() {
+                    RefreshError::Unavailable
+                } else {
+                    RefreshError::Uncertain
+                }
+            })?;
 
         if response.status() == reqwest::StatusCode::UNAUTHORIZED {
             return Err(RefreshError::Rejected);
         }
         if !response.status().is_success() {
-            return Err(RefreshError::Unavailable);
+            return Err(RefreshError::Uncertain);
         }
-        let body: TokenResponseWire = response
-            .json()
-            .await
-            .map_err(|_| RefreshError::Unavailable)?;
+        let body: TokenResponseWire = response.json().await.map_err(|_| RefreshError::Uncertain)?;
         if !non_empty(&body.access_token) || !non_empty(&body.refresh_token) || body.expires_in == 0
         {
-            return Err(RefreshError::Unavailable);
+            return Err(RefreshError::Uncertain);
         }
         Ok(IssuedPair {
             access_token: body.access_token,
@@ -630,24 +635,24 @@ mod http_contract_tests {
     }
 
     #[tokio::test]
-    async fn refresh_5xx_is_unavailable_not_a_verdict_on_the_session() {
+    async fn refresh_5xx_has_uncertain_rotation_outcome() {
         let origin = serve(mock_with(200, 503, 200)).await;
         let api = HttpSessionApi::new(&origin).unwrap();
         assert_eq!(
             api.refresh("generated-refresh-old").await.unwrap_err(),
-            RefreshError::Unavailable
+            RefreshError::Uncertain
         );
     }
 
     #[tokio::test]
-    async fn refresh_timeout_is_unavailable() {
+    async fn refresh_timeout_has_uncertain_rotation_outcome() {
         let mock = mock_with(200, 200, 200);
         *mock.refresh_delay.lock().unwrap() = Duration::from_secs(2);
         let origin = serve(mock).await;
         let api = HttpSessionApi::with_timeout(&origin, Duration::from_millis(150)).unwrap();
         assert_eq!(
             api.refresh("generated-refresh-old").await.unwrap_err(),
-            RefreshError::Unavailable
+            RefreshError::Uncertain
         );
     }
 

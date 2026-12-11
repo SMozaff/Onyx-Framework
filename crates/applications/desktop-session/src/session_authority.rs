@@ -78,6 +78,7 @@ struct LiveSession {
     retry_at: Option<Instant>,
     retry_delay_seconds: u64,
     reconnecting: bool,
+    refresh_uncertain: bool,
 }
 
 #[derive(Default)]
@@ -228,6 +229,7 @@ impl SessionAuthority {
                 retry_at: None,
                 retry_delay_seconds: 1,
                 reconnecting: false,
+                refresh_uncertain: false,
             });
             // Logout may have started during the login call. It is waiting for
             // the gate and will revoke this pair, so report the sign-in as
@@ -278,6 +280,7 @@ impl SessionAuthority {
                         retry_at: None,
                         retry_delay_seconds: 1,
                         reconnecting: false,
+                        refresh_uncertain: false,
                     });
                 }
                 self.cancel_connection_attempts().await;
@@ -286,6 +289,11 @@ impl SessionAuthority {
             Err(RefreshError::Rejected) => {
                 tracing::warn!("stored session was rejected by the server; sign-in required");
                 self.delete_keyring_record().await;
+                None
+            }
+            Err(RefreshError::Uncertain) => {
+                self.delete_keyring_record().await;
+                tracing::warn!("saved refresh outcome uncertain; sign-in required");
                 None
             }
             Err(RefreshError::Unavailable) => {
@@ -313,6 +321,7 @@ impl SessionAuthority {
         }
         match state.live.as_ref() {
             None => SessionConnectivity::AuthenticationRequired,
+            Some(live) if live.refresh_uncertain => SessionConnectivity::OfflineDegraded,
             Some(live) if live.reconnecting => SessionConnectivity::Reconnecting,
             Some(live) if live.retry_at.is_some() => SessionConnectivity::OfflineDegraded,
             Some(live) if live.access_expires_at <= Instant::now() => {
@@ -331,6 +340,9 @@ impl SessionAuthority {
                 return None;
             }
             let live = state.live.as_ref()?;
+            if live.refresh_uncertain {
+                return None;
+            }
             if live.retry_at.is_none() && live.access_expires_at > Instant::now() + REFRESH_SKEW {
                 return Some(live.access_token.clone());
             }
@@ -348,6 +360,9 @@ impl SessionAuthority {
                 return None;
             }
             let live = state.live.as_ref()?;
+            if live.refresh_uncertain {
+                return None;
+            }
             if live.retry_at.is_none() && live.access_expires_at > Instant::now() + REFRESH_SKEW {
                 return Some(live.access_token.clone());
             }
@@ -408,6 +423,18 @@ impl SessionAuthority {
                 self.cancel_connection_attempts().await;
                 self.delete_keyring_record().await;
                 tracing::warn!("session refresh rejected; sign-in required");
+                None
+            }
+            Err(RefreshError::Uncertain) => {
+                {
+                    let mut state = self.state.write().await;
+                    let live = state.live.as_mut()?;
+                    live.refresh_uncertain = true;
+                    live.reconnecting = false;
+                }
+                self.cancel_connection_attempts().await;
+                self.delete_keyring_record().await;
+                tracing::warn!("refresh outcome uncertain; reauthentication required for remote work");
                 None
             }
             Err(RefreshError::Unavailable) => {
@@ -790,6 +817,22 @@ mod tests {
             .retry_at = Some(Instant::now());
         assert_eq!(p.bearer_token().await.unwrap(), "generated-access-1");
         assert_eq!(authority.connectivity().await, SessionConnectivity::Ready);
+    }
+
+    #[tokio::test]
+    async fn uncertain_refresh_is_never_replayed() {
+        let (authority, api, storage) = fixture();
+        push_login(&api, login_ok(1, 0));
+        push_refresh(&api, Err(RefreshError::Uncertain));
+        authority
+            .sign_in("generated-user", "generated-password")
+            .await
+            .unwrap();
+        assert!(authority.current_access_token().await.is_none());
+        assert!(authority.current_access_token().await.is_none());
+        assert_eq!(api.refresh_calls.lock().unwrap().len(), 1);
+        assert!(authority.current_summary().await.is_some());
+        assert!(storage.raw().is_none());
     }
 
     #[tokio::test]
