@@ -139,6 +139,9 @@ fn start_notification_monitor(
                 tokio::time::sleep(Duration::from_millis(500)).await;
                 continue;
             };
+            let Some(generation) = composition.session.current_generation().await else {
+                continue;
+            };
             let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
             let mut subscription = match adapter.subscribe_events().await {
                 Ok(subscription) => subscription,
@@ -167,6 +170,13 @@ fn start_notification_monitor(
                             break;
                         };
                         if current_summary.organization_id != subscribed_organization {
+                            break;
+                        }
+                        if !composition
+                            .session
+                            .is_generation_current(generation)
+                            .await
+                        {
                             break;
                         }
                         let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
@@ -249,9 +259,7 @@ fn reset_session_ui(ui: &DesktopWindow) {
     ui.set_messaging_message_secondary("".into());
     ui.set_messaging_recipient_user_id("".into());
     ui.set_messaging_connection_request_id("".into());
-    ui.set_messaging_action_result(
-        "Sign in to use Messaging and Connections.".into(),
-    );
+    ui.set_messaging_action_result("Sign in to use Messaging and Connections.".into());
     ui.set_file_asset_id_input("".into());
     ui.set_adapter_response("".into());
     ui.set_active_page("Overview".into());
@@ -269,6 +277,7 @@ fn start_sync_monitor(
             let Some(composition) = current_composition(&state) else {
                 continue;
             };
+            let generation = composition.session.current_generation().await;
             // Single-flight authority applies expiry, backoff and no-replay checks.
             let _ = composition.session.current_access_token().await;
             let connectivity = composition.session.connectivity().await;
@@ -290,6 +299,12 @@ fn start_sync_monitor(
             }
             let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
             if let Ok(status) = adapter.get_sync_status().await {
+                let Some(generation) = generation else {
+                    continue;
+                };
+                if !composition.session.is_generation_current(generation).await {
+                    continue;
+                }
                 use desktop_session::session_authority::SessionConnectivity;
                 let status_text = match connectivity {
                     SessionConnectivity::AuthenticationRequired => "Authentication required",

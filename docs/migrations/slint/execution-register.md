@@ -131,3 +131,7 @@ Main 32021d981c89b merged PR 573. Native run 48771270343 failed formatting; its 
 ### EX-04 invalidated-runtime cleanup candidate
 
 Adds serialized composition login/logout/runtime retirement and shares explicit logout UI reset with detected invalidation. Clears the file asset and adapter response fields as well. Applies exact relay formatting diff from native run 48773489046. Remaining: generation-safe UI publication (including busy-state invalidation), file-dialog and adapter generation binding, immediate idle socket teardown and regression evidence. No acceptance or dependency-audit bypass.
+
+### EX-04 session-generation and stale-operation boundary
+
+The Desktop session authority now exposes an opaque generation captured from the live authenticated session and an authoritative validity check. Confirmed refresh rejection advances the generation and removes the live session; temporary refresh unavailability and uncertain rotation retain the approved local-session semantics. Desktop command, query, upload and download operations capture the generation before asynchronous work and revalidate it before authorization, filesystem finalization and result publication. Notification and synchronization monitors discard snapshots after a session transition. Regression tests cover confirmed rejection and same-user session replacement invalidating prior generations. Formatting is verified locally; full workspace and hosted CI evidence remain tied to the final pushed revision.
