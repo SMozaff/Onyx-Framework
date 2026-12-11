@@ -197,6 +197,66 @@ fn start_notification_monitor(
     });
 }
 
+fn reset_session_ui(ui: &DesktopWindow) {
+    ui.set_busy(false);
+    ui.set_authenticated(false);
+    ui.set_must_change_password(false);
+    ui.set_display_name("".into());
+    ui.set_organization_label("".into());
+    ui.set_organization("".into());
+    ui.set_username("".into());
+    ui.set_password("".into());
+    ui.set_current_password("".into());
+    ui.set_new_password("".into());
+    ui.set_sync_status_text("Waiting for session".into());
+    ui.set_sync_pending_count("0".into());
+    ui.set_sync_conflict_count("0".into());
+    ui.set_mission_id_input("".into());
+    ui.set_mission_name_input("".into());
+    ui.set_mission_description_input("".into());
+    ui.set_mission_detail_title("".into());
+    ui.set_mission_detail_status("".into());
+    ui.set_mission_detail_description("".into());
+    ui.set_mission_detail_visible(false);
+    ui.set_mission_detail_message("Sign in to load a mission.".into());
+    ui.set_task_id_input("".into());
+    ui.set_task_title_input("".into());
+    ui.set_task_description_input("".into());
+    ui.set_task_mission_id_input("".into());
+    ui.set_task_detail_title("".into());
+    ui.set_task_detail_status("".into());
+    ui.set_task_detail_description("".into());
+    ui.set_task_detail_visible(false);
+    ui.set_task_detail_message("Sign in to load a task.".into());
+    ui.set_approval_id_input("".into());
+    ui.set_approval_reason_input("".into());
+    ui.set_approval_detail_title("".into());
+    ui.set_approval_detail_status("".into());
+    ui.set_approval_detail_description("".into());
+    ui.set_approval_detail_visible(false);
+    ui.set_approval_detail_message("Sign in to review a task.".into());
+    ui.set_notification_inbox_text("Sign in to load notifications.".into());
+    ui.set_notification_id_input("".into());
+    ui.set_notification_message("Sign in to load notifications.".into());
+    ui.set_file_content_hash_input("".into());
+    ui.set_file_message("Sign in to transfer files.".into());
+    ui.set_messaging_conversation_type("Channel".into());
+    ui.set_messaging_parent_supergroup_id("".into());
+    ui.set_messaging_conversation_id("".into());
+    ui.set_messaging_member_user_id("".into());
+    ui.set_messaging_message_text("".into());
+    ui.set_messaging_message_id("".into());
+    ui.set_messaging_message_secondary("".into());
+    ui.set_messaging_recipient_user_id("".into());
+    ui.set_messaging_connection_request_id("".into());
+    ui.set_messaging_action_result(
+        "Sign in to use Messaging and Connections.".into(),
+    );
+    ui.set_file_asset_id_input("".into());
+    ui.set_adapter_response("".into());
+    ui.set_active_page("Overview".into());
+}
+
 fn start_sync_monitor(
     handle: tokio::runtime::Handle,
     state: SharedComposition,
@@ -212,6 +272,22 @@ fn start_sync_monitor(
             // Single-flight authority applies expiry, backoff and no-replay checks.
             let _ = composition.session.current_access_token().await;
             let connectivity = composition.session.connectivity().await;
+            if connectivity
+                == desktop_session::session_authority::SessionConnectivity::AuthenticationRequired
+            {
+                if composition.retire_invalidated_runtime().await {
+                    let weak = weak.clone();
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(ui) = weak.upgrade() {
+                            if !ui.get_busy() {
+                                reset_session_ui(&ui);
+                                ui.set_status("Session ended. Sign in again.".into());
+                            }
+                        }
+                    });
+                }
+                continue;
+            }
             let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
             if let Ok(status) = adapter.get_sync_status().await {
                 use desktop_session::session_authority::SessionConnectivity;
@@ -1850,60 +1926,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             composition.logout().await;
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = weak.upgrade() {
-                    ui.set_busy(false);
-                    ui.set_authenticated(false);
-                    ui.set_must_change_password(false);
-                    ui.set_display_name("".into());
-                    ui.set_organization_label("".into());
-                    ui.set_organization("".into());
-                    ui.set_username("".into());
-                    ui.set_password("".into());
-                    ui.set_current_password("".into());
-                    ui.set_new_password("".into());
-                    ui.set_sync_status_text("Waiting for session".into());
-                    ui.set_sync_pending_count("0".into());
-                    ui.set_sync_conflict_count("0".into());
-                    ui.set_mission_id_input("".into());
-                    ui.set_mission_name_input("".into());
-                    ui.set_mission_description_input("".into());
-                    ui.set_mission_detail_title("".into());
-                    ui.set_mission_detail_status("".into());
-                    ui.set_mission_detail_description("".into());
-                    ui.set_mission_detail_visible(false);
-                    ui.set_mission_detail_message("Sign in to load a mission.".into());
-                    ui.set_task_id_input("".into());
-                    ui.set_task_title_input("".into());
-                    ui.set_task_description_input("".into());
-                    ui.set_task_mission_id_input("".into());
-                    ui.set_task_detail_title("".into());
-                    ui.set_task_detail_status("".into());
-                    ui.set_task_detail_description("".into());
-                    ui.set_task_detail_visible(false);
-                    ui.set_task_detail_message("Sign in to load a task.".into());
-                    ui.set_approval_id_input("".into());
-                    ui.set_approval_reason_input("".into());
-                    ui.set_approval_detail_title("".into());
-                    ui.set_approval_detail_status("".into());
-                    ui.set_approval_detail_description("".into());
-                    ui.set_approval_detail_visible(false);
-                    ui.set_approval_detail_message("Sign in to review a task.".into());
-                    ui.set_notification_inbox_text("Sign in to load notifications.".into());
-                    ui.set_notification_id_input("".into());
-                    ui.set_notification_message("Sign in to load notifications.".into());
-                    ui.set_file_content_hash_input("".into());
-                    ui.set_file_message("Sign in to transfer files.".into());
-                    ui.set_messaging_conversation_type("Channel".into());
-                    ui.set_messaging_parent_supergroup_id("".into());
-                    ui.set_messaging_conversation_id("".into());
-                    ui.set_messaging_member_user_id("".into());
-                    ui.set_messaging_message_text("".into());
-                    ui.set_messaging_message_id("".into());
-                    ui.set_messaging_message_secondary("".into());
-                    ui.set_messaging_recipient_user_id("".into());
-                    ui.set_messaging_connection_request_id("".into());
-                    ui.set_messaging_action_result(
-                        "Sign in to use Messaging and Connections.".into(),
-                    );
+                    reset_session_ui(&ui);
                     ui.set_status("Signed out.".into());
                 }
             });

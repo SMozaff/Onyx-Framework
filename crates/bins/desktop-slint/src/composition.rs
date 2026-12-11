@@ -127,6 +127,7 @@ pub struct SlintComposition {
     pool: SqlitePool,
     hierarchy_cache: HierarchyCache,
     outbox: Mutex<Option<OutboxRuntime>>,
+    lifecycle: Mutex<()>,
 }
 
 /// The running app state for the signed-in organization. Dropping it does
@@ -208,6 +209,7 @@ impl SlintComposition {
             pool,
             hierarchy_cache: HierarchyCache::new(),
             outbox: Mutex::new(None),
+            lifecycle: Mutex::new(()),
         });
         composition.restore_session(&storage).await;
         Ok(composition)
@@ -274,6 +276,8 @@ impl SlintComposition {
         username: &str,
         password: &str,
     ) -> Result<SessionSummary, LoginFailure> {
+        let _lifecycle = self.lifecycle.lock().await;
+        self.stop_outbox().await;
         self.hierarchy_cache.clear().await;
         let server = self.resolve_organization_server(organization).await?;
         let outcome = self
@@ -352,9 +356,25 @@ impl SlintComposition {
     }
 
     pub async fn logout(&self) {
+        let _lifecycle = self.lifecycle.lock().await;
         self.stop_outbox().await;
         self.hierarchy_cache.clear().await;
         self.session.sign_out().await;
+    }
+
+    /// Retire the runtime only if the session is still absent under the
+    /// composition lifecycle lock. Never tear down a newly signed-in tenant.
+    pub async fn retire_invalidated_runtime(&self) -> bool {
+        let _lifecycle = self.lifecycle.lock().await;
+        if self.session.current_summary().await.is_some() {
+            return false;
+        }
+        let had_runtime = self.outbox.lock().await.is_some();
+        if had_runtime {
+            self.stop_outbox().await;
+            self.hierarchy_cache.clear().await;
+        }
+        had_runtime
     }
 
     /// Returns the active organization-bound composition after authentication.

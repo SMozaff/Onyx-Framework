@@ -257,8 +257,14 @@ impl RelaySocketFactory for TungsteniteRelaySocketFactory {
                 result = self.connect_inner(relay_url, peer, bearer_token, timeout, cancellation.clone()) => result,
             }
         } else {
-            self.connect_inner(relay_url, peer, bearer_token, timeout, CancellationToken::new())
-                .await
+            self.connect_inner(
+                relay_url,
+                peer,
+                bearer_token,
+                timeout,
+                CancellationToken::new(),
+            )
+            .await
         }
     }
 }
