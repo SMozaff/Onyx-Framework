@@ -147,3 +147,7 @@ The Desktop session authority now exposes an opaque generation captured from the
 - **Local verification:** `cargo fmt --all`, `cargo check -p desktop-slint`, `cargo test -p desktop-session -p relay-websocket-adapter`, and the relay contract tests pass locally after installing the CI-matched native dependencies. Full workspace CI and hosted native evidence remain required on the pushed revision.
 
 The final acceptance gate remains the exact pushed revision with green hosted CI. Historical EX-04 entries above remain historical evidence and are not rewritten.
+
+## EX-05 R-17 implementation candidate (2026-12-12)
+
+Source baseline: [2c2f3248](https://github.com/SMozaff/Onyx-Framework/commit/2c2f32485042cb19f65874cebf0675ff60d3382d). Owner approved Option A. Worker `listOrganizationAdmins` returns tenant-filtered rows with numeric timestamps; `createUser` returns 201 with active/admin flags and ORGANIZATION_ADMIN role, without timestamps. Both require ALL_FATHER. Admin now decodes separate wire DTOs and rejects mismatched tenant or create-role responses. Tests cover list scope, create shape and role; Worker unchanged. Successful creation followed by invalid response is not proof of rollback; do not automatically replay. CI and end-to-end route tests pending. C-01/C-02/C-03 inventory and error/view mapping remain open. EX-04 active relay cancellation concern is tracked separately: watcher may wait behind a blocked I/O mutex. No freeze, deployment or release approval.
