@@ -16,6 +16,7 @@ use platform_kernel::{ActorContext, ObjectId};
 use sha2::{Digest, Sha256};
 
 use crate::composition::SlintComposition;
+use desktop_session::session_authority::{SessionGeneration, SessionSummary};
 
 const MAX_FILE_SIZE_BYTES: u64 = 100 * 1024 * 1024;
 
@@ -176,7 +177,7 @@ impl DesktopCommandQueryAdapter {
         Self { composition }
     }
 
-    async fn session(&self) -> Result<desktop_session::session_authority::SessionSummary, String> {
+    async fn session(&self) -> Result<SessionSummary, String> {
         let summary = self
             .composition
             .current_summary()
@@ -186,6 +187,32 @@ impl DesktopCommandQueryAdapter {
             return Err("password change is required before local operations".to_string());
         }
         Ok(summary)
+    }
+
+    async fn session_guard(&self) -> Result<(SessionSummary, SessionGeneration), String> {
+        let summary = self.session().await?;
+        let generation = self
+            .composition
+            .session
+            .current_generation()
+            .await
+            .ok_or_else(|| {
+                "the desktop session changed while starting the operation".to_string()
+            })?;
+        Ok((summary, generation))
+    }
+
+    async fn ensure_current(&self, generation: SessionGeneration) -> Result<(), String> {
+        if self
+            .composition
+            .session
+            .is_generation_current(generation)
+            .await
+        {
+            Ok(())
+        } else {
+            Err("the desktop session changed while the operation was running".to_string())
+        }
     }
 
     async fn app_state(&self) -> Result<Arc<client_composition::app_state::AppState>, String> {
@@ -223,7 +250,7 @@ impl DesktopCommandQueryAdapter {
         &self,
         envelope: CommandEnvelope<serde_json::Value>,
     ) -> Result<serde_json::Value, String> {
-        let summary = self.session().await?;
+        let (summary, generation) = self.session_guard().await?;
         Self::validate_command_actor(&envelope, &summary, self.composition.device_id())?;
         let state = self.app_state().await?;
         ensure_aggregate_belongs_to_organization(
@@ -232,11 +259,13 @@ impl DesktopCommandQueryAdapter {
             summary.organization_id,
         )
         .await?;
-        state
+        let result = state
             .command_registry
             .dispatch(envelope)
             .await
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string())?;
+        self.ensure_current(generation).await?;
+        Ok(result)
     }
 
     /// Executes one registered aggregate query through AppState's QueryRegistry.
@@ -245,7 +274,7 @@ impl DesktopCommandQueryAdapter {
         query_type: impl Into<String>,
         target_id: ObjectId,
     ) -> Result<serde_json::Value, String> {
-        let summary = self.session().await?;
+        let (summary, generation) = self.session_guard().await?;
         let state = self.app_state().await?;
         let query_type = query_type.into();
         if query_type == "ListNotifications" && target_id != summary.user_id {
@@ -255,14 +284,16 @@ impl DesktopCommandQueryAdapter {
             ensure_aggregate_belongs_to_organization(&state, target_id, summary.organization_id)
                 .await?;
         }
-        state
+        let result = state
             .query_registry
             .dispatch(QueryEnvelope {
                 query_type,
                 target_id,
             })
             .await
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string())?;
+        self.ensure_current(generation).await?;
+        Ok(result)
     }
 
     /// Subscribes to events for the authenticated organization only.
@@ -290,7 +321,7 @@ impl DesktopCommandQueryAdapter {
         &self,
         path: impl AsRef<Path>,
     ) -> Result<client_composition::file_upload::UploadOutcome, String> {
-        let summary = self.session().await?;
+        let (summary, generation) = self.session_guard().await?;
         let state = self.app_state().await?;
         let path = path.as_ref();
         use tokio::io::AsyncReadExt;
@@ -309,6 +340,7 @@ impl DesktopCommandQueryAdapter {
             .read_to_end(&mut content)
             .await
             .map_err(|error| format!("reading {}: {error}", path.display()))?;
+        self.ensure_current(generation).await?;
         ensure_file_size(content.len() as u64)?;
         let file_name = path
             .file_name()
@@ -320,7 +352,7 @@ impl DesktopCommandQueryAdapter {
             device_id: self.composition.device_id(),
             organization_id: summary.organization_id,
         };
-        state
+        let result = state
             .file_upload_coordinator
             .upload_new_file(
                 actor,
@@ -329,7 +361,9 @@ impl DesktopCommandQueryAdapter {
                 &content,
             )
             .await
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string())?;
+        self.ensure_current(generation).await?;
+        Ok(result)
     }
 
     /// Downloads a content-addressed file into a native filesystem destination.
@@ -339,7 +373,7 @@ impl DesktopCommandQueryAdapter {
         content_hash: &str,
         destination_path: impl AsRef<Path>,
     ) -> Result<u64, String> {
-        let summary = self.session().await?;
+        let (summary, generation) = self.session_guard().await?;
         let file_asset = self.execute_query("GetFileAsset", file_asset_id).await?;
         let aggregate = file_asset
             .get("aggregate")
@@ -353,10 +387,13 @@ impl DesktopCommandQueryAdapter {
             .await
             .map_err(|error| error.to_string())?
             .ok_or_else(|| format!("no stored content for hash {content_hash}"))?;
+        self.ensure_current(generation).await?;
         ensure_file_size(content.len() as u64)?;
         ensure_content_hash_matches(&content, content_hash)?;
         let destination = destination_path.as_ref();
+        self.ensure_current(generation).await?;
         write_download_without_overwrite(destination, &content).await?;
+        self.ensure_current(generation).await?;
         Ok(content.len() as u64)
     }
 }

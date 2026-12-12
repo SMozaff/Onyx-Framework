@@ -32,6 +32,25 @@ fn current_composition(state: &SharedComposition) -> Option<Arc<SlintComposition
         .clone()
 }
 
+/// Queue UI state only while the session witness captured by the producer is
+/// still the live authenticated publication. The check must run inside the
+/// event-loop closure because logout or same-user reauthentication may happen
+/// after the closure is queued.
+fn invoke_session_publication(
+    weak: slint::Weak<DesktopWindow>,
+    authority: Arc<desktop_session::session_authority::SessionAuthority>,
+    generation: u64,
+    publish: impl FnOnce(&DesktopWindow) + Send + 'static,
+) {
+    let _ = slint::invoke_from_event_loop(move || {
+        if authority.is_publication_current(generation, true) {
+            if let Some(ui) = weak.upgrade() {
+                publish(&ui);
+            }
+        }
+    });
+}
+
 fn send_adapter_response(
     weak: slint::Weak<DesktopWindow>,
     request_id: String,
@@ -139,6 +158,9 @@ fn start_notification_monitor(
                 tokio::time::sleep(Duration::from_millis(500)).await;
                 continue;
             };
+            let Some(generation) = composition.session.current_generation().await else {
+                continue;
+            };
             let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
             let mut subscription = match adapter.subscribe_events().await {
                 Ok(subscription) => subscription,
@@ -169,16 +191,24 @@ fn start_notification_monitor(
                         if current_summary.organization_id != subscribed_organization {
                             break;
                         }
+                        if !composition
+                            .session
+                            .is_generation_current(generation)
+                            .await
+                        {
+                            break;
+                        }
                         let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
                         let inbox = adapter
                             .execute_query("ListNotifications", current_summary.user_id)
                             .await;
-                        let weak = weak.clone();
-                        let _ = slint::invoke_from_event_loop(move || {
-                            if let Some(ui) = weak.upgrade() {
-                                update_notification_inbox(&ui, inbox);
-                            }
-                        });
+                        let authority = Arc::clone(&composition.session);
+                        invoke_session_publication(
+                            weak.clone(),
+                            authority.clone(),
+                            authority.publication_witness(generation),
+                            move |ui| update_notification_inbox(ui, inbox),
+                        );
                     }
                     _ = tokio::time::sleep(Duration::from_secs(2)) => {
                         let current_summary = composition.current_summary().await;
@@ -197,6 +227,64 @@ fn start_notification_monitor(
     });
 }
 
+fn reset_session_ui(ui: &DesktopWindow) {
+    ui.set_busy(false);
+    ui.set_authenticated(false);
+    ui.set_must_change_password(false);
+    ui.set_display_name("".into());
+    ui.set_organization_label("".into());
+    ui.set_organization("".into());
+    ui.set_username("".into());
+    ui.set_password("".into());
+    ui.set_current_password("".into());
+    ui.set_new_password("".into());
+    ui.set_sync_status_text("Waiting for session".into());
+    ui.set_sync_pending_count("0".into());
+    ui.set_sync_conflict_count("0".into());
+    ui.set_mission_id_input("".into());
+    ui.set_mission_name_input("".into());
+    ui.set_mission_description_input("".into());
+    ui.set_mission_detail_title("".into());
+    ui.set_mission_detail_status("".into());
+    ui.set_mission_detail_description("".into());
+    ui.set_mission_detail_visible(false);
+    ui.set_mission_detail_message("Sign in to load a mission.".into());
+    ui.set_task_id_input("".into());
+    ui.set_task_title_input("".into());
+    ui.set_task_description_input("".into());
+    ui.set_task_mission_id_input("".into());
+    ui.set_task_detail_title("".into());
+    ui.set_task_detail_status("".into());
+    ui.set_task_detail_description("".into());
+    ui.set_task_detail_visible(false);
+    ui.set_task_detail_message("Sign in to load a task.".into());
+    ui.set_approval_id_input("".into());
+    ui.set_approval_reason_input("".into());
+    ui.set_approval_detail_title("".into());
+    ui.set_approval_detail_status("".into());
+    ui.set_approval_detail_description("".into());
+    ui.set_approval_detail_visible(false);
+    ui.set_approval_detail_message("Sign in to review a task.".into());
+    ui.set_notification_inbox_text("Sign in to load notifications.".into());
+    ui.set_notification_id_input("".into());
+    ui.set_notification_message("Sign in to load notifications.".into());
+    ui.set_file_content_hash_input("".into());
+    ui.set_file_message("Sign in to transfer files.".into());
+    ui.set_messaging_conversation_type("Channel".into());
+    ui.set_messaging_parent_supergroup_id("".into());
+    ui.set_messaging_conversation_id("".into());
+    ui.set_messaging_member_user_id("".into());
+    ui.set_messaging_message_text("".into());
+    ui.set_messaging_message_id("".into());
+    ui.set_messaging_message_secondary("".into());
+    ui.set_messaging_recipient_user_id("".into());
+    ui.set_messaging_connection_request_id("".into());
+    ui.set_messaging_action_result("Sign in to use Messaging and Connections.".into());
+    ui.set_file_asset_id_input("".into());
+    ui.set_adapter_response("".into());
+    ui.set_active_page("Overview".into());
+}
+
 fn start_sync_monitor(
     handle: tokio::runtime::Handle,
     state: SharedComposition,
@@ -209,11 +297,36 @@ fn start_sync_monitor(
             let Some(composition) = current_composition(&state) else {
                 continue;
             };
+            let generation = composition.session.current_generation().await;
             // Single-flight authority applies expiry, backoff and no-replay checks.
             let _ = composition.session.current_access_token().await;
             let connectivity = composition.session.connectivity().await;
+            if connectivity
+                == desktop_session::session_authority::SessionConnectivity::AuthenticationRequired
+            {
+                if composition.retire_invalidated_runtime().await {
+                    let weak = weak.clone();
+                    let publication_generation = composition.session.publication_generation();
+                    let authority = Arc::clone(&composition.session);
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if authority.is_unauthenticated_publication(publication_generation) {
+                            if let Some(ui) = weak.upgrade() {
+                                reset_session_ui(&ui);
+                                ui.set_status("Session ended. Sign in again.".into());
+                            }
+                        }
+                    });
+                }
+                continue;
+            }
             let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&composition));
             if let Ok(status) = adapter.get_sync_status().await {
+                let Some(generation) = generation else {
+                    continue;
+                };
+                if !composition.session.is_generation_current(generation).await {
+                    continue;
+                }
                 use desktop_session::session_authority::SessionConnectivity;
                 let status_text = match connectivity {
                     SessionConnectivity::AuthenticationRequired => "Authentication required",
@@ -228,14 +341,17 @@ fn start_sync_monitor(
                 .to_string();
                 let pending = status.pending_outbox_count.to_string();
                 let conflicts = status.open_conflict_count.to_string();
-                let weak = weak.clone();
-                let _ = slint::invoke_from_event_loop(move || {
-                    if let Some(ui) = weak.upgrade() {
+                let authority = Arc::clone(&composition.session);
+                invoke_session_publication(
+                    weak.clone(),
+                    authority.clone(),
+                    authority.publication_witness(generation),
+                    move |ui| {
                         ui.set_sync_status_text(status_text.into());
                         ui.set_sync_pending_count(pending.into());
                         ui.set_sync_conflict_count(conflicts.into());
-                    }
-                });
+                    },
+                );
             }
             // A transient failure intentionally retains the last good snapshot.
         }
@@ -1726,24 +1842,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let weak = file_upload_weak.clone();
         let state = Arc::clone(&file_upload_state);
+        let Some(origin) = current_composition(&state) else {
+            if let Some(ui) = weak.upgrade() {
+                ui.set_busy(false);
+                ui.set_file_message("The secure workspace is not initialized.".into());
+            }
+            return;
+        };
         file_upload_handle.spawn(async move {
+            let Some(generation) = origin.session.current_generation().await else {
+                return;
+            };
             let selected = tokio::task::spawn_blocking(|| rfd::FileDialog::new().pick_file())
                 .await
                 .map_err(|error| format!("file picker failed: {error}"));
             let result = match selected {
                 Ok(Some(path)) => {
-                    if let Some(composition) = current_composition(&state) {
-                        let adapter = DesktopCommandQueryAdapter::new(composition);
+                    if origin.session.is_generation_current(generation).await {
+                        let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&origin));
                         adapter.upload_file(&path).await.map(Some)
                     } else {
-                        Err("the secure workspace is not initialized".to_string())
+                        Err("the session changed while the file picker was open".to_string())
                     }
                 }
                 Ok(None) => Ok(None),
                 Err(error) => Err(error),
             };
-            let _ = slint::invoke_from_event_loop(move || {
-                if let Some(ui) = weak.upgrade() {
+            let authority = Arc::clone(&origin.session);
+            invoke_session_publication(weak, authority.clone(), authority.publication_witness(generation), move |ui| {
                     ui.set_busy(false);
                     match result {
                         Ok(Some(outcome)) => {
@@ -1764,7 +1890,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             ui.set_file_message(format!("Upload failed: {error}").into());
                         }
                     }
-                }
             });
         });
     });
@@ -1795,34 +1920,48 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let weak = file_download_weak.clone();
         let state = Arc::clone(&file_download_state);
+        let Some(origin) = current_composition(&state) else {
+            if let Some(ui) = weak.upgrade() {
+                ui.set_busy(false);
+                ui.set_file_message("The secure workspace is not initialized.".into());
+            }
+            return;
+        };
         file_download_handle.spawn(async move {
+            let Some(generation) = origin.session.current_generation().await else {
+                return;
+            };
             let selected = tokio::task::spawn_blocking(|| rfd::FileDialog::new().save_file())
                 .await
                 .map_err(|error| format!("save dialog failed: {error}"));
             let result = match selected {
                 Ok(Some(path)) => {
-                    if let Some(composition) = current_composition(&state) {
-                        let adapter = DesktopCommandQueryAdapter::new(composition);
+                    if origin.session.is_generation_current(generation).await {
+                        let adapter = DesktopCommandQueryAdapter::new(Arc::clone(&origin));
                         adapter
                             .download_file(file_asset_id, &content_hash, &path)
                             .await
                             .map(|bytes| format!("Downloaded {bytes} bytes to {}.", path.display()))
                     } else {
-                        Err("the secure workspace is not initialized".to_string())
+                        Err("the session changed while the save dialog was open".to_string())
                     }
                 }
                 Ok(None) => Ok("Download cancelled.".to_string()),
                 Err(error) => Err(error),
             };
-            let _ = slint::invoke_from_event_loop(move || {
-                if let Some(ui) = weak.upgrade() {
+            let authority = Arc::clone(&origin.session);
+            invoke_session_publication(
+                weak,
+                authority.clone(),
+                authority.publication_witness(generation),
+                move |ui| {
                     ui.set_busy(false);
                     ui.set_file_message(match result {
                         Ok(message) => message.into(),
                         Err(error) => format!("Download failed: {error}").into(),
                     });
-                }
-            });
+                },
+            );
         });
     });
 
@@ -1850,60 +1989,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             composition.logout().await;
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = weak.upgrade() {
-                    ui.set_busy(false);
-                    ui.set_authenticated(false);
-                    ui.set_must_change_password(false);
-                    ui.set_display_name("".into());
-                    ui.set_organization_label("".into());
-                    ui.set_organization("".into());
-                    ui.set_username("".into());
-                    ui.set_password("".into());
-                    ui.set_current_password("".into());
-                    ui.set_new_password("".into());
-                    ui.set_sync_status_text("Waiting for session".into());
-                    ui.set_sync_pending_count("0".into());
-                    ui.set_sync_conflict_count("0".into());
-                    ui.set_mission_id_input("".into());
-                    ui.set_mission_name_input("".into());
-                    ui.set_mission_description_input("".into());
-                    ui.set_mission_detail_title("".into());
-                    ui.set_mission_detail_status("".into());
-                    ui.set_mission_detail_description("".into());
-                    ui.set_mission_detail_visible(false);
-                    ui.set_mission_detail_message("Sign in to load a mission.".into());
-                    ui.set_task_id_input("".into());
-                    ui.set_task_title_input("".into());
-                    ui.set_task_description_input("".into());
-                    ui.set_task_mission_id_input("".into());
-                    ui.set_task_detail_title("".into());
-                    ui.set_task_detail_status("".into());
-                    ui.set_task_detail_description("".into());
-                    ui.set_task_detail_visible(false);
-                    ui.set_task_detail_message("Sign in to load a task.".into());
-                    ui.set_approval_id_input("".into());
-                    ui.set_approval_reason_input("".into());
-                    ui.set_approval_detail_title("".into());
-                    ui.set_approval_detail_status("".into());
-                    ui.set_approval_detail_description("".into());
-                    ui.set_approval_detail_visible(false);
-                    ui.set_approval_detail_message("Sign in to review a task.".into());
-                    ui.set_notification_inbox_text("Sign in to load notifications.".into());
-                    ui.set_notification_id_input("".into());
-                    ui.set_notification_message("Sign in to load notifications.".into());
-                    ui.set_file_content_hash_input("".into());
-                    ui.set_file_message("Sign in to transfer files.".into());
-                    ui.set_messaging_conversation_type("Channel".into());
-                    ui.set_messaging_parent_supergroup_id("".into());
-                    ui.set_messaging_conversation_id("".into());
-                    ui.set_messaging_member_user_id("".into());
-                    ui.set_messaging_message_text("".into());
-                    ui.set_messaging_message_id("".into());
-                    ui.set_messaging_message_secondary("".into());
-                    ui.set_messaging_recipient_user_id("".into());
-                    ui.set_messaging_connection_request_id("".into());
-                    ui.set_messaging_action_result(
-                        "Sign in to use Messaging and Connections.".into(),
-                    );
+                    reset_session_ui(&ui);
                     ui.set_status("Signed out.".into());
                 }
             });

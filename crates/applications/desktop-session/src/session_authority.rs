@@ -24,7 +24,10 @@
 //! the keyring holds the refresh token only. Keyring failure is a notice, and
 //! the session continues for the current launch.
 
-use std::sync::Arc;
+use std::sync::{
+    atomic::{AtomicBool, AtomicU64, Ordering},
+    Arc,
+};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
@@ -60,6 +63,15 @@ pub struct SessionSummary {
     pub is_admin: bool,
     pub must_change_password: bool,
 }
+
+/// Opaque identity for one authenticated local session generation.
+///
+/// Callers must capture this value before starting asynchronous work and
+/// validate it again before authorizing or publishing the result. The value is
+/// deliberately not derived from wall-clock time and is never exposed to the
+/// UI as a credential.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SessionGeneration(u64);
 
 /// Result of a successful sign-in.
 #[derive(Debug, Clone)]
@@ -117,6 +129,9 @@ pub struct SessionAuthority {
     refresh_gate: Mutex<()>,
     /// Cancels relay connection attempts tied to the previous session.
     connection_cancellation: Arc<RwLock<CancellationToken>>,
+    /// Synchronous witness for the final native event-loop publication boundary.
+    publication_generation: AtomicU64,
+    publication_live: AtomicBool,
 }
 
 impl std::fmt::Debug for SessionAuthority {
@@ -154,6 +169,8 @@ impl SessionAuthority {
             state: RwLock::new(AuthState::default()),
             refresh_gate: Mutex::new(()),
             connection_cancellation: Arc::new(RwLock::new(CancellationToken::new())),
+            publication_generation: AtomicU64::new(0),
+            publication_live: AtomicBool::new(false),
         })
     }
 
@@ -191,6 +208,9 @@ impl SessionAuthority {
         let previous = {
             let mut state = self.state.write().await;
             state.generation = state.generation.wrapping_add(1);
+            self.publication_generation
+                .store(state.generation, Ordering::Release);
+            self.publication_live.store(false, Ordering::Release);
             state.logging_out = false;
             state.live.take()
         };
@@ -232,6 +252,9 @@ impl SessionAuthority {
                 reconnecting: false,
                 refresh_uncertain: false,
             });
+            self.publication_generation
+                .store(state.generation, Ordering::Release);
+            self.publication_live.store(true, Ordering::Release);
             // Logout may have started during the login call. It is waiting for
             // the gate and will revoke this pair, so report the sign-in as
             // superseded rather than successful.
@@ -283,6 +306,9 @@ impl SessionAuthority {
                         reconnecting: false,
                         refresh_uncertain: false,
                     });
+                    self.publication_generation
+                        .store(state.generation, Ordering::Release);
+                    self.publication_live.store(true, Ordering::Release);
                 }
                 self.cancel_connection_attempts().await;
                 Some(summary)
@@ -313,6 +339,23 @@ impl SessionAuthority {
             return None;
         }
         state.live.as_ref().map(|live| summary_of(&live.stored))
+    }
+
+    /// Captures the generation of the currently usable local session.
+    pub async fn current_generation(&self) -> Option<SessionGeneration> {
+        let state = self.state.read().await;
+        if state.logging_out || state.live.is_none() {
+            return None;
+        }
+        Some(SessionGeneration(state.generation))
+    }
+
+    /// Returns whether the captured generation still owns local authority.
+    /// This check is intended for the execution and result-publication
+    /// boundaries of asynchronous operations.
+    pub async fn is_generation_current(&self, generation: SessionGeneration) -> bool {
+        let state = self.state.read().await;
+        !state.logging_out && state.live.is_some() && state.generation == generation.0
     }
 
     pub async fn connectivity(&self) -> SessionConnectivity {
@@ -420,7 +463,13 @@ impl SessionAuthority {
                 Some(token)
             }
             Err(RefreshError::Rejected) => {
-                self.state.write().await.live = None;
+                let mut state = self.state.write().await;
+                state.live = None;
+                state.generation = state.generation.wrapping_add(1);
+                self.publication_generation
+                    .store(state.generation, Ordering::Release);
+                self.publication_live.store(false, Ordering::Release);
+                drop(state);
                 self.cancel_connection_attempts().await;
                 self.delete_keyring_record().await;
                 tracing::warn!("session refresh rejected; sign-in required");
@@ -478,6 +527,9 @@ impl SessionAuthority {
             let live = state.live.take();
             state.generation = state.generation.wrapping_add(1);
             state.logging_out = false;
+            self.publication_generation
+                .store(state.generation, Ordering::Release);
+            self.publication_live.store(false, Ordering::Release);
             live
         };
 
@@ -515,6 +567,28 @@ impl SessionAuthority {
         let mut source = self.connection_cancellation.write().await;
         source.cancel();
         *source = CancellationToken::new();
+    }
+
+    /// Generation observed synchronously before queuing a UI callback.
+    pub fn publication_generation(&self) -> u64 {
+        self.publication_generation.load(Ordering::Acquire)
+    }
+
+    /// Converts a captured session generation into the synchronous witness
+    /// used by event-loop publication checks.
+    pub fn publication_witness(&self, generation: SessionGeneration) -> u64 {
+        generation.0
+    }
+
+    /// Validates a queued callback at the actual event-loop publication point.
+    pub fn is_publication_current(&self, generation: u64, live_required: bool) -> bool {
+        self.publication_generation.load(Ordering::Acquire) == generation
+            && (!live_required || self.publication_live.load(Ordering::Acquire))
+    }
+
+    pub fn is_unauthenticated_publication(&self, generation: u64) -> bool {
+        self.publication_generation.load(Ordering::Acquire) == generation
+            && !self.publication_live.load(Ordering::Acquire)
     }
 }
 
@@ -860,6 +934,22 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn rejected_refresh_invalidates_the_captured_generation() {
+        let (authority, api, _storage) = fixture();
+        push_login(&api, login_ok(1, 0));
+        push_refresh(&api, Err(RefreshError::Rejected));
+        authority
+            .sign_in("generated-user", "generated-password")
+            .await
+            .unwrap();
+        let generation = authority.current_generation().await.unwrap();
+
+        assert!(authority.current_access_token().await.is_none());
+        assert!(!authority.is_generation_current(generation).await);
+        assert!(authority.current_generation().await.is_none());
+    }
+
+    #[tokio::test]
     async fn logout_clears_memory_and_keyring_and_revokes_the_latest_pair() {
         let (authority, api, storage) = fixture();
         push_login(&api, login_ok(1, 0));
@@ -1107,6 +1197,31 @@ mod tests {
             provider(&authority).bearer_token().await.unwrap(),
             "generated-access-5"
         );
+    }
+
+    #[tokio::test]
+    async fn session_replacement_invalidates_the_previous_generation() {
+        let (authority, api, _storage) = fixture();
+        push_login(&api, login_ok(3600, 0));
+        push_login(&api, login_ok(3600, 1));
+        authority
+            .sign_in("generated-user", "generated-password")
+            .await
+            .unwrap();
+        let previous = authority.current_generation().await.unwrap();
+
+        authority
+            .sign_in("generated-user", "generated-password")
+            .await
+            .unwrap();
+        let current = authority.current_generation().await.unwrap();
+        assert_ne!(previous, current);
+        assert!(!authority.is_generation_current(previous).await);
+        assert!(authority.is_generation_current(current).await);
+        let previous_witness = authority.publication_witness(previous);
+        let current_witness = authority.publication_witness(current);
+        assert!(!authority.is_publication_current(previous_witness, true));
+        assert!(authority.is_publication_current(current_witness, true));
     }
 
     #[tokio::test]

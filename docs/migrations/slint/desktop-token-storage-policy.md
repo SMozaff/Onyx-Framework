@@ -41,3 +41,8 @@ Owner-approved EX04-D01–D10 in [governance ledger](../../governance/increment-
 ### Single-use refresh safety
 
 Retry only on connection-establishment failures. An ambiguous refresh outcome (timeout after possible transmission, non-401 HTTP failure, or invalid response) must never replay the old refresh token. Clear the persisted record; during the existing launch, preserve permitted local identity but require fresh sign-in before remote work. On startup, require sign-in. This preserves EX04-D01–D10 without changing Worker token semantics.
+
+
+## EX-04 invalidation and publication boundary — 2026-12-12
+
+The refresh-token-only storage policy remains unchanged. Confirmed rejection, logout, or session replacement advances the in-memory generation, cancels work owned by the previous generation, and updates synchronous publication mirrors. UI callbacks validate that witness inside the event-loop closure. Native file dialogs retain the originating generation and cannot authorize or finalize a file operation under a replacement session. Temporary unavailability retains the approved local-session behavior without issuing a stale bearer token.

@@ -890,3 +890,8 @@ The owner also authorized removing the Tauri Admin and Desktop applications. PR 
 ## Documentation path reconciliation — 2026-12-10
 
 The historical missing `common/` plan reference is now addressed by the checked-in [BOUND execution plan](bound-execution-plan.md). The plan is preserved and indexed; relocation does not freeze contracts or certify acceptance. See [current status](current-status.md).
+
+
+## EX-04 final corrective-pass record — 2026-12-12
+
+PR #575's corrective pass adds proactive idle relay cancellation, removes the synchronization monitor's busy-state dependency, and binds runtime retirement to authoritative session invalidation. A reusable event-loop publication boundary checks the originating generation inside the queued closure. Upload and download dialogs retain their originating composition and generation through authorization and filesystem finalization. Local evidence is recorded in the execution register: desktop-session 38 tests, relay cancellation 3 tests, relay contract 5 active tests, `cargo check -p desktop-slint`, and formatting all pass. Two deployed-Worker relay checks remain pending-manual, and hosted CI is the final merge gate.
