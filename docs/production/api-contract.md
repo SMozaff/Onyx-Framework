@@ -1,7 +1,7 @@
 # ONYX Cloudflare Worker API Contract
 
 **Source of truth:** `deploy/cloudflare/edge-gateway/src/index.ts`, especially `dispatch()`.
-**Source baseline:** `d330451` (main, re-pinned 2026-11-01; previous baseline `98a2258`, 2026-10-31). Verified by `deploy/cloudflare/edge-gateway/test/route-completeness.test.ts` (42 passing on 2026-11-01). This is a source-level contract, not proof of deployed behavior.
+**Worker source baseline:** [`d79d5870`](https://github.com/SMozaff/Onyx-Framework/commit/d79d587033cc1ad84c4ff1cb369cff5980129bf7) (main, 2026-12-12; includes the approved R-17 Worker routes, unchanged by PR #577). This is a source-level contract, not proof of deployed behavior. Route-to-consumer completeness is checked by `deploy/cloudflare/edge-gateway/test/route-completeness.test.ts`; R-17 request/response behavior is exercised against the Worker and real SQLite migrations in `test/backend-accounts.test.ts`.
 **Unknown paths:** the Worker currently returns `501 ROUTE_NOT_MIGRATED` with `FEATURE_UNAVAILABLE`. Its response text generically says an equivalent Axum route exists; that text is not evidence that a native route actually exists. Check the native router separately, and never treat a `501` as success.
 
 Status terms: `implemented-in-source` means a dispatch branch and handler exist in this revision. It does not imply production deployment or successful end-to-end verification.
@@ -14,6 +14,7 @@ Status terms: `implemented-in-source` means a dispatch branch and handler exist 
 | GET | `/ready` | None | `200` when required D1 schema is present; otherwise `503` with missing schema items. |
 | POST | `/api/auth/login` | None | `{username|onyx_id|email,password,client_type?}` → access/refresh token pair. Staff sign in with their Onyx ID; username and email remain accepted aliases during transition. The `user` object includes `onyx_id` and `must_change_password`. All-Father is allowed only for canonical `__allfather__` with explicit `ALL_FATHER` role and admin flag. |
 | POST | `/api/auth/password` | ONYX access session; allowed while `must_change_password` is set | `{current_password,new_password}` → self-service password change. New password 12+ characters, must differ from the current one. Clears `must_change_password` and revokes all sessions for the account (the user signs in again). `403 CURRENT_PASSWORD_INCORRECT` on a wrong current password. |
+| GET | `/api/organizations/lookup` | None | Required `identifier` query value; returns the configured organization server URL or `null` for the default Worker. Used by Desktop sign-in before selecting its issuing server. |
 | GET | `/api/allfather/organizations` | ALL_FATHER | Lists organizations from the Worker/D1 store. |
 | PATCH | `/api/allfather/organizations/:id` | ALL_FATHER | Renames the selected organization. |
 | POST | `/api/allfather/organizations/:id/activate` | ALL_FATHER | Reactivates an eligible organization. |
@@ -51,15 +52,29 @@ Status terms: `implemented-in-source` means a dispatch branch and handler exist 
 | POST | `/api/admin/profiles/import` | ORGANIZATION_ADMIN | Batch staff import. Body: `.xlsx` (detected by content; first sheet, header row required), CSV, or a JSON array of objects, all using the staff-sheet column names (`onyx_id`, `first_name`, `last_name`, `national_id` are required columns for `.xlsx` and CSV). **Every non-empty row creates an account, a generated staff ID, a profile and a one-time password.** A supplied `onyx_id` is ignored and reported in the row notes. Row results are per row in `account_status` (`created`, or `failed: <CODE>`); a failed row creates nothing and consumes no ID number. Response `200` is the creation report (`.xlsx`), for the whole batch. Counts are in headers `X-Onyx-Import-Total`, `X-Onyx-Import-Created`, `X-Onyx-Import-Failed`. Limits: 2,000,000 bytes, 500 non-empty rows. Errors before any row is processed: `400 INVALID_PROFILE_IMPORT` (unreadable file), `400 IMPORT_MISSING_COLUMN` (with `column`), `400 IMPORT_TOO_MANY_ROWS`, `413 IMPORT_TOO_LARGE`. Replaces the earlier profile-only import, which required an existing account per row (`user_id`). |
 | GET | `/api/admin/profiles/export` | ORGANIZATION_ADMIN | Exports profile records. |
 | POST | `/api/todo/lists` | ONYX access session + mobile capability policy | Creates todo-list aggregate; staff class must be allowed by current organization policy. |
-| POST | `/api/todo/targets` | ONYX access session + mobile capability policy | Creates target-list aggregate; staff class must be allowed by current organization policy. |
 | POST | `/api/todo/staff-loans` | ONYX access session + mobile capability policy | Creates staff-loan aggregate; staff class must be allowed by current organization policy. |
+| POST | `/api/todo/targets` | ONYX access session + mobile capability policy | Creates target-list aggregate; staff class must be allowed by current organization policy. |
 | POST | `/api/push/subscriptions` | ONYX access session | Creates push subscription. |
 | DELETE | `/api/push/subscriptions/:id` | ONYX access session; owner-scoped | Deletes own push subscription. |
 | GET | `/api/files/:hash` | ONYX access session; role and ACL checks | Downloads a file only when authorization and ACL checks pass. |
 | POST | `/api/admin/files/:hash/acl` | ORGANIZATION_ADMIN | Grants tenant-scoped file ACL access. |
 | DELETE | `/api/admin/files/:hash/acl/:userId` | ORGANIZATION_ADMIN | Revokes tenant-scoped file ACL access. |
 | POST | `/api/allfather/organizations` | ALL_FATHER | Creates an organization. |
-| POST | `/api/allfather/admins` | ALL_FATHER | Creates an organization administrator. |
+| PUT | `/api/allfather/organizations/:id/server` | ALL_FATHER | Updates the server URL for the selected organization. |
+| GET | `/api/allfather/audit` | ALL_FATHER | Lists audit records with Worker-supported query filters; this is not currently consumed by Admin Slint. |
+| DELETE | `/api/allfather/audit/:id` | ALL_FATHER | Deletes the selected audit record under the Worker’s audit rules; not currently consumed by Admin Slint. |
+| GET | `/api/allfather/users` | ALL_FATHER | Read-only cross-organization user directory; not the ordinary tenant-scoped Admin user list. |
+
+## R-17 — Organization Admin DTOs (approved Option A)
+
+These are separate Worker contracts. They intentionally do not share one DTO.
+
+| Operation | Request | Success response | Rejections / safety |
+|---|---|---|---|
+| `GET /api/allfather/admins` | Bearer All-Father session; exactly the `organization_id` query key is allowed and it is required/non-empty. | `200` JSON array of `{id,username,email,organization_id,is_active,created_at,updated_at}`. `email` may be `null`; timestamps are numeric milliseconds. The Worker filters by the requested organization and only `ORGANIZATION_ADMIN` role. | `401` missing/invalid session; `403` wrong role; `400 INVALID_ADMIN_QUERY` missing or extra query key; `404 ORGANIZATION_NOT_FOUND`. |
+| `POST /api/allfather/admins` | Bearer All-Father session; exact JSON keys `{organization_id,username,email,password}`. All are required non-empty strings; email must be valid; password minimum is 8 characters. The target organization must exist and be active. | `201` JSON `{id,username,email,organization_id,is_admin:true,is_active:true,role:"ORGANIZATION_ADMIN"}`. Creation response contains no list timestamps. | `401` missing/invalid session; `403` wrong role; `400` invalid body, email/password, or unavailable/inactive organization; `409 USER_EXISTS` duplicate username/email. The creation is non-idempotent; if the response is lost or malformed, the client must not imply rollback or automatically replay. Reconcile by listing that organization’s admins. |
+
+The Worker performs the All-Father role check server-side, queries the requested organization, and includes the target tenant in the create predicate. The Admin adapter sends the tenant query/body itself, validates every returned row against the selected organization, and rejects create responses that do not affirm the requested tenant and organization-admin flags/role. It does not invent timestamps. See `crates/bins/admin-slint/src/orgs.rs` and its wire-DTO tests.
 
 ### Forced password change (backend accounts)
 

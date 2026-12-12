@@ -151,6 +151,11 @@ pub(crate) fn classify_error(status: reqwest::StatusCode, body: &str) -> UsersEr
     if status == reqwest::StatusCode::FORBIDDEN {
         return UsersError::Forbidden;
     }
+    if status == reqwest::StatusCode::NOT_IMPLEMENTED
+        && error_code(body).as_deref() == Some("ROUTE_NOT_MIGRATED")
+    {
+        return UsersError::FeatureUnavailable;
+    }
     match error_code(body).as_deref().and_then(concurrency_code) {
         Some(code) if status.is_client_error() => UsersError::Conflict(code),
         _ => UsersError::Failed,
@@ -451,12 +456,23 @@ mod response_classification_tests {
             UsersError::Failed
         );
         assert_eq!(
-            classify_error(
-                StatusCode::NOT_IMPLEMENTED,
-                r#"{"error":"ROUTE_NOT_MIGRATED"}"#
-            ),
+            classify_error(StatusCode::NOT_IMPLEMENTED, r#"{"error":"ROUTE_NOT_MIGRATED"}"#),
+            UsersError::FeatureUnavailable
+        );
+        assert_eq!(
+            classify_error(StatusCode::NOT_IMPLEMENTED, r#"{"error":"UNKNOWN"}"#),
             UsersError::Failed
         );
+    }
+
+    #[test]
+    fn malformed_and_unknown_error_shapes_remain_generic() {
+        for body in ["not json", r#"{"error":17}"#, r#"{"message":"VERSION_CONFLICT"}"#] {
+            assert_eq!(
+                classify_error(StatusCode::CONFLICT, body),
+                UsersError::Failed
+            );
+        }
     }
 }
 

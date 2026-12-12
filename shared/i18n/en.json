@@ -546,6 +546,7 @@
   "settings.createVersion": "Create version",
   "settings.desktopConnectionNote": "Review the connection used by this staff desktop application.",
   "settings.evaluationResult": "Evaluation result",
+  "settings.featureUnavailable": "This feature is not available on this server yet.",
   "settings.legalHoldMissingConcurrencyEpochs": "This projection is missing concurrency epochs. Refresh before releasing the hold.",
   "settings.localDb": "Local-first database",
   "settings.lookupPolicyById": "Look up by policy id (UUID)",

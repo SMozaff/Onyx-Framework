@@ -30,6 +30,7 @@ pub enum ConcurrencyCode {
 pub enum UsersError {
     Unauthorized,
     Forbidden,
+    FeatureUnavailable,
     Failed,
     /// The Worker rejected a command because a concurrency value was missing or stale.
     Conflict(ConcurrencyCode),
@@ -149,6 +150,13 @@ pub async fn create_user(
     };
     let status = response.status();
     if status != reqwest::StatusCode::CREATED {
+        if status == reqwest::StatusCode::NOT_IMPLEMENTED {
+            let body = response.text().await.unwrap_or_default();
+            return match crate::policy::classify_error(status, &body) {
+                UsersError::FeatureUnavailable => Err(UsersError::FeatureUnavailable),
+                _ => Ok(StaffCreation::Uncertain),
+            };
+        }
         if status.is_server_error()
             || status.is_success()
             || status == reqwest::StatusCode::REQUEST_TIMEOUT

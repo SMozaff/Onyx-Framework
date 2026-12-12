@@ -137,3 +137,21 @@ Current implementation details for S13–S16:
 The current adapter and host source are `crates/bins/desktop-slint/src/adapter.rs`, `crates/bins/desktop-slint/src/main.rs`, and `crates/bins/desktop-slint/ui/main.slint`. The branch also includes a local two-client isolation/reconnect test baseline, but not cross-client event delivery or synchronized visibility.
 
 **Status:** C-02 remains a source-derived implementation contract, not a frozen contract or runtime parity certificate. CI, GUI runtime, OS-keyring, localization, accessibility and platform evidence remain separate acceptance requirements.
+
+## 9. EX-05 current adapter map — Admin Slint
+
+**Status:** Source map for the EX-05 candidate. The HTTP route contract is separate from the native Rust/Axum router. Worker route behavior is specified in [`docs/production/api-contract.md`](../../production/api-contract.md); Admin calls below target the configured Cloudflare Worker origin.
+
+| Admin screen / module | Adapter operations and Worker routes | Authority and mapping boundary |
+|---|---|---|
+| Authentication (`auth.rs`, `main.rs`) | Sign-in `POST /api/auth/login`; demand-driven refresh `POST /api/auth/refresh`; bounded best-effort revoke `POST /api/auth/logout`; first-login password change through `/api/auth/password`. | Admin session remains memory-only. Protected calls obtain a token through the active generation; stale UI callbacks are discarded. Refresh is serialized and is not replayed after uncertain single-use token consumption. |
+| Users (`users.rs`) | List/create staff, class, reporting parent, activate/deactivate, password reset through `/api/admin/users` and its `:id` actions. | Worker enforces organization-admin role and tenant scope. Staff creation preserves the one-time workbook / uncertain outcome distinction. |
+| Organizations and organization admins (`orgs.rs`) | List/create/rename/toggle organizations; tenant-filtered admin listing and admin creation; reactivation/deactivation. Routes under `/api/allfather/organizations`, `/api/allfather/admins`, and the All-Father account deactivation route. | All-Father-only calls use the All-Father session. List DTO and creation DTO are intentionally distinct; listing includes and validates tenant/timestamps, creation validates the `201` flags/role/tenant and does not fabricate timestamps. |
+| Profiles and import/export (`profiles.rs`) | `GET /api/profiles`, `PUT /api/admin/profiles`, `POST /api/admin/profiles/import`, `GET /api/admin/profiles/export`. | Worker authorizes organization scope. Import/export reports are treated as sensitive in-memory file data; save operations use generation checks. |
+| Mobile access (`settings.rs`) | `GET` and `PUT /api/admin/mobile-access`; PUT carries the projection's `expected_version`. | Worker checks organization-admin authority and optimistic version. The adapter rejects invalid version ranges and does not invent a missing expected version. |
+| Policies (`policy.rs`) | List/detail via `GET /api/query`; creation via `POST /api/admin/policies`; lifecycle/evaluation via `POST /api/command`. | Query results must provide version/lifecycle/authority values before a mutation is enabled. Policy creation retains its idempotency key for the same action; lifecycle commands are not retried on conflict. |
+| Legal holds (`legal_hold.rs`) | List/detail via `GET /api/query`; apply via `POST /api/admin/legal-holds`; release via `POST /api/command`. | Tenant scope comes from the signed-in session. Apply keeps the user action's idempotency key; release requires the observed concurrency values. |
+
+All network response interpretation above uses `policy::check` for shared flat/nested Worker errors. `401` and `403` remain authoritative; known concurrency codes map to typed local errors; `501 ROUTE_NOT_MIGRATED` is feature-unavailable; unknown/malformed response bodies stay generic. The stable code is not replaced by translated text. Exact EN/FA Admin presentation is in `shared/i18n/{en,fa}.json`; Desktop has a separate local error model and no completed canonical Desktop error catalog.
+
+This matrix maps source paths and modules; it does not claim that every response path has a dedicated per-endpoint behavioral test, that native UI runtime behavior has been exercised, or that Worker routes are deployed at a particular revision.
