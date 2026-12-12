@@ -76,8 +76,12 @@ mod tests {
         ] {
             let translated = text(Lang::Fa, key);
             assert!(!translated.is_empty(), "{key} is empty");
-            assert!(translated.chars().any(|character| ('\u{0600}'..='\u{06ff}').contains(&character)),
-                "{key} is missing Persian script: {translated}");
+            assert!(
+                translated
+                    .chars()
+                    .any(|character| ('\u{0600}'..='\u{06ff}').contains(&character)),
+                "{key} is missing Persian script: {translated}"
+            );
         }
     }
 }

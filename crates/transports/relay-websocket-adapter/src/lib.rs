@@ -596,9 +596,12 @@ mod cancellation_tests {
             let mut socket = socket;
             socket.recv_binary().await
         });
-        assert!(tokio::time::timeout(Duration::from_millis(50), &mut receive)
-            .await
-            .is_err(), "receive should remain blocked until data or cancellation");
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), &mut receive)
+                .await
+                .is_err(),
+            "receive should remain blocked until data or cancellation"
+        );
 
         cancellation.read().await.cancel();
         let result = tokio::time::timeout(Duration::from_secs(2), receive)

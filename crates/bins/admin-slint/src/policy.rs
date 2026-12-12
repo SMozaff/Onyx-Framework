@@ -456,7 +456,10 @@ mod response_classification_tests {
             UsersError::Failed
         );
         assert_eq!(
-            classify_error(StatusCode::NOT_IMPLEMENTED, r#"{"error":"ROUTE_NOT_MIGRATED"}"#),
+            classify_error(
+                StatusCode::NOT_IMPLEMENTED,
+                r#"{"error":"ROUTE_NOT_MIGRATED"}"#
+            ),
             UsersError::FeatureUnavailable
         );
         assert_eq!(
@@ -467,7 +470,11 @@ mod response_classification_tests {
 
     #[test]
     fn malformed_and_unknown_error_shapes_remain_generic() {
-        for body in ["not json", r#"{"error":17}"#, r#"{"message":"VERSION_CONFLICT"}"#] {
+        for body in [
+            "not json",
+            r#"{"error":17}"#,
+            r#"{"message":"VERSION_CONFLICT"}"#,
+        ] {
             assert_eq!(
                 classify_error(StatusCode::CONFLICT, body),
                 UsersError::Failed
