@@ -2995,3 +2995,7 @@ Approval establishes policy, not technical acceptance or production authorizatio
 ## 2026-12-12 — EX-04 implementation reconciliation for PR #575
 
 The approved EX04-D01–D10 policy is implemented without granting expired or revoked credentials remote authority. Desktop runtime retirement is unconditional with respect to presentation busy state and is serialized against login/logout. Established relay sockets are closed proactively by the session cancellation watcher, including while idle. Session generation and live-state mirrors are checked at the Slint event-loop publication boundary. Native file upload/download dialogs retain their originating composition generation through dialog completion, authorization, filesystem finalization, and result publication. Behavioral evidence is recorded in the EX-04 execution register; hosted CI remains the final merge gate.
+
+## 2026-12-12 — EX-05 R-17 owner approval
+
+Owner accepted the recommended EX-05 approach (“Do as your recommendations”). Preserve distinct existing Worker organization-admin list and create DTOs (Option A). Retain server-enforced All-Father role and organization scope; no Worker or database rewrite. This authorizes implementation and verification, not contract freeze or deployment.
