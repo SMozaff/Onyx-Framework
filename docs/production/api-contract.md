@@ -18,7 +18,8 @@ Status terms: `implemented-in-source` means a dispatch branch and handler exist 
 | PATCH | `/api/allfather/organizations/:id` | ALL_FATHER | Renames the selected organization. |
 | POST | `/api/allfather/organizations/:id/activate` | ALL_FATHER | Reactivates an eligible organization. |
 | POST | `/api/allfather/organizations/:id/deactivate` | ALL_FATHER | Deactivates an organization. |
-| GET | `/api/allfather/admins` | ALL_FATHER | Lists organization administrator accounts. |
+| GET | `/api/allfather/admins` | ALL_FATHER | Required query `organization_id`; rejects other query keys. Returns tenant-filtered organization-admin rows: id, username, nullable email, organization_id, is_active, created_at, updated_at. |
+| POST | `/api/allfather/admins` | ALL_FATHER | Exact request username, password, email, organization_id; active organization required. 201 returns id, username, email, organization_id, is_admin, is_active, role (ORGANIZATION_ADMIN), without list timestamps. |
 | POST | `/api/allfather/admins/:id/reactivate` | ALL_FATHER | Reactivates an eligible organization administrator. |
 | POST | `/api/auth/refresh` | Refresh token in body | Single-use refresh token → rotated pair; replay is rejected. |
 | POST | `/api/auth/logout` | Optional bearer and/or refresh token | Revokes supplied valid token/session family; returns `{success:true}`. |

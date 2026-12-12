@@ -117,7 +117,7 @@ pub async fn list_users(access_token: &str) -> Result<Vec<UserRow>, UsersError> 
         .send()
         .await
         .map_err(|_| UsersError::Failed)?;
-    map_status(response.status())?;
+    let response = crate::policy::check(response).await?;
     response
         .json::<Vec<UserRow>>()
         .await
@@ -184,7 +184,7 @@ pub async fn set_class(
         .send()
         .await
         .map_err(|_| UsersError::Failed)?;
-    map_status(response.status())
+    crate::policy::check(response).await.map(|_| ())
 }
 
 pub async fn set_parent(
@@ -201,7 +201,7 @@ pub async fn set_parent(
         .send()
         .await
         .map_err(|_| UsersError::Failed)?;
-    map_status(response.status())
+    crate::policy::check(response).await.map(|_| ())
 }
 
 pub async fn set_active(access_token: &str, user_id: &str, active: bool) -> Result<(), UsersError> {
@@ -212,7 +212,7 @@ pub async fn set_active(access_token: &str, user_id: &str, active: bool) -> Resu
         .send()
         .await
         .map_err(|_| UsersError::Failed)?;
-    map_status(response.status())
+    crate::policy::check(response).await.map(|_| ())
 }
 
 #[cfg(test)]

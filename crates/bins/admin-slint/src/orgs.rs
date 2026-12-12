@@ -97,6 +97,7 @@ fn client() -> Result<reqwest::Client, UsersError> {
         .map_err(|_| UsersError::Failed)
 }
 
+#[cfg(test)]
 fn check(status: reqwest::StatusCode) -> Result<(), UsersError> {
     if status == reqwest::StatusCode::UNAUTHORIZED {
         Err(UsersError::Unauthorized)
@@ -120,7 +121,7 @@ pub async fn list_orgs(token: &str) -> Result<Vec<OrgRow>, UsersError> {
         .send()
         .await
         .map_err(transport)?;
-    check(response.status())?;
+    let response = crate::policy::check(response).await?;
     response.json().await.map_err(|_| UsersError::Failed)
 }
 
@@ -132,7 +133,7 @@ pub async fn create_org(token: &str, name: &str) -> Result<(), UsersError> {
         .send()
         .await
         .map_err(transport)?;
-    check(response.status())
+    crate::policy::check(response).await.map(|_| ())
 }
 
 pub async fn rename_org(token: &str, org_id: &str, name: &str) -> Result<(), UsersError> {
@@ -143,7 +144,7 @@ pub async fn rename_org(token: &str, org_id: &str, name: &str) -> Result<(), Use
         .send()
         .await
         .map_err(transport)?;
-    check(response.status())
+    crate::policy::check(response).await.map(|_| ())
 }
 
 pub async fn set_org_active(token: &str, org_id: &str, active: bool) -> Result<(), UsersError> {
@@ -156,7 +157,7 @@ pub async fn set_org_active(token: &str, org_id: &str, active: bool) -> Result<(
         .send()
         .await
         .map_err(transport)?;
-    check(response.status())
+    crate::policy::check(response).await.map(|_| ())
 }
 
 pub async fn list_admins(token: &str, org_id: &str) -> Result<Vec<AdminRow>, UsersError> {
@@ -167,7 +168,7 @@ pub async fn list_admins(token: &str, org_id: &str) -> Result<Vec<AdminRow>, Use
         .send()
         .await
         .map_err(transport)?;
-    check(response.status())?;
+    let response = crate::policy::check(response).await?;
     let rows = response.json().await.map_err(|_| UsersError::Failed)?;
     scoped_admin_rows(rows, org_id)
 }
@@ -191,7 +192,7 @@ pub async fn create_admin(
         .send()
         .await
         .map_err(transport)?;
-    check(response.status())?;
+    let response = crate::policy::check(response).await?;
     if response.status() != reqwest::StatusCode::CREATED {
         return Err(UsersError::Failed);
     }
@@ -209,7 +210,7 @@ pub async fn set_admin_active(token: &str, admin_id: &str, active: bool) -> Resu
         client()?.delete(format!("{API_BASE}/api/admin/users/{admin_id}"))
     };
     let response = request.bearer_auth(token).send().await.map_err(transport)?;
-    check(response.status())
+    crate::policy::check(response).await.map(|_| ())
 }
 
 #[cfg(test)]
