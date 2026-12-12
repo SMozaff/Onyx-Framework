@@ -2990,3 +2990,8 @@ Owner explicitly approved all EX-04 decisions in the conversation: “Approved a
 | EX04-D10 | Logout immediately invalidates local authority and attempts remote revocation. |
 
 Approval establishes policy, not technical acceptance or production authorization. No new offline restart authentication, privilege grant or remote authorization is introduced.
+
+
+## 2026-12-12 — EX-04 implementation reconciliation for PR #575
+
+The approved EX04-D01–D10 policy is implemented without granting expired or revoked credentials remote authority. Desktop runtime retirement is unconditional with respect to presentation busy state and is serialized against login/logout. Established relay sockets are closed proactively by the session cancellation watcher, including while idle. Session generation and live-state mirrors are checked at the Slint event-loop publication boundary. Native file upload/download dialogs retain their originating composition generation through dialog completion, authorization, filesystem finalization, and result publication. Behavioral evidence is recorded in the EX-04 execution register; hosted CI remains the final merge gate.

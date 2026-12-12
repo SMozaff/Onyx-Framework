@@ -135,3 +135,15 @@ Adds serialized composition login/logout/runtime retirement and shares explicit 
 ### EX-04 session-generation and stale-operation boundary
 
 The Desktop session authority now exposes an opaque generation captured from the live authenticated session and an authoritative validity check. Confirmed refresh rejection advances the generation and removes the live session; temporary refresh unavailability and uncertain rotation retain the approved local-session semantics. Desktop command, query, upload and download operations capture the generation before asynchronous work and revalidate it before authorization, filesystem finalization and result publication. Notification and synchronization monitors discard snapshots after a session transition. Regression tests cover confirmed rejection and same-user session replacement invalidating prior generations. Formatting is verified locally; full workspace and hosted CI evidence remain tied to the final pushed revision.
+
+
+## EX-04 final corrective-pass evidence (PR #575)
+
+- **Idle relay termination:** `TungsteniteRelaySocket` starts a cancellation watcher after the WebSocket handshake. `cancellation_tests::cancellation_closes_an_established_idle_relay_socket` observes server-side closure without polling the client socket API.
+- **Invalidated-runtime retirement:** the synchronization monitor no longer gates retirement on `ui.get_busy()`. `SlintComposition` serializes runtime retirement, and the queued reset checks the unauthenticated publication witness inside the event-loop closure.
+- **Publication boundary:** `SessionAuthority` mirrors publication generation and live state with acquire/release atomics. `invoke_session_publication` validates the captured witness inside the Slint event-loop closure. Notification and synchronization snapshots use this boundary. Desktop command/query/upload/download adapters retain asynchronous generation checks.
+- **Native file dialogs:** upload and download capture the originating composition and generation before opening the native dialog. They revalidate before remote authorization and filesystem finalization, then use the same witness for result publication. They do not reacquire a same-user replacement after the dialog.
+- **Session authority evidence:** the desktop-session suite passes 38 tests, including rejected-refresh invalidation, logout cancellation, concurrent reads, and same-user session replacement invalidation. The relay adapter suite passes 3 cancellation tests and 5 active contract tests; 2 deployed-Worker checks remain explicitly pending-manual.
+- **Local verification:** `cargo fmt --all`, `cargo check -p desktop-slint`, `cargo test -p desktop-session -p relay-websocket-adapter`, and the relay contract tests pass locally after installing the CI-matched native dependencies. Full workspace CI and hosted native evidence remain required on the pushed revision.
+
+The final acceptance gate remains the exact pushed revision with green hosted CI. Historical EX-04 entries above remain historical evidence and are not rewritten.

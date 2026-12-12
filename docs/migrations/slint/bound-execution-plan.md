@@ -670,3 +670,8 @@ Before Wave 0 starts, provide:
 
 **Tauri/React stay in place:** Principle restated at every gate (e.g., brief B-14 rule). Gate 16 is the only gate that approves removal. ✅
 
+
+
+## EX-04 lifecycle boundary reconciliation — 2026-12-12
+
+The Desktop composition now treats session generation as an ownership boundary for runtime retirement, relay cancellation, asynchronous work, native file dialogs, filesystem finalization, and Slint publication. Retirement is serialized with authentication transitions and does not depend on the `busy` presentation property. An established relay cancellation watcher closes idle sockets. Detailed behavioral evidence and local command results are recorded in the [execution register](execution-register.md#ex-04-final-corrective-pass-evidence).

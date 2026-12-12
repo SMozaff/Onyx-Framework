@@ -21,7 +21,11 @@ use sync_transport::{
     cloud_relay::{RelaySocket, RelaySocketFactory},
     PeerInfo, TransportError,
 };
-use tokio::{net::TcpStream, sync::RwLock};
+use tokio::{
+    net::TcpStream,
+    sync::{Mutex, RwLock},
+    task::JoinHandle,
+};
 use tokio_tungstenite::{
     connect_async,
     tungstenite::{client::IntoClientRequest, Message},
@@ -229,9 +233,17 @@ impl TungsteniteRelaySocketFactory {
                 other => TransportError::Platform(format!("relay handshake failed: {other}")),
             })?;
 
+        let stream = Arc::new(Mutex::new(Some(stream)));
+        let watcher_stream = Arc::clone(&stream);
+        let watcher = tokio::spawn(async move {
+            cancellation.cancelled().await;
+            if let Some(mut stream) = watcher_stream.lock().await.take() {
+                let _ = stream.close(None).await;
+            }
+        });
         Ok(Box::new(TungsteniteRelaySocket {
-            stream: Some(stream),
-            cancellation,
+            stream,
+            watcher: Some(watcher),
         }))
     }
 }
@@ -270,39 +282,36 @@ impl RelaySocketFactory for TungsteniteRelaySocketFactory {
 }
 
 struct TungsteniteRelaySocket {
-    stream: Option<WebSocketStream<MaybeTlsStream<TcpStream>>>,
-    cancellation: CancellationToken,
+    /// Shared with the cancellation watcher. This is what makes cancellation
+    /// proactive: an idle socket is closed without waiting for a caller to poll
+    /// `send_binary`, `recv_binary`, or `close`.
+    stream: Arc<Mutex<Option<WebSocketStream<MaybeTlsStream<TcpStream>>>>>,
+    watcher: Option<JoinHandle<()>>,
 }
 
 #[async_trait]
 impl RelaySocket for TungsteniteRelaySocket {
     async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), TransportError> {
-        let stream = self.stream.as_mut().ok_or(TransportError::ConnectionLost)?;
-        let result = tokio::select! {
-            biased;
-            _ = self.cancellation.cancelled() => Err(TransportError::ConnectionLost),
-            result = stream.send(Message::Binary(bytes.into())) => {
-                result.map_err(|_| TransportError::ConnectionLost)
-            }
-        };
+        let mut guard = self.stream.lock().await;
+        let stream = guard.as_mut().ok_or(TransportError::ConnectionLost)?;
+        let result = stream
+            .send(Message::Binary(bytes.into()))
+            .await
+            .map_err(|_| TransportError::ConnectionLost);
         if result.is_err() {
-            self.stream = None;
+            guard.take();
         }
         result
     }
 
     async fn recv_binary(&mut self) -> Result<Vec<u8>, TransportError> {
+        let mut guard = self.stream.lock().await;
+        let stream = guard.as_mut().ok_or(TransportError::ConnectionLost)?;
         loop {
-            let stream = self.stream.as_mut().ok_or(TransportError::ConnectionLost)?;
-            let frame = tokio::select! {
-                biased;
-                _ = self.cancellation.cancelled() => None,
-                frame = stream.next() => frame,
-            };
-            match frame {
+            match stream.next().await {
                 Some(Ok(Message::Binary(bytes))) => return Ok(bytes.to_vec()),
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => {
-                    self.stream = None;
+                    guard.take();
                     return Err(TransportError::ConnectionLost);
                 }
                 Some(Ok(_)) => continue,
@@ -311,13 +320,24 @@ impl RelaySocket for TungsteniteRelaySocket {
     }
 
     async fn close(&mut self) -> Result<(), TransportError> {
-        let Some(mut stream) = self.stream.take() else {
+        if let Some(watcher) = self.watcher.take() {
+            watcher.abort();
+        }
+        let mut guard = self.stream.lock().await;
+        let Some(mut stream) = guard.take() else {
             return Ok(());
         };
-        tokio::select! {
-            biased;
-            _ = self.cancellation.cancelled() => Ok(()),
-            result = stream.close(None) => result.map_err(|_| TransportError::ConnectionLost),
+        stream
+            .close(None)
+            .await
+            .map_err(|_| TransportError::ConnectionLost)
+    }
+}
+
+impl Drop for TungsteniteRelaySocket {
+    fn drop(&mut self) {
+        if let Some(watcher) = self.watcher.take() {
+            watcher.abort();
         }
     }
 }
@@ -326,9 +346,10 @@ impl RelaySocket for TungsteniteRelaySocket {
 mod cancellation_tests {
     use super::*;
     use axum::{
-        extract::State,
+        extract::{ws::WebSocketUpgrade, State},
         http::{HeaderMap, StatusCode},
-        routing::post,
+        response::IntoResponse,
+        routing::{get, post},
         Json, Router,
     };
     use platform_kernel::{OrganizationId, Timestamp};
@@ -361,6 +382,8 @@ mod cancellation_tests {
         calls: AtomicUsize,
         entered: Notify,
         release: Notify,
+        ws_connected: Notify,
+        ws_closed: Notify,
         authorization: std::sync::Mutex<Option<String>>,
         body: std::sync::Mutex<Option<String>>,
     }
@@ -382,6 +405,34 @@ mod cancellation_tests {
             StatusCode::OK,
             Json(json!({ "ticket": "single-use-test-ticket" })),
         )
+    }
+
+    async fn immediate_ticket_handler(
+        State(state): State<Arc<MockApi>>,
+        headers: HeaderMap,
+        Json(payload): Json<Value>,
+    ) -> (StatusCode, Json<Value>) {
+        state.calls.fetch_add(1, Ordering::SeqCst);
+        *state.authorization.lock().unwrap() = headers
+            .get(axum::http::header::AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
+        *state.body.lock().unwrap() = Some(payload.to_string());
+        (
+            StatusCode::OK,
+            Json(json!({ "ticket": "single-use-test-ticket" })),
+        )
+    }
+
+    async fn idle_relay_handler(
+        State(state): State<Arc<MockApi>>,
+        ws: WebSocketUpgrade,
+    ) -> impl IntoResponse {
+        state.ws_connected.notify_one();
+        ws.on_upgrade(move |mut socket| async move {
+            while socket.recv().await.is_some() {}
+            state.ws_closed.notify_one();
+        })
     }
 
     #[tokio::test]
@@ -447,5 +498,50 @@ mod cancellation_tests {
         let body = api.body.lock().unwrap().clone().unwrap();
         assert!(!body.contains("ACCESS_SECRET_DO_NOT_LEAK"));
         api.release.notify_one();
+    }
+
+    #[tokio::test]
+    async fn cancellation_closes_an_established_idle_relay_socket() {
+        let api = Arc::new(MockApi::default());
+        let app = Router::new()
+            .route("/api/relay-ticket", post(immediate_ticket_handler))
+            .route("/api/relay/:target", get(idle_relay_handler))
+            .with_state(Arc::clone(&api));
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let cancellation = Arc::new(RwLock::new(CancellationToken::new()));
+        let factory = TungsteniteRelaySocketFactory::with_cancellation(
+            platform_kernel::ReplicaId::new_random(),
+            Arc::clone(&cancellation),
+        );
+        let peer = test_peer();
+        let mut socket = factory
+            .connect(
+                &format!(
+                    "ws://{address}/api/relay/{}",
+                    uuid::Uuid::from_bytes(peer.id.0)
+                ),
+                &peer,
+                "ACCESS_SECRET_DO_NOT_LEAK",
+                Duration::from_secs(2),
+            )
+            .await
+            .unwrap();
+        api.ws_connected.notified().await;
+
+        // Do not poll `socket` here. The server observes the close frame only
+        // if the cancellation watcher tears down the idle client socket.
+        cancellation.read().await.cancel();
+        tokio::time::timeout(Duration::from_secs(2), api.ws_closed.notified())
+            .await
+            .expect("idle relay websocket was not closed after cancellation");
+        assert!(matches!(
+            socket.send_binary(vec![1, 2, 3]).await,
+            Err(TransportError::ConnectionLost)
+        ));
     }
 }
