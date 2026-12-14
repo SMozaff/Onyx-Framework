@@ -47,18 +47,6 @@ fn client() -> Result<reqwest::Client, UsersError> {
         .map_err(|_| UsersError::Failed)
 }
 
-fn check(status: reqwest::StatusCode) -> Result<(), UsersError> {
-    if status == reqwest::StatusCode::UNAUTHORIZED {
-        Err(UsersError::Unauthorized)
-    } else if status == reqwest::StatusCode::FORBIDDEN {
-        Err(UsersError::Forbidden)
-    } else if status.is_success() {
-        Ok(())
-    } else {
-        Err(UsersError::Failed)
-    }
-}
-
 pub async fn get_mobile_access(token: &str) -> Result<MobileAccess, UsersError> {
     let response = client()?
         .get(format!("{API_BASE}/api/admin/mobile-access"))
@@ -66,7 +54,7 @@ pub async fn get_mobile_access(token: &str) -> Result<MobileAccess, UsersError> 
         .send()
         .await
         .map_err(|_| UsersError::Failed)?;
-    check(response.status())?;
+    let response = crate::policy::check(response).await?;
     let mut policy: MobileAccess = response.json().await.map_err(|_| UsersError::Failed)?;
     policy.validate()?;
     Ok(policy)
@@ -87,7 +75,7 @@ pub async fn put_mobile_access(
         .send()
         .await
         .map_err(|_| UsersError::Failed)?;
-    check(response.status())?;
+    let response = crate::policy::check(response).await?;
     let mut policy: MobileAccess = response.json().await.map_err(|_| UsersError::Failed)?;
     policy.validate()?;
     Ok(policy)

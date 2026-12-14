@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { buildXlsx, readFirstSheet } from "../src/xlsx";
 import { tehranGregorianYear } from "../src/staff-rules";
-import { fixturePassword, openMigratedDb, seedOrganization, seedUser, type SqliteD1 } from "./helpers/d1-sqlite";
+import { fixtureHash, fixturePassword, openMigratedDb, seedOrganization, seedUser, type SqliteD1 } from "./helpers/d1-sqlite";
 
 type WorkerEnv = Parameters<typeof worker.fetch>[1];
 
@@ -91,6 +91,30 @@ async function world(): Promise<World> {
   };
 }
 
+async function allfatherWorld() {
+  const db = openMigratedDb();
+  await seedOrganization(db, ORG);
+  await seedOrganization(db, OTHER_ORG);
+  await seedOrganization(db, "inactive-org", false);
+  const password = fixturePassword();
+  await db.prepare("UPDATE users SET password_hash=?,is_active=1,is_admin=1,class='ALL_FATHER',role='ALL_FATHER',must_change_password=0 WHERE id='__allfather__'")
+    .bind(await fixtureHash(password)).run();
+  const organizationAdminPassword = fixturePassword();
+  await seedUser(db, {
+    id: "org-admin-denied", username: "org-admin-denied", organizationId: OTHER_ORG,
+    role: "ORGANIZATION_ADMIN", password: organizationAdminPassword,
+  });
+  const env = envFor(db);
+  const login = await signIn(env, "allfather", password);
+  const organizationAdminLogin = await signIn(env, "org-admin-denied", organizationAdminPassword);
+  expect(login.status).toBe(200);
+  expect(organizationAdminLogin.status).toBe(200);
+  return {
+    db, env, token: login.body.access_token as string,
+    organizationAdminToken: organizationAdminLogin.body.access_token as string,
+  };
+}
+
 /** Generated staff row. National IDs are synthetic 10-digit strings. */
 function person(index: number, overrides: Record<string, string | { text: string; numeric: true }> = {}) {
   return {
@@ -128,6 +152,66 @@ async function readReport(response: Response): Promise<{ headers: string[]; rows
 function yearPrefix(): string {
   return `st${String(tehranGregorianYear() - 2000).padStart(2, "0")}`;
 }
+
+describe("R-17 organization administrator wire contract", () => {
+  it("lists only the requested organization with nullable email and numeric timestamps", { timeout: TIMEOUT }, async () => {
+    const w = await allfatherWorld();
+    const password = fixturePassword();
+    await seedUser(w.db, { id: "org-admin-a", username: "alpha-admin", organizationId: ORG, role: "ORGANIZATION_ADMIN", password, email: null });
+    await seedUser(w.db, { id: "org-admin-b", username: "beta-admin", organizationId: OTHER_ORG, role: "ORGANIZATION_ADMIN", password, email: "beta@example.test" });
+
+    const response = await send(w.env, "GET", `/api/allfather/admins?organization_id=${ORG}`, { token: w.token });
+    expect(response.status).toBe(200);
+    const rows = await response.json() as Array<Record<string, unknown>>;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      id: "org-admin-a", username: "alpha-admin", email: null,
+      organization_id: ORG, is_active: true,
+    });
+    expect(typeof rows[0].created_at).toBe("number");
+    expect(typeof rows[0].updated_at).toBe("number");
+
+    expect((await send(w.env, "GET", "/api/allfather/admins", { token: w.token })).status).toBe(400);
+    expect((await send(w.env, "GET", `/api/allfather/admins?organization_id=${ORG}&unexpected=1`, { token: w.token })).status).toBe(400);
+    expect((await send(w.env, "GET", "/api/allfather/admins?organization_id=missing-org", { token: w.token })).status).toBe(404);
+    expect((await send(w.env, "GET", `/api/allfather/admins?organization_id=${ORG}`, { token: w.organizationAdminToken })).status).toBe(403);
+  });
+
+  it("creates with HTTP 201 and a separate creation DTO without list timestamps", { timeout: TIMEOUT }, async () => {
+    const w = await allfatherWorld();
+    const body = {
+      organization_id: ORG, username: "new-org-admin", email: "new-admin@example.test",
+      password: fixturePassword(),
+    };
+    const response = await send(w.env, "POST", "/api/allfather/admins", { token: w.token, body });
+    expect(response.status).toBe(201);
+    const created = await response.json() as Record<string, unknown>;
+    expect(created).toMatchObject({
+      username: body.username, email: body.email, organization_id: ORG,
+      is_admin: true, is_active: true, role: "ORGANIZATION_ADMIN",
+    });
+    expect(typeof created.id).toBe("string");
+    expect(created).not.toHaveProperty("created_at");
+    expect(created).not.toHaveProperty("updated_at");
+    expect(JSON.stringify(created)).not.toContain(body.password);
+
+    const duplicate = await send(w.env, "POST", "/api/allfather/admins", { token: w.token, body });
+    expect(duplicate.status).toBe(409);
+    expect(await duplicate.json()).toMatchObject({ error: "USER_EXISTS" });
+  });
+
+  it("rejects malformed, unauthorized, and inactive-tenant creation requests", { timeout: TIMEOUT }, async () => {
+    const w = await allfatherWorld();
+    const body = {
+      organization_id: ORG, username: "new-org-admin", email: "new-admin@example.test",
+      password: fixturePassword(),
+    };
+    expect((await send(w.env, "POST", "/api/allfather/admins", { token: w.token, body: { ...body, role: "ALL_FATHER" } })).status).toBe(400);
+    expect((await send(w.env, "POST", "/api/allfather/admins", { token: w.token, body: { ...body, organization_id: "inactive-org" } })).status).toBe(400);
+    expect((await send(w.env, "POST", "/api/allfather/admins", { body })).status).toBe(401);
+    expect((await send(w.env, "POST", "/api/allfather/admins", { token: w.organizationAdminToken, body })).status).toBe(403);
+  });
+});
 
 describe("backend accounts: import creates accounts (rule 1)", () => {
   it("[O-6] batch import creates one account per staff row", { timeout: TIMEOUT }, async () => {

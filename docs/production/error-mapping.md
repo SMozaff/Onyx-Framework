@@ -1,6 +1,6 @@
 # Typed error mapping (C-03)
 
-**Status:** Recorded 2026-10-31. Owner approved the mapping on 2026-10-29. Source at main `98a2258`.
+**Status:** Source-reconciled for EX-05 candidate; not a frozen contract. Owner approved the Rust/Worker category direction on 2026-10-29. Worker source pin: [`d79d5870`](https://github.com/SMozaff/Onyx-Framework/commit/d79d587033cc1ad84c4ff1cb369cff5980129bf7). Admin consumer changes are on PR #577 and require the exact final CI revision before acceptance.
 
 ## Sources
 
@@ -29,9 +29,10 @@
 
 ## Worker mapping (observed in source)
 
-- 88 distinct error codes. 76 carry a category.
-- Categories: `AUTHORITY` (most access and ownership codes), `DOMAIN`, `VALIDATION` (`INVALID_LOGIN_REQUEST`), `CONCURRENCY` (`USER_CHANGED`, `ORGANIZATION_CHANGED`), `INFRASTRUCTURE` (storage and relay unavailable).
-- Retryability: `NON_RETRYABLE` for most codes; `TRANSIENT` for `INFRASTRUCTURE` codes; `RETRYABLE` for `CONCURRENCY` and `OUTBOX_STORE_UNAVAILABLE`.
+- The Worker uses route-specific envelopes. Common fields are `error`, `category`, and `retryability`; command/query envelopes and selected success/error bodies are nested or otherwise route-specific. Callers must validate the route's actual schema.
+- Categories observed in the Worker include `AUTHORITY`, `DOMAIN`, `VALIDATION`, `CONCURRENCY`, `INFRASTRUCTURE`, and `FEATURE_UNAVAILABLE`.
+- Retryability values include `NON_RETRYABLE`, `RETRYABLE`, and `TRANSIENT`. These are descriptive contract metadata, not permission for an adapter to replay an arbitrary mutation. In particular, single-use refresh tokens and uncertain staff/org-admin creation outcomes are not replayed.
+- The dispatch fallback is HTTP `501` with stable code `ROUTE_NOT_MIGRATED`, category `FEATURE_UNAVAILABLE`, and non-retryable metadata. It is an unavailable feature, never a successful response.
 
 ### Backend accounts codes (2026-11-01)
 
@@ -60,3 +61,11 @@ Import row results are not HTTP errors. They appear in the creation report's `ac
 ## Reason
 
 The Rust mapping is the design source, but the Worker is what clients see today. Matching the Worker to Rust would change production responses. Extending Rust to the Worker's values avoids that.
+
+## EX-05 Admin Slint interpretation (candidate, 2026-12-12)
+
+`crates/bins/admin-slint/src/policy.rs` is the shared HTTP response classifier for Admin operations that return ordinary Worker responses. It recognizes both a flat `{error:"CODE"}` body and the command form `{error:{code:"CODE"}}`. HTTP `401` and `403` take precedence over body content. Only known stable concurrency identifiers on a client-error response map to the typed concurrency variants; infrastructure responses, unknown identifiers, malformed JSON, and wrong field types stay generic. `501 ROUTE_NOT_MIGRATED` maps to the localized feature-unavailable state. Raw bodies and server messages are not surfaced.
+
+The shared classifier is consumed by policy/command, users, organizations, profiles/import/export, legal holds, and mobile-access settings. Staff creation remains special: a received invalid success response or uncertain server/transport outcome is not represented as a confirmed rollback and does not trigger automatic replay. On the explicit `501 ROUTE_NOT_MIGRATED` fallback it reports the feature as unavailable.
+
+Admin's `UsersError::Conflict` retains the four stable identifiers `LIFECYCLE_EPOCH_REQUIRED`, `AUTHORITY_EPOCH_REQUIRED`, `EPOCH_MISMATCH`, and `VERSION_CONFLICT`. They select localized presentation keys; machine identifiers are never translated. The English and Persian catalogs carry the same keys, and EX-05 now gives the Persian concurrency messages Persian translations. Desktop still uses a separate local/transport error boundary and has no completed shared Desktop error catalog; that integration remains deferred and must not be reported as completed by EX-05.

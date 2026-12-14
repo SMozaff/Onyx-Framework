@@ -235,8 +235,9 @@ impl TungsteniteRelaySocketFactory {
 
         let stream = Arc::new(Mutex::new(Some(stream)));
         let watcher_stream = Arc::clone(&stream);
+        let watcher_cancellation = cancellation.clone();
         let watcher = tokio::spawn(async move {
-            cancellation.cancelled().await;
+            watcher_cancellation.cancelled().await;
             if let Some(mut stream) = watcher_stream.lock().await.take() {
                 let _ = stream.close(None).await;
             }
@@ -244,6 +245,7 @@ impl TungsteniteRelaySocketFactory {
         Ok(Box::new(TungsteniteRelaySocket {
             stream,
             watcher: Some(watcher),
+            cancellation,
         }))
     }
 }
@@ -287,6 +289,7 @@ struct TungsteniteRelaySocket {
     /// `send_binary`, `recv_binary`, or `close`.
     stream: Arc<Mutex<Option<WebSocketStream<MaybeTlsStream<TcpStream>>>>>,
     watcher: Option<JoinHandle<()>>,
+    cancellation: CancellationToken,
 }
 
 #[async_trait]
@@ -294,10 +297,13 @@ impl RelaySocket for TungsteniteRelaySocket {
     async fn send_binary(&mut self, bytes: Vec<u8>) -> Result<(), TransportError> {
         let mut guard = self.stream.lock().await;
         let stream = guard.as_mut().ok_or(TransportError::ConnectionLost)?;
-        let result = stream
-            .send(Message::Binary(bytes.into()))
-            .await
-            .map_err(|_| TransportError::ConnectionLost);
+        let result = tokio::select! {
+            biased;
+            _ = self.cancellation.cancelled() => Err(TransportError::ConnectionLost),
+            result = stream.send(Message::Binary(bytes.into())) => {
+                result.map_err(|_| TransportError::ConnectionLost)
+            }
+        };
         if result.is_err() {
             guard.take();
         }
@@ -308,7 +314,15 @@ impl RelaySocket for TungsteniteRelaySocket {
         let mut guard = self.stream.lock().await;
         let stream = guard.as_mut().ok_or(TransportError::ConnectionLost)?;
         loop {
-            match stream.next().await {
+            let next = tokio::select! {
+                biased;
+                _ = self.cancellation.cancelled() => {
+                    guard.take();
+                    return Err(TransportError::ConnectionLost);
+                }
+                next = stream.next() => next,
+            };
+            match next {
                 Some(Ok(Message::Binary(bytes))) => return Ok(bytes.to_vec()),
                 Some(Ok(Message::Close(_))) | Some(Err(_)) | None => {
                     guard.take();
@@ -543,5 +557,60 @@ mod cancellation_tests {
             socket.send_binary(vec![1, 2, 3]).await,
             Err(TransportError::ConnectionLost)
         ));
+    }
+
+    #[tokio::test]
+    async fn cancellation_interrupts_a_relay_receive_waiting_for_data() {
+        let api = Arc::new(MockApi::default());
+        let app = Router::new()
+            .route("/api/relay-ticket", post(immediate_ticket_handler))
+            .route("/api/relay/:target", get(idle_relay_handler))
+            .with_state(Arc::clone(&api));
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let cancellation = Arc::new(RwLock::new(CancellationToken::new()));
+        let factory = TungsteniteRelaySocketFactory::with_cancellation(
+            platform_kernel::ReplicaId::new_random(),
+            Arc::clone(&cancellation),
+        );
+        let peer = test_peer();
+        let socket = factory
+            .connect(
+                &format!(
+                    "ws://{address}/api/relay/{}",
+                    uuid::Uuid::from_bytes(peer.id.0)
+                ),
+                &peer,
+                "ACCESS_SECRET_DO_NOT_LEAK",
+                Duration::from_secs(2),
+            )
+            .await
+            .unwrap();
+        api.ws_connected.notified().await;
+
+        let mut receive = tokio::spawn(async move {
+            let mut socket = socket;
+            socket.recv_binary().await
+        });
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), &mut receive)
+                .await
+                .is_err(),
+            "receive should remain blocked until data or cancellation"
+        );
+
+        cancellation.read().await.cancel();
+        let result = tokio::time::timeout(Duration::from_secs(2), receive)
+            .await
+            .expect("cancellation must interrupt the blocked receive")
+            .unwrap();
+        assert!(matches!(result, Err(TransportError::ConnectionLost)));
+        tokio::time::timeout(Duration::from_secs(2), api.ws_closed.notified())
+            .await
+            .expect("the cancelled receive must release the socket");
     }
 }

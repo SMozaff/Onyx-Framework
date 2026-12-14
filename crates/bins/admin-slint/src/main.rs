@@ -320,6 +320,7 @@ fn error_message(lang: Lang, error: UsersError) -> &'static str {
     match error {
         UsersError::Unauthorized => text(lang, "auth.adminSessionEnded"),
         UsersError::Forbidden => text(lang, "auth.adminAccessRequired"),
+        UsersError::FeatureUnavailable => text(lang, "settings.featureUnavailable"),
         UsersError::Failed => text(lang, "status.failed"),
         UsersError::Conflict(code) => concurrency_text(lang, code),
     }

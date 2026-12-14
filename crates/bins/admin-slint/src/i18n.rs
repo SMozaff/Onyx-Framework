@@ -64,4 +64,24 @@ mod tests {
             assert!(lookup(FA, key).is_some(), "{key} missing in fa");
         }
     }
+
+    #[test]
+    fn admin_error_messages_are_localized_in_persian() {
+        for key in [
+            "settings.concurrencyAuthorityEpochRequired",
+            "settings.concurrencyEpochMismatch",
+            "settings.concurrencyLifecycleEpochRequired",
+            "settings.concurrencyVersionConflict",
+            "settings.featureUnavailable",
+        ] {
+            let translated = text(Lang::Fa, key);
+            assert!(!translated.is_empty(), "{key} is empty");
+            assert!(
+                translated
+                    .chars()
+                    .any(|character| ('\u{0600}'..='\u{06ff}').contains(&character)),
+                "{key} is missing Persian script: {translated}"
+            );
+        }
+    }
 }

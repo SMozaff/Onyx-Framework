@@ -89,18 +89,6 @@ fn client() -> Result<reqwest::Client, UsersError> {
         .map_err(|_| UsersError::Failed)
 }
 
-fn check(status: reqwest::StatusCode) -> Result<(), UsersError> {
-    if status == reqwest::StatusCode::UNAUTHORIZED {
-        Err(UsersError::Unauthorized)
-    } else if status == reqwest::StatusCode::FORBIDDEN {
-        Err(UsersError::Forbidden)
-    } else if status.is_success() {
-        Ok(())
-    } else {
-        Err(UsersError::Failed)
-    }
-}
-
 pub async fn list_profiles(token: &str) -> Result<Vec<ProfileRow>, UsersError> {
     let response = client()?
         .get(format!("{API_BASE}/api/profiles"))
@@ -108,7 +96,7 @@ pub async fn list_profiles(token: &str) -> Result<Vec<ProfileRow>, UsersError> {
         .send()
         .await
         .map_err(|_| UsersError::Failed)?;
-    check(response.status())?;
+    let response = crate::policy::check(response).await?;
     response.json().await.map_err(|_| UsersError::Failed)
 }
 
@@ -120,7 +108,7 @@ pub async fn save_profile(token: &str, form: &ProfileForm) -> Result<(), UsersEr
         .send()
         .await
         .map_err(|_| UsersError::Failed)?;
-    check(response.status())
+    crate::policy::check(response).await.map(|_| ())
 }
 
 /// Creation report returned by the Worker for one import batch. It is an .xlsx
@@ -147,7 +135,7 @@ pub async fn import_bytes(
         .send()
         .await
         .map_err(|_| UsersError::Failed)?;
-    check(response.status())?;
+    let response = crate::policy::check(response).await?;
     let header = |name: &str| {
         response
             .headers()
@@ -182,7 +170,7 @@ pub async fn export_bytes(token: &str, format: &str) -> Result<Vec<u8>, UsersErr
         .send()
         .await
         .map_err(|_| UsersError::Failed)?;
-    check(response.status())?;
+    let response = crate::policy::check(response).await?;
     response
         .bytes()
         .await

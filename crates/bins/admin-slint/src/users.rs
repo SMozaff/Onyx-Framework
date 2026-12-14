@@ -30,6 +30,7 @@ pub enum ConcurrencyCode {
 pub enum UsersError {
     Unauthorized,
     Forbidden,
+    FeatureUnavailable,
     Failed,
     /// The Worker rejected a command because a concurrency value was missing or stale.
     Conflict(ConcurrencyCode),
@@ -117,7 +118,7 @@ pub async fn list_users(access_token: &str) -> Result<Vec<UserRow>, UsersError> 
         .send()
         .await
         .map_err(|_| UsersError::Failed)?;
-    map_status(response.status())?;
+    let response = crate::policy::check(response).await?;
     response
         .json::<Vec<UserRow>>()
         .await
@@ -149,6 +150,13 @@ pub async fn create_user(
     };
     let status = response.status();
     if status != reqwest::StatusCode::CREATED {
+        if status == reqwest::StatusCode::NOT_IMPLEMENTED {
+            let body = response.text().await.unwrap_or_default();
+            return match crate::policy::classify_error(status, &body) {
+                UsersError::FeatureUnavailable => Err(UsersError::FeatureUnavailable),
+                _ => Ok(StaffCreation::Uncertain),
+            };
+        }
         if status.is_server_error()
             || status.is_success()
             || status == reqwest::StatusCode::REQUEST_TIMEOUT
@@ -184,7 +192,7 @@ pub async fn set_class(
         .send()
         .await
         .map_err(|_| UsersError::Failed)?;
-    map_status(response.status())
+    crate::policy::check(response).await.map(|_| ())
 }
 
 pub async fn set_parent(
@@ -201,7 +209,7 @@ pub async fn set_parent(
         .send()
         .await
         .map_err(|_| UsersError::Failed)?;
-    map_status(response.status())
+    crate::policy::check(response).await.map(|_| ())
 }
 
 pub async fn set_active(access_token: &str, user_id: &str, active: bool) -> Result<(), UsersError> {
@@ -212,7 +220,7 @@ pub async fn set_active(access_token: &str, user_id: &str, active: bool) -> Resu
         .send()
         .await
         .map_err(|_| UsersError::Failed)?;
-    map_status(response.status())
+    crate::policy::check(response).await.map(|_| ())
 }
 
 #[cfg(test)]

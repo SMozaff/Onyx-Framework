@@ -16,6 +16,12 @@
 
 **Status:** Active implementation record; not release acceptance.
 
+## EX-05 candidate update (2026-12-12)
+
+The EX-05 corrective candidate is being prepared on `feat/ex05-error-contracts` and remains unaccepted. The current source changes add shared Admin Worker error classification for profile/import/export and mobile-access calls, localized Persian concurrency and feature-unavailable messages, Worker route-level R-17 coverage, and a separate EX-04 relay cancellation fix. The detailed requirement-to-evidence matrix and verification limits are in the [execution register](execution-register.md#ex-05-corrective-candidate--2026-12-12).
+
+The Worker suite passed locally (17 files; 270 tests passed, one existing TODO), including 45 route-completeness cases and three R-17 behavior cases. I18n synchronization validation passed. Rust formatting, compilation, Clippy, and Rust tests have not been run locally because Cargo and rustfmt are unavailable. The exact pushed head still requires hosted required-check verification; this candidate does not close C-01/C-02/C-03, authorize deployment, or freeze the contract.
+
 ## 1. Governance
 
 Gate 0b was closed by owner direction on 2026-12-07 with open technical exceptions. The owner separately authorized removal of Tauri on 2026-12-08, as recorded in the [decision log](decision-log.md) and [original master record](https://github.com/SMozaff/Onyx-Framework/blob/34a5be81bc32edb2c4d56c4f2c82cec175bfd39f/docs/migrations/slint/MASTER-MIGRATION-RECORD.md). This resolves the apparent conflict with the earlier preservation instruction. Contract Freeze v1 remains [DRAFT / NOT FROZEN](../../slint/CONTRACT_FREEZE_V1.md). No production deployment, D1 mutation, DNS change, data migration or stable release is authorized by those decisions.

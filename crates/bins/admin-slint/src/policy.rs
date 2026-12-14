@@ -139,9 +139,26 @@ pub(crate) async fn check(response: reqwest::Response) -> Result<reqwest::Respon
         return Err(UsersError::Forbidden);
     }
     let body = response.text().await.unwrap_or_default();
-    match error_code(&body).as_deref().and_then(concurrency_code) {
-        Some(code) => Err(UsersError::Conflict(code)),
-        None => Err(UsersError::Failed),
+    Err(classify_error(status, &body))
+}
+
+/// Stable status takes precedence over untrusted response codes. No message
+/// text is interpreted as authority or permission to replay a mutation.
+pub(crate) fn classify_error(status: reqwest::StatusCode, body: &str) -> UsersError {
+    if status == reqwest::StatusCode::UNAUTHORIZED {
+        return UsersError::Unauthorized;
+    }
+    if status == reqwest::StatusCode::FORBIDDEN {
+        return UsersError::Forbidden;
+    }
+    if status == reqwest::StatusCode::NOT_IMPLEMENTED
+        && error_code(body).as_deref() == Some("ROUTE_NOT_MIGRATED")
+    {
+        return UsersError::FeatureUnavailable;
+    }
+    match error_code(body).as_deref().and_then(concurrency_code) {
+        Some(code) if status.is_client_error() => UsersError::Conflict(code),
+        _ => UsersError::Failed,
     }
 }
 
@@ -407,6 +424,63 @@ pub fn evaluation_view(lang: Lang, response: &Value) -> Option<EvaluationView> {
         )
     };
     Some(EvaluationView { summary, detail })
+}
+
+#[cfg(test)]
+mod response_classification_tests {
+    use super::*;
+    use reqwest::StatusCode;
+
+    #[test]
+    fn authority_status_takes_precedence_over_body() {
+        let body = r#"{"error":{"code":"VERSION_CONFLICT"}}"#;
+        assert_eq!(
+            classify_error(StatusCode::UNAUTHORIZED, body),
+            UsersError::Unauthorized
+        );
+        assert_eq!(
+            classify_error(StatusCode::FORBIDDEN, body),
+            UsersError::Forbidden
+        );
+    }
+
+    #[test]
+    fn concurrency_is_not_inferred_from_infrastructure_errors() {
+        let body = r#"{"error":"EPOCH_MISMATCH"}"#;
+        assert_eq!(
+            classify_error(StatusCode::CONFLICT, body),
+            UsersError::Conflict(ConcurrencyCode::EpochMismatch)
+        );
+        assert_eq!(
+            classify_error(StatusCode::INTERNAL_SERVER_ERROR, body),
+            UsersError::Failed
+        );
+        assert_eq!(
+            classify_error(
+                StatusCode::NOT_IMPLEMENTED,
+                r#"{"error":"ROUTE_NOT_MIGRATED"}"#
+            ),
+            UsersError::FeatureUnavailable
+        );
+        assert_eq!(
+            classify_error(StatusCode::NOT_IMPLEMENTED, r#"{"error":"UNKNOWN"}"#),
+            UsersError::Failed
+        );
+    }
+
+    #[test]
+    fn malformed_and_unknown_error_shapes_remain_generic() {
+        for body in [
+            "not json",
+            r#"{"error":17}"#,
+            r#"{"message":"VERSION_CONFLICT"}"#,
+        ] {
+            assert_eq!(
+                classify_error(StatusCode::CONFLICT, body),
+                UsersError::Failed
+            );
+        }
+    }
 }
 
 #[cfg(test)]
