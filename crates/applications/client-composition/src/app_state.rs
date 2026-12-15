@@ -536,12 +536,7 @@ impl AppState {
         // this AppState's organization_id inside QueryRegistry.
         query_registry.register(
             "ListMissions",
-            ListAggregatesHandler::new(
-                pool.clone(),
-                config.organization_id,
-                "mission",
-                "missions",
-            ),
+            ListAggregatesHandler::new(pool.clone(), config.organization_id, "mission", "missions"),
         );
         query_registry.register(
             "ListTasks",
@@ -558,12 +553,7 @@ impl AppState {
         );
         query_registry.register(
             "ListMessages",
-            ListAggregatesHandler::new(
-                pool.clone(),
-                config.organization_id,
-                "message",
-                "messages",
-            ),
+            ListAggregatesHandler::new(pool.clone(), config.organization_id, "message", "messages"),
         );
 
         let event_bus = Arc::new(EventBus::new(config.event_bus_capacity));

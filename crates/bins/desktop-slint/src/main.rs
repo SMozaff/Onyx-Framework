@@ -18,10 +18,10 @@ use client_composition::preferences::{
 };
 use composition::{LoginFailure, PasswordFailure, SlintComposition};
 use i18n::{text, Lang};
-use slint::{ModelRc, VecModel};
 use platform_contracts::CommandEnvelope;
 use platform_kernel::ObjectId;
 use serde_json::Value;
+use slint::{ModelRc, VecModel};
 
 pub mod adapter;
 pub mod composition;
@@ -151,7 +151,6 @@ fn persist_preferences(store: &Option<PreferencesStore>, preferences: Preference
         let _ = store.save(preferences);
     }
 }
-
 
 fn current_composition(state: &SharedComposition) -> Option<Arc<SlintComposition>> {
     state
@@ -416,7 +415,9 @@ fn reset_session_ui(ui: &DesktopWindow) {
     ui.set_mission_list_text("Sign in to load missions.".into());
     ui.set_mission_items(ModelRc::new(VecModel::from(Vec::<MissionListItem>::new())));
     ui.set_task_items(ModelRc::new(VecModel::from(Vec::<TaskListItem>::new())));
-    ui.set_conversation_items(ModelRc::new(VecModel::from(Vec::<ConversationListItem>::new())));
+    ui.set_conversation_items(ModelRc::new(VecModel::from(
+        Vec::<ConversationListItem>::new(),
+    )));
     ui.set_file_asset_id_input("".into());
     ui.set_adapter_response("".into());
     ui.set_active_page("Overview".into());
@@ -1969,9 +1970,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     other => return Err(format!("unsupported collection kind {other}")),
                 };
                 let adapter = DesktopCommandQueryAdapter::new(composition);
-                adapter
-                    .execute_query(query, summary.organization_id)
-                    .await
+                adapter.execute_query(query, summary.organization_id).await
             }
             .await;
             let _ = slint::invoke_from_event_loop(move || {
@@ -2055,7 +2054,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         };
         if let Some(ui) = conversation_weak.upgrade() {
-            ui.set_messaging_conversation_id(raw_id.into());
+            ui.set_messaging_conversation_id(raw_id.clone().into());
             ui.set_selected_conversation_id(raw_id.into());
             ui.set_message_list_text("Loading messages…".into());
         }

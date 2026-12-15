@@ -13,11 +13,11 @@ pub fn data_dir() -> Result<PathBuf, String> {
     let base = if cfg!(target_os = "windows") {
         std::env::var_os("APPDATA").map(PathBuf::from)
     } else if cfg!(target_os = "macos") {
-        std::env::var_os("HOME").map(|home| home.join("Library/Application Support"))
+        std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support"))
     } else {
         std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|home| home.join(".local/share")))
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
     };
     base.map(|base| base.join("onyx-admin"))
         .ok_or_else(|| "no per-user data folder is available".to_string())

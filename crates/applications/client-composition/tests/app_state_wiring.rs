@@ -1375,13 +1375,15 @@ async fn app_state_lists_are_tenant_scoped_and_deterministically_ordered() {
     assert_eq!(tasks[0]["id"], serde_json::json!(task_own));
     assert_eq!(tasks[0]["title"], serde_json::json!("Own task"));
 
-    let conversations =
-        query_list(&state, "ListConversations", organization_id, "conversations").await;
+    let conversations = query_list(
+        &state,
+        "ListConversations",
+        organization_id,
+        "conversations",
+    )
+    .await;
     assert_eq!(conversations.len(), 1);
-    assert_eq!(
-        conversations[0]["id"],
-        serde_json::json!(conversation_own)
-    );
+    assert_eq!(conversations[0]["id"], serde_json::json!(conversation_own));
     assert_eq!(
         conversations[0]["conversation_type"],
         serde_json::json!("Channel")
@@ -1390,6 +1392,9 @@ async fn app_state_lists_are_tenant_scoped_and_deterministically_ordered() {
     let messages = query_list(&state, "ListMessages", organization_id, "messages").await;
     assert_eq!(messages.len(), 1);
     assert_eq!(messages[0]["id"], serde_json::json!(message_own));
-    assert_eq!(messages[0]["conversation_id"], serde_json::json!(conversation_own));
+    assert_eq!(
+        messages[0]["conversation_id"],
+        serde_json::json!(conversation_own)
+    );
     assert_eq!(messages[0]["body"], serde_json::json!("own message"));
 }
