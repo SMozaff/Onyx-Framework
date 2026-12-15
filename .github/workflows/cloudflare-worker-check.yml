@@ -34,7 +34,7 @@ jobs:
       - name: Validate Worker bundle
         run: npm run check
       - name: Validate C-09 API fixture schema and samples
-        run: node ../../scripts/verify/validate-api-fixtures.mjs
+        run: node ../../../scripts/verify/validate-api-fixtures.mjs
       - name: Run Worker authentication and migration tests
         run: npm test
       - name: Apply migrations to a disposable local D1

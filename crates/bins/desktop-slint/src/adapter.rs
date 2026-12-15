@@ -177,7 +177,7 @@ fn validate_list_query_target(
         "ListNotifications" => {
             if target_id != summary.user_id {
                 return Err(
-                    "ListNotifications is restricted to the active session user".to_string(),
+                    "ListNotifications is restricted to the active session user".to_string()
                 );
             }
             Ok(true)
