@@ -2054,8 +2054,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         };
         if let Some(ui) = conversation_weak.upgrade() {
-            ui.set_messaging_conversation_id(raw_id.clone().into());
-            ui.set_selected_conversation_id(raw_id.into());
+            ui.set_messaging_conversation_id(raw_id.clone());
+            ui.set_selected_conversation_id(raw_id);
             ui.set_message_list_text("Loading messages…".into());
         }
         let Some(composition) = current_composition(&conversation_state) else {
