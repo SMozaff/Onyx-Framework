@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "error-without-error-envelope",
+  "fixture_kind": "error",
+  "provenance": {
+    "origin": "worker-error",
+    "source_commit": "d79d587033cc1ad84c4ff1cb369cff5980129bf7",
+    "source_path": "deploy/cloudflare/edge-gateway/src/index.ts"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/admin/users"
+  },
+  "response": {
+    "status": 500,
+    "body": {
+      "detail": "not an ONYX error envelope"
+    }
+  }
+}

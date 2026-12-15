@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "missing-provenance",
+  "fixture_kind": "endpoint",
+  "request": {
+    "method": "GET",
+    "path": "/health"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "status": "ok"
+    }
+  }
+}

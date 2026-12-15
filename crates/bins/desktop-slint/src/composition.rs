@@ -537,6 +537,56 @@ mod lifecycle_tests {
     }
 
     #[tokio::test]
+    async fn isolated_two_client_compositions_keep_sqlite_replica_and_keyring_isolated() {
+        let dir_a = tempfile::tempdir().unwrap();
+        let dir_b = tempfile::tempdir().unwrap();
+        let storage_a = mock_storage();
+        let storage_b = mock_storage();
+        let stored_a = StoredSession {
+            server_address: OFFLINE_ORIGIN.to_string(),
+            refresh_token: "refresh-token-client-a".to_string(),
+            user_id: ObjectId::new_random(),
+            organization_id: OrganizationId::new_random(),
+            username: "client-a".to_string(),
+            is_admin: false,
+            must_change_password: false,
+        };
+        session::save(&storage_a, &stored_a)
+            .await
+            .expect("save client A session");
+
+        let client_a = SlintComposition::open_with(options(dir_a.path(), Arc::clone(&storage_a)))
+            .await
+            .expect("open client A");
+        let client_b = SlintComposition::open_with(options(dir_b.path(), Arc::clone(&storage_b)))
+            .await
+            .expect("open client B");
+
+        assert_ne!(
+            client_a.replica, client_b.replica,
+            "each client composition must have its own replica identity"
+        );
+        assert_ne!(
+            client_a.data_dir, client_b.data_dir,
+            "each client composition must use its own app data folder"
+        );
+        assert!(client_a.data_dir.join("onyx.sqlite").exists());
+        assert!(client_b.data_dir.join("onyx.sqlite").exists());
+        let stored_b = session::load(&storage_b)
+            .await
+            .expect("load client B keyring");
+        assert!(
+            stored_b.is_none(),
+            "client B must not see client A's persisted session record"
+        );
+        let retained_a = session::load(&storage_a)
+            .await
+            .expect("load client A keyring")
+            .expect("client A record retained across offline restore");
+        assert_eq!(retained_a.username, "client-a");
+    }
+
+    #[tokio::test]
     async fn logout_without_session_is_idempotent() {
         let dir = tempfile::tempdir().unwrap();
         let composition = SlintComposition::open_with(options(dir.path(), mock_storage()))
@@ -758,6 +808,17 @@ mod desktop_login_tests {
             .await
             .expect_err("notification queries must not target another user");
         assert!(other_user_notifications.contains("active session user"));
+
+        let missions = adapter
+            .execute_query("ListMissions", summary.organization_id)
+            .await
+            .expect("list the active session organization's missions");
+        assert!(missions["aggregate"]["missions"].is_array());
+        let wrong_organization = adapter
+            .execute_query("ListMissions", summary.user_id)
+            .await
+            .expect_err("collection queries must target the active organization");
+        assert!(wrong_organization.contains("active session organization"));
 
         let unknown = adapter
             .execute_query("NotARegisteredQuery", ObjectId::new_random())

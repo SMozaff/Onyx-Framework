@@ -892,6 +892,19 @@ The owner also authorized removing the Tauri Admin and Desktop applications. PR 
 The historical missing `common/` plan reference is now addressed by the checked-in [BOUND execution plan](bound-execution-plan.md). The plan is preserved and indexed; relocation does not freeze contracts or certify acceptance. See [current status](current-status.md).
 
 
+## Owner decisions for remaining execution-register stages — 2026-12-15
+
+**Authority:** Project owner, ONYX project conversation, 2026-12-15.
+
+- **EX-06 / C-09:** Approved a dedicated API fixture schema at `shared/fixtures/api-fixture.schema.json`, version `urn:onyx:api-fixture:1.0` (`schema_version` `"1.0"`), for endpoint/error JSON fixtures. Historical SQL seeds and `shared/diagnostics/diagnostic-event.schema.json` remain separate; original fixture provenance anchor remains `c97501d`.
+- **EX-07 / D-05 / Q-14:** Approved the proposed preference schema: per-app non-secret `preferences.json` in the app data directory outside auth/keyring, `schema_version: 1`, `language` `"en" | "fa"` default `"en"`, `theme` `"light" | "dark"` default `"light"`, loaded before first frame; missing/corrupt/unreadable/unknown values fall back to defaults without logout; applies to All-Father as well.
+- **EX-07 / C-06:** Approved preparing remaining Persian catalog changes for owner review; owner is the named Persian reviewer and approval evidence is the recorded catalog diff and owner confirmation.
+- **EX-08:** Approved minimal tenant-scoped read-only local collection queries `ListMissions`, `ListTasks`, `ListConversations`, and `ListMessages` over the existing local SQLite replica using existing aggregate fields and deterministic ordering, with list/select UX in Desktop Slint and no new backend route.
+- **EX-09:** Approved implementing and verifying the isolated local two-client harness now; live dedicated non-production Worker and per-OS physical keyring checks remain pending owner-provided environment/manual evidence.
+- **EX-10 / C-11:** Approved preview hardening only: keep clearly labelled unsigned preview artifacts, add rollback/upgrade/uninstall evidence scaffolding and docs, and leave installer/signing/stable channel/final release decisions explicitly pending owner-provided signing certificate and release approval.
+
+These decisions authorize bounded implementation and documentation. They do not authorize production deployment, D1 mutation, DNS changes, user-data migration, a stable release, or Contract Freeze v1 acceptance. Formal acceptance still requires current hosted CI evidence and applicable manual/platform evidence.
+
 ## EX-04 final corrective-pass record — 2026-12-12
 
 PR #575's corrective pass adds proactive idle relay cancellation, removes the synchronization monitor's busy-state dependency, and binds runtime retirement to authoritative session invalidation. A reusable event-loop publication boundary checks the originating generation inside the queued closure. Upload and download dialogs retain their originating composition and generation through authorization and filesystem finalization. Local evidence is recorded in the execution register: desktop-session 38 tests, relay cancellation 3 tests, relay contract 5 active tests, `cargo check -p desktop-slint`, and formatting all pass. Two deployed-Worker relay checks remain pending-manual, and hosted CI is the final merge gate.

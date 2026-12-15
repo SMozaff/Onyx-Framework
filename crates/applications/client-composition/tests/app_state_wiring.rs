@@ -1173,3 +1173,223 @@ async fn two_client_harness_keeps_local_messaging_state_isolated_across_reconnec
         serde_json::json!("client B local harness message")
     );
 }
+
+/// EX-08: approved tenant-scoped read-only local collections use only
+/// existing aggregate fields, filter by the owning AppState organization, and
+/// have deterministic ordering (newest `updated_at` first, then ascending
+/// aggregate id bytes for ties). The expected order is independent of the
+/// query implementation.
+#[tokio::test]
+async fn app_state_lists_are_tenant_scoped_and_deterministically_ordered() {
+    let pool = test_pool().await;
+    let organization_id = OrganizationId::new_random();
+    let other_organization_id = OrganizationId::new_random();
+
+    async fn seed(
+        pool: &sqlx::SqlitePool,
+        id: ObjectId,
+        aggregate_type: &str,
+        organization_id: OrganizationId,
+        updated_at: i64,
+        state: serde_json::Value,
+    ) {
+        sqlx::query(
+            "INSERT INTO aggregates \
+             (id, aggregate_type, version, lifecycle_epoch, authority_epoch, state, updated_at, organization_id) \
+             VALUES (?, ?, 0, 0, 0, ?, ?, ?)",
+        )
+        .bind(id.0.to_vec())
+        .bind(aggregate_type)
+        .bind(state.to_string())
+        .bind(updated_at)
+        .bind(organization_id.0.to_vec())
+        .execute(pool)
+        .await
+        .expect("sequential test seeding should succeed");
+    }
+
+    let mission_newest = ObjectId([9; 16]);
+    let mission_tie_low = ObjectId([1; 16]);
+    let mission_tie_high = ObjectId([2; 16]);
+    let mission_other_org = ObjectId([3; 16]);
+    seed(
+        &pool,
+        mission_newest,
+        "mission",
+        organization_id,
+        200,
+        serde_json::json!({"id": mission_newest, "name": "Newest", "status": "Ready"}),
+    )
+    .await;
+    seed(
+        &pool,
+        mission_tie_high,
+        "mission",
+        organization_id,
+        100,
+        serde_json::json!({"id": mission_tie_high, "name": "Tie high", "status": "Draft"}),
+    )
+    .await;
+    seed(
+        &pool,
+        mission_tie_low,
+        "mission",
+        organization_id,
+        100,
+        serde_json::json!({"id": mission_tie_low, "name": "Tie low", "status": "Draft"}),
+    )
+    .await;
+    seed(
+        &pool,
+        mission_other_org,
+        "mission",
+        other_organization_id,
+        300,
+        serde_json::json!({"id": mission_other_org, "name": "Other tenant", "status": "Ready"}),
+    )
+    .await;
+
+    let task_own = ObjectId([4; 16]);
+    let task_other_org = ObjectId([5; 16]);
+    seed(
+        &pool,
+        task_own,
+        "task",
+        organization_id,
+        100,
+        serde_json::json!({"id": task_own, "title": "Own task", "status": "Draft"}),
+    )
+    .await;
+    seed(
+        &pool,
+        task_other_org,
+        "task",
+        other_organization_id,
+        200,
+        serde_json::json!({"id": task_other_org, "title": "Other task", "status": "Draft"}),
+    )
+    .await;
+
+    let conversation_own = ObjectId([6; 16]);
+    let conversation_other_org = ObjectId([7; 16]);
+    seed(
+        &pool,
+        conversation_own,
+        "conversation",
+        organization_id,
+        100,
+        serde_json::json!({
+            "id": conversation_own,
+            "conversation_type": "Channel",
+            "status": "Active"
+        }),
+    )
+    .await;
+    seed(
+        &pool,
+        conversation_other_org,
+        "conversation",
+        other_organization_id,
+        200,
+        serde_json::json!({
+            "id": conversation_other_org,
+            "conversation_type": "Direct",
+            "status": "Active"
+        }),
+    )
+    .await;
+
+    let message_own = ObjectId([10; 16]);
+    let message_other_org = ObjectId([11; 16]);
+    seed(
+        &pool,
+        message_own,
+        "message",
+        organization_id,
+        100,
+        serde_json::json!({
+            "id": message_own,
+            "conversation_id": conversation_own,
+            "body": "own message",
+            "status": "Posted"
+        }),
+    )
+    .await;
+    seed(
+        &pool,
+        message_other_org,
+        "message",
+        other_organization_id,
+        200,
+        serde_json::json!({
+            "id": message_other_org,
+            "conversation_id": conversation_other_org,
+            "body": "other tenant message",
+            "status": "Posted"
+        }),
+    )
+    .await;
+
+    let mut config = test_config();
+    config.organization_id = organization_id;
+    let state = AppState::new(pool, config)
+        .await
+        .expect("AppState should initialize for the tenant list fixture");
+
+    async fn query_list(
+        state: &AppState,
+        query_type: &str,
+        organization_id: OrganizationId,
+        field: &str,
+    ) -> Vec<serde_json::Value> {
+        let response = state
+            .query_registry
+            .dispatch(client_composition::query_registry::QueryEnvelope {
+                query_type: query_type.to_string(),
+                target_id: organization_id,
+            })
+            .await
+            .unwrap_or_else(|error| panic!("{query_type} should dispatch: {error}"));
+        response["aggregate"][field]
+            .as_array()
+            .unwrap_or_else(|| panic!("{query_type} should return aggregate.{field}"))
+            .clone()
+    }
+
+    let missions = query_list(&state, "ListMissions", organization_id, "missions").await;
+    let mission_ids: Vec<serde_json::Value> = missions
+        .iter()
+        .map(|mission| mission["id"].clone())
+        .collect();
+    assert_eq!(
+        mission_ids,
+        vec![
+            serde_json::json!(mission_newest),
+            serde_json::json!(mission_tie_low),
+            serde_json::json!(mission_tie_high),
+        ]
+    );
+
+    let tasks = query_list(&state, "ListTasks", organization_id, "tasks").await;
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(tasks[0]["id"], serde_json::json!(task_own));
+    assert_eq!(tasks[0]["title"], serde_json::json!("Own task"));
+
+    let conversations =
+        query_list(&state, "ListConversations", organization_id, "conversations").await;
+    assert_eq!(conversations.len(), 1);
+    assert_eq!(
+        conversations[0]["id"],
+        serde_json::json!(conversation_own)
+    );
+    assert_eq!(
+        conversations[0]["conversation_type"],
+        serde_json::json!("Channel")
+    );
+
+    let messages = query_list(&state, "ListMessages", organization_id, "messages").await;
+    assert_eq!(messages.len(), 1);
+    assert_eq!(messages[0]["id"], serde_json::json!(message_own));
+    assert_eq!(messages[0]["conversation_id"], serde_json::json!(conversation_own));
+    assert_eq!(messages[0]["body"], serde_json::json!("own message"));
+}

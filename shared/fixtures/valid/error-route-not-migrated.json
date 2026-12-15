@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "error-route-not-migrated",
+  "fixture_kind": "error",
+  "provenance": {
+    "origin": "worker-error",
+    "source_commit": "d79d587033cc1ad84c4ff1cb369cff5980129bf7",
+    "source_path": "deploy/cloudflare/edge-gateway/src/index.ts"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/api/admin/users/{id}"
+  },
+  "response": {
+    "status": 501,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "error": "ROUTE_NOT_MIGRATED",
+      "route": "/api/admin/users/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+      "method": "GET",
+      "message": "This feature is not available on the Cloudflare Worker yet. The equivalent Axum route exists but has not been ported with equivalent authorization and persistence semantics.",
+      "category": "FEATURE_UNAVAILABLE",
+      "retryability": "NON_RETRYABLE",
+      "correlation_id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee1"
+    }
+  }
+}

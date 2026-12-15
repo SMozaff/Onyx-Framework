@@ -1,0 +1,20 @@
+{
+  "schema_version": "2.0",
+  "fixture_id": "unknown-schema-version",
+  "fixture_kind": "endpoint",
+  "provenance": {
+    "origin": "api-contract",
+    "source_commit": "d79d587033cc1ad84c4ff1cb369cff5980129bf7",
+    "source_path": "docs/production/api-contract.md"
+  },
+  "request": {
+    "method": "GET",
+    "path": "/health"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "status": "ok"
+    }
+  }
+}

@@ -1,12 +1,139 @@
 import { Button, ComboBox, HorizontalBox, LineEdit, TextEdit, VerticalBox } from "std-widgets.slint";
 
+
+export struct MissionListItem {
+    id: string,
+    title: string,
+    status: string,
+}
+
+export struct TaskListItem {
+    id: string,
+    title: string,
+    status: string,
+}
+
+export struct ConversationListItem {
+    id: string,
+    conversation-type: string,
+    status: string,
+}
+
+export global Theme {
+    in-out property <bool> dark: false;
+    out property <color> background: dark ? #0b1220 : #f3f7fb;
+    out property <color> surface: dark ? #17212d : #ffffff;
+    out property <color> text: dark ? #e6edf5 : #102b4d;
+    out property <color> text-dim: dark ? #9fb0c3 : #5d7088;
+    out property <color> muted: dark ? #8091a5 : #5d7088;
+    out property <color> border: dark ? #2f5f9e : #b9d4ee;
+    out property <color> highlight: dark ? #6fd8ff : #0f6da3;
+    out property <color> danger: dark ? #f97066 : #b42318;
+}
+
+export global Strings {
+    in-out property <string> s-app-name: "ONYX";
+    in-out property <string> s-approvals-notawaitingapproval: "This task is not awaiting approval.";
+    in-out property <string> s-approvals-title: "Approvals";
+    in-out property <string> s-auth-changepasswordbody: "Your account requires a new password before you can continue.";
+    in-out property <string> s-auth-changepasswordsubmit: "Change password";
+    in-out property <string> s-auth-changepasswordtitle: "Change your password";
+    in-out property <string> s-auth-changingpassword: "Changing password…";
+    in-out property <string> s-auth-currentpassword: "Current password";
+    in-out property <string> s-auth-logout: "Log out";
+    in-out property <string> s-auth-newpassword: "New password";
+    in-out property <string> s-auth-password: "Password";
+    in-out property <string> s-auth-signin: "Sign in";
+    in-out property <string> s-auth-signintoonyx: "Sign in to ONYX";
+    in-out property <string> s-auth-signout: "Sign out";
+    in-out property <string> s-auth-signingin: "Signing in…";
+    in-out property <string> s-auth-signingout: "Signing out…";
+    in-out property <string> s-auth-staffidentifier: "Staff ID, username or email";
+    in-out property <string> s-auth-useorgcredentialsnative: "Use your organization credentials. Your session remains in secure native storage on this device.";
+    in-out property <string> s-common-accept: "Accept";
+    in-out property <string> s-common-account: "Account";
+    in-out property <string> s-common-addmemberuserid: "Add member (user id)";
+    in-out property <string> s-common-approve: "Approve";
+    in-out property <string> s-common-close: "Close";
+    in-out property <string> s-common-connections: "Connections";
+    in-out property <string> s-common-createconversation: "Create conversation";
+    in-out property <string> s-common-creating: "Creating…";
+    in-out property <string> s-common-decline: "Decline";
+    in-out property <string> s-common-edit: "Edit";
+    in-out property <string> s-common-english: "English";
+    in-out property <string> s-common-farsi: "فارسی";
+    in-out property <string> s-common-loading: "Loading…";
+    in-out property <string> s-common-lookupbyconversationid: "Look up by conversation id (JSON array of 16 bytes)";
+    in-out property <string> s-common-messagetextplaceholder: "Message text";
+    in-out property <string> s-common-parentsupergroupid: "Parent Supergroup id";
+    in-out property <string> s-common-redact: "Redact";
+    in-out property <string> s-common-refresh: "Refresh";
+    in-out property <string> s-common-reject: "Reject";
+    in-out property <string> s-common-retry: "Retry";
+    in-out property <string> s-common-sendconnectionrequest: "Send a connection request (recipient user id)";
+    in-out property <string> s-common-upload: "Upload";
+    in-out property <string> s-common-uploading: "Uploading…";
+    in-out property <string> s-common-viewmessagebyid: "View a message by id";
+    in-out property <string> s-common-viewrequestbyid: "View a request by id";
+    in-out property <string> s-dashboard-commandcenteroverview: "Command center overview for this replica.";
+    in-out property <string> s-dashboard-openconflicts: "Open conflicts";
+    in-out property <string> s-dashboard-openmissions: "Open Missions";
+    in-out property <string> s-dashboard-opentasks: "Open tasks";
+    in-out property <string> s-dashboard-pendingoutbox: "Pending outbox";
+    in-out property <string> s-dashboard-reviewapprovals: "Review Approvals";
+    in-out property <string> s-dashboard-syncstatus: "Sync status";
+    in-out property <string> s-dashboard-title: "Dashboard";
+    in-out property <string> s-files-archive: "Archive";
+    in-out property <string> s-files-contenthash: "Content hash";
+    in-out property <string> s-files-downloadfile: "Download a file";
+    in-out property <string> s-files-lookupbyfileid: "Look up by file id (JSON array of 16 bytes)";
+    in-out property <string> s-files-quarantine: "Quarantine";
+    in-out property <string> s-files-revoke: "Revoke";
+    in-out property <string> s-files-title: "Files";
+    in-out property <string> s-files-uploadfile: "Upload a file";
+    in-out property <string> s-files-useridplaceholder: "User id [12,34,...]";
+    in-out property <string> s-language-note: "Interface language. Applies instantly and is remembered on this device.";
+    in-out property <string> s-language-title: "Language";
+    in-out property <string> s-missions-createmission: "Create mission";
+    in-out property <string> s-missions-lookupbymissionid: "Look up by mission id (JSON array of 16 bytes)";
+    in-out property <string> s-missions-nameplaceholder: "Mission name";
+    in-out property <string> s-missions-nomissionsyet: "No missions yet";
+    in-out property <string> s-missions-title: "Missions";
+    in-out property <string> s-nav-approvals: "Approvals";
+    in-out property <string> s-nav-files: "Files";
+    in-out property <string> s-nav-menu: "Menu";
+    in-out property <string> s-nav-messaging: "Messaging";
+    in-out property <string> s-nav-missions: "Missions";
+    in-out property <string> s-nav-notifications: "Notifications";
+    in-out property <string> s-nav-overview: "Overview";
+    in-out property <string> s-nav-settings: "Settings";
+    in-out property <string> s-nav-tasks: "Tasks";
+    in-out property <string> s-notifications-acknowledge: "Acknowledge";
+    in-out property <string> s-notifications-desktoplocalreplicanote: "Notifications addressed to you in this device's local ONYX replica.";
+    in-out property <string> s-notifications-title: "Notifications";
+    in-out property <string> s-settings-cloudservicenote: "ONYX uses its managed Cloud service for authentication and data.";
+    in-out property <string> s-settings-notificationsfuturemodule: "Future module, not available yet";
+    in-out property <string> s-settings-notificationstitle: "Notification channels";
+    in-out property <string> s-settings-title: "Settings";
+    in-out property <string> s-status-submitted: "Submitted";
+    in-out property <string> s-tasks-createtask: "Create task";
+    in-out property <string> s-tasks-descriptionplaceholder: "Description (optional)";
+    in-out property <string> s-tasks-lookupbytaskid: "Look up by task id (JSON array of 16 bytes)";
+    in-out property <string> s-tasks-notasks: "No tasks are stored on this device.";
+    in-out property <string> s-tasks-title: "Tasks";
+    in-out property <string> s-tasks-titleplaceholder: "Task title";
+    in-out property <string> s-theme-dark: "Dark";
+    in-out property <string> s-theme-light: "Light";
+    in-out property <string> s-theme-title: "Theme";
+}
+
 export component DesktopWindow inherits Window {
     in-out property <string> organization: "";
     in-out property <string> username: "";
     in-out property <string> password: "";
     in-out property <string> current-password: "";
     in-out property <string> new-password: "";
-    in-out property <string> status: "Sign in to ONYX";
+    in-out property <string> status: Strings.s-auth-signintoonyx;
     in-out property <string> display-name: "";
     in-out property <string> organization-label: "";
     in-out property <bool> busy: false;
@@ -65,7 +192,7 @@ export component DesktopWindow inherits Window {
     in-out property <string> messaging-message-secondary: "";
     in-out property <string> messaging-recipient-user-id: "";
     in-out property <string> messaging-connection-request-id: "";
-    in-out property <string> messaging-action-result: "Messaging and Connections use ID-based lookups; collection listing is not registered.";
+    in-out property <string> messaging-action-result: "Conversations and messages can be listed from the local replica. Other messaging operations still use ID-based lookups.";
     in-out property <string> approval-id-input: "";
     in-out property <string> approval-reason-input: "";
     in-out property <string> approval-detail-title: "";
@@ -74,8 +201,23 @@ export component DesktopWindow inherits Window {
     in-out property <string> approval-detail-version: "";
     in-out property <string> approval-detail-message: "Load a submitted task by its 16-byte ID.";
     in-out property <bool> approval-detail-visible: false;
+    in-out property <string> conversation-list-text: "Refresh to load conversations.";
+    in-out property <string> selected-conversation-id: "";
+    in-out property <string> message-list-conversation-id: "";
+    in-out property <string> message-list-text: "Load conversations, then choose one to view messages.";
+    in-out property <string> task-list-text: "Refresh to load tasks.";
+    in-out property <bool> task-list-visible: false;
+    in-out property <bool> mission-list-visible: false;
+    in-out property <string> mission-list-text: "Refresh to load missions.";
+    in-out property <[MissionListItem]> mission-items: [];
+    in-out property <[TaskListItem]> task-items: [];
+    in-out property <[ConversationListItem]> conversation-items: [];
 
 
+    callback select-language(string);
+    callback toggle-theme();
+    callback collection-refresh-requested(string);
+    callback conversation-select-requested(string);
     callback login-requested(string, string, string);
     callback change-password-requested(string, string);
     callback logout-requested();
@@ -100,10 +242,10 @@ export component DesktopWindow inherits Window {
     callback command-requested(string, string); // request_id, command envelope JSON
     callback query-requested(string, string, string); // request_id, query type, canonical 16-byte ObjectId JSON
 
-    title: "ONYX Desktop" + build-label;
+    title: Strings.s-app-name + " Desktop" + build-label;
     width: 1280px;
     height: 820px;
-    background: #010314;
+    background: Theme.background;
 
     if !root.startup-ready: VerticalBox {
         alignment: center;
@@ -111,24 +253,24 @@ export component DesktopWindow inherits Window {
         padding: 40px;
 
         Text {
-            text: "ONYX";
-            color: #F2F5FC;
+            text: Strings.s-app-name;
+            color: Theme.text;
             font-size: 34px;
             horizontal-alignment: center;
         }
         Text {
             text: root.startup-error == "" ? root.startup-message : root.startup-error;
-            color: #E0E5F5;
+            color: Theme.text;
             horizontal-alignment: center;
             wrap: word-wrap;
         }
         if root.startup-error != "": Button {
-            text: "Retry";
+            text: Strings.s-common-retry;
             clicked => { root.startup-retry-requested(); }
         }
         Text {
             text: "Secure startup · local data · organization session";
-            color: #59657A;
+            color: Theme.muted;
             horizontal-alignment: center;
         }
     }
@@ -139,19 +281,19 @@ export component DesktopWindow inherits Window {
         padding: 32px;
 
         Text {
-            text: "Change your password";
-            color: #F2F5FC;
+            text: Strings.s-auth-changepasswordtitle;
+            color: Theme.text;
             font-size: 24px;
             horizontal-alignment: center;
         }
         Text {
-            text: "Your account requires a new password before you can continue.";
-            color: #E0E5F5;
+            text: Strings.s-auth-changepasswordbody;
+            color: Theme.text;
             horizontal-alignment: center;
             wrap: word-wrap;
         }
         LineEdit {
-            placeholder-text: "Current password";
+            placeholder-text: Strings.s-auth-currentpassword;
             input-type: InputType.password;
             text <=> root.current-password;
             enabled: !root.busy;
@@ -163,7 +305,7 @@ export component DesktopWindow inherits Window {
             enabled: !root.busy;
         }
         Button {
-            text: root.busy ? "Changing password…" : "Change password";
+            text: root.busy ? Strings.s-auth-changingpassword : Strings.s-auth-changepasswordsubmit;
             enabled: !root.busy && root.current-password != "" && root.new-password != "";
             clicked => {
                 root.change-password-requested(root.current-password, root.new-password);
@@ -171,7 +313,7 @@ export component DesktopWindow inherits Window {
         }
         Text {
             text: root.status;
-            color: #E0E5F5;
+            color: Theme.text;
             horizontal-alignment: center;
             wrap: word-wrap;
         }
@@ -183,14 +325,14 @@ export component DesktopWindow inherits Window {
         padding: 32px;
 
         Text {
-            text: "ONYX";
-            color: #F2F5FC;
+            text: Strings.s-app-name;
+            color: Theme.text;
             font-size: 34px;
             horizontal-alignment: center;
         }
         Text {
             text: "Sign in with your organization credentials";
-            color: #E0E5F5;
+            color: Theme.text;
             horizontal-alignment: center;
         }
         LineEdit {
@@ -199,18 +341,18 @@ export component DesktopWindow inherits Window {
             enabled: !root.busy;
         }
         LineEdit {
-            placeholder-text: "Staff ID, username or email";
+            placeholder-text: Strings.s-auth-staffidentifier;
             text <=> root.username;
             enabled: !root.busy;
         }
         LineEdit {
-            placeholder-text: "Password";
+            placeholder-text: Strings.s-auth-password;
             input-type: InputType.password;
             text <=> root.password;
             enabled: !root.busy;
         }
         Button {
-            text: root.busy ? "Signing in…" : "Sign in";
+            text: root.busy ? Strings.s-auth-signingin : Strings.s-auth-signin;
             enabled: !root.busy && root.organization != "" && root.username != "" && root.password != "";
             clicked => {
                 root.login-requested(root.organization, root.username, root.password);
@@ -218,7 +360,7 @@ export component DesktopWindow inherits Window {
         }
         Text {
             text: root.status;
-            color: #E0E5F5;
+            color: Theme.text;
             horizontal-alignment: center;
             wrap: word-wrap;
         }
@@ -228,41 +370,41 @@ export component DesktopWindow inherits Window {
         spacing: 0px;
 
         if root.width >= 960px || root.navigation-open: Rectangle {
-            background: #020728;
+            background: Theme.surface;
             width: 244px;
             VerticalBox {
                 spacing: 12px;
                 padding: 18px;
 
                 Text {
-                    text: "ONYX";
-                    color: #F2F5FC;
+                    text: Strings.s-app-name;
+                    color: Theme.text;
                     font-size: 24px;
                 }
                 Text {
                     text: "MISSION OPERATIONS";
-                    color: #39D9FF;
+                    color: Theme.highlight;
                     font-size: 10px;
                 }
-                Rectangle { height: 1px; background: #1747FF; }
+                Rectangle { height: 1px; background: Theme.border; }
 
-                Button { text: "Overview"; clicked => { root.active-page = "Overview"; root.navigation-open = false; } }
-                Button { text: "Missions"; clicked => { root.active-page = "Missions"; root.navigation-open = false; } }
-                Button { text: "Tasks"; clicked => { root.active-page = "Tasks"; root.navigation-open = false; } }
-                Button { text: "Approvals"; clicked => { root.active-page = "Approvals"; root.navigation-open = false; } }
-                Button { text: "Messaging"; clicked => { root.active-page = "Messaging"; root.navigation-open = false; } }
-                Button { text: "Files"; clicked => { root.active-page = "Files"; root.navigation-open = false; } }
-                Button { text: "Notifications"; clicked => { root.active-page = "Notifications"; root.navigation-open = false; } }
-                Button { text: "Settings"; clicked => { root.active-page = "Settings"; root.navigation-open = false; } }
+                Button { text: Strings.s-nav-overview; clicked => { root.active-page = "Overview"; root.navigation-open = false; } }
+                Button { text: Strings.s-nav-missions; clicked => { root.active-page = "Missions"; root.navigation-open = false; } }
+                Button { text: Strings.s-tasks-title; clicked => { root.active-page = "Tasks"; root.navigation-open = false; } }
+                Button { text: Strings.s-nav-approvals; clicked => { root.active-page = "Approvals"; root.navigation-open = false; } }
+                Button { text: Strings.s-nav-messaging; clicked => { root.active-page = "Messaging"; root.navigation-open = false; } }
+                Button { text: Strings.s-files-title; clicked => { root.active-page = "Files"; root.navigation-open = false; } }
+                Button { text: Strings.s-notifications-title; clicked => { root.active-page = "Notifications"; root.navigation-open = false; } }
+                Button { text: Strings.s-settings-title; clicked => { root.active-page = "Settings"; root.navigation-open = false; } }
 
                 Rectangle { vertical-stretch: 1; background: transparent; }
                 Text {
                     text: root.display-name;
-                    color: #F2F5FC;
+                    color: Theme.text;
                     overflow: elide;
                 }
                 Button {
-                    text: root.busy ? "Signing out…" : "Sign out";
+                    text: root.busy ? Strings.s-auth-signingout : Strings.s-auth-signout;
                     enabled: !root.busy;
                     clicked => { root.logout-requested(); }
                 }
@@ -274,25 +416,33 @@ export component DesktopWindow inherits Window {
             spacing: 0px;
 
             Rectangle {
-                background: #020728;
+                background: Theme.surface;
                 height: 76px;
                 HorizontalBox {
                     padding: 16px;
                     spacing: 14px;
                     if root.width < 960px: Button {
-                        text: root.navigation-open ? "Close menu" : "Menu";
+                        text: root.navigation-open ? "Close menu" : Strings.s-nav-menu;
                         clicked => { root.navigation-open = !root.navigation-open; }
                     }
                     VerticalBox {
                         alignment: LayoutAlignment.center;
                         Text {
-                            text: root.active-page;
-                            color: #F2F5FC;
+                            text: root.active-page == "Overview" ? Strings.s-nav-overview
+                                : root.active-page == "Missions" ? Strings.s-nav-missions
+                                : root.active-page == "Tasks" ? Strings.s-tasks-title
+                                : root.active-page == "Approvals" ? Strings.s-nav-approvals
+                                : root.active-page == "Messaging" ? Strings.s-nav-messaging
+                                : root.active-page == "Files" ? Strings.s-files-title
+                                : root.active-page == "Notifications" ? Strings.s-notifications-title
+                                : root.active-page == "Settings" ? Strings.s-settings-title
+                                : root.active-page;
+                            color: Theme.text;
                             font-size: 20px;
                         }
                         Text {
                             text: root.organization-label;
-                            color: #59657A;
+                            color: Theme.muted;
                             font-size: 11px;
                         }
                     }
@@ -301,12 +451,12 @@ export component DesktopWindow inherits Window {
                         alignment: LayoutAlignment.center;
                         Text {
                             text: root.sync-status-text;
-                            color: #39D9FF;
+                            color: Theme.highlight;
                             horizontal-alignment: right;
                         }
                         Text {
                             text: root.sync-pending-count + " pending · " + root.sync-conflict-count + " conflicts";
-                            color: #E0E5F5;
+                            color: Theme.text;
                             font-size: 10px;
                             horizontal-alignment: right;
                         }
@@ -317,105 +467,105 @@ export component DesktopWindow inherits Window {
             if root.active-page == "Overview": VerticalBox {
                 padding: 28px;
                 spacing: 18px;
-                Text { text: "Dashboard"; color: #F2F5FC; font-size: 26px; }
+                Text { text: Strings.s-dashboard-title; color: Theme.text; font-size: 26px; }
                 Text {
                     text: "Command center overview for this local replica.";
-                    color: #AAB5CC;
+                    color: Theme.text-dim;
                     wrap: word-wrap;
                 }
                 HorizontalBox {
                     spacing: 12px;
                     Rectangle {
                         horizontal-stretch: 1;
-                        background: #020728;
-                        border-color: #1747FF;
+                        background: Theme.surface;
+                        border-color: Theme.border;
                         border-width: 1px;
                         border-radius: 8px;
                         VerticalBox {
                             padding: 16px;
                             spacing: 8px;
-                            Text { text: "Pending outbox"; color: #AAB5CC; font-size: 12px; }
-                            Text { text: root.sync-pending-count; color: #F2F5FC; font-size: 28px; }
+                            Text { text: Strings.s-dashboard-pendingoutbox; color: Theme.text-dim; font-size: 12px; }
+                            Text { text: root.sync-pending-count; color: Theme.text; font-size: 28px; }
                         }
                     }
                     Rectangle {
                         horizontal-stretch: 1;
-                        background: #020728;
-                        border-color: #1747FF;
+                        background: Theme.surface;
+                        border-color: Theme.border;
                         border-width: 1px;
                         border-radius: 8px;
                         VerticalBox {
                             padding: 16px;
                             spacing: 8px;
-                            Text { text: "Open conflicts"; color: #AAB5CC; font-size: 12px; }
-                            Text { text: root.sync-conflict-count; color: root.sync-conflict-count == "0" ? #F2F5FC : #FF8A8A; font-size: 28px; }
+                            Text { text: Strings.s-dashboard-openconflicts; color: Theme.text-dim; font-size: 12px; }
+                            Text { text: root.sync-conflict-count; color: root.sync-conflict-count == "0" ? Theme.text : Theme.danger; font-size: 28px; }
                         }
                     }
                     Rectangle {
                         horizontal-stretch: 1;
-                        background: #020728;
-                        border-color: #1747FF;
+                        background: Theme.surface;
+                        border-color: Theme.border;
                         border-width: 1px;
                         border-radius: 8px;
                         VerticalBox {
                             padding: 16px;
                             spacing: 8px;
-                            Text { text: "Sync status"; color: #AAB5CC; font-size: 12px; }
-                            Text { text: root.sync-status-text; color: #39D9FF; font-size: 20px; }
+                            Text { text: Strings.s-dashboard-syncstatus; color: Theme.text-dim; font-size: 12px; }
+                            Text { text: root.sync-status-text; color: Theme.highlight; font-size: 20px; }
                         }
                     }
                 }
-                Text { text: "Quick access"; color: #F2F5FC; font-size: 18px; }
+                Text { text: "Quick access"; color: Theme.text; font-size: 18px; }
                 HorizontalBox {
                     spacing: 10px;
                     Button { text: "Open missions"; clicked => { root.active-page = "Missions"; } }
-                    Button { text: "Open tasks"; clicked => { root.active-page = "Tasks"; } }
+                    Button { text: Strings.s-dashboard-opentasks; clicked => { root.active-page = "Tasks"; } }
                     Button { text: "Review approvals"; clicked => { root.active-page = "Approvals"; } }
                 }
                 Text {
                     text: "Counts and connectivity are read from the current session's sync-status adapter.";
-                    color: #59657A;
+                    color: Theme.muted;
                     wrap: word-wrap;
                 }
-                Text { text: root.status; color: #59657A; wrap: word-wrap; }
+                Text { text: root.status; color: Theme.muted; wrap: word-wrap; }
             }
 
             if root.active-page == "Settings": VerticalBox {
                 padding: 28px;
                 spacing: 18px;
-                Text { text: "Settings"; color: #F2F5FC; font-size: 26px; }
+                Text { text: Strings.s-settings-title; color: Theme.text; font-size: 26px; }
                 Rectangle {
-                    background: #020728;
-                    border-color: #1747FF;
+                    background: Theme.surface;
+                    border-color: Theme.border;
                     border-width: 1px;
                     border-radius: 8px;
                     VerticalBox {
                         padding: 18px;
                         spacing: 10px;
-                        Text { text: "Account"; color: #F2F5FC; font-size: 18px; }
-                        Text { text: "Signed in as " + root.display-name; color: #E0E5F5; }
-                        Text { text: root.organization-label; color: #AAB5CC; }
+                        Text { text: Strings.s-common-account; color: Theme.text; font-size: 18px; }
+                        Text { text: "Signed in as " + root.display-name; color: Theme.text; }
+                        Text { text: root.organization-label; color: Theme.text-dim; }
                         Text {
                             text: "ONYX uses its managed cloud service for authentication and data.";
-                            color: #AAB5CC;
+                            color: Theme.text-dim;
                             wrap: word-wrap;
                         }
                         Button {
-                            text: root.busy ? "Signing out…" : "Log out";
+                            text: root.busy ? Strings.s-auth-signingout : Strings.s-auth-logout;
                             enabled: !root.busy;
                             clicked => { root.logout-requested(); }
                         }
                     }
                 }
                 Rectangle {
-                    background: #020728;
-                    border-color: #1747FF;
+                    background: Theme.surface;
+                    border-color: Theme.border;
                     border-width: 1px;
                     border-radius: 8px;
                     VerticalBox {
                         padding: 18px;
                         spacing: 10px;
-                        Text { text: "Notification channels"; color: #F2F5FC; font-size: 18px; }
+                        Text { text: Strings.s-settings-notificationstitle; color: Theme.text; font-size: 18px; }
                         Button { text: "Email — Future module, not yet active"; enabled: false; }
                         Button { text: "SMS — Future module, not yet active"; enabled: false; }
                     }
@@ -423,13 +573,40 @@ export component DesktopWindow inherits Window {
                 HorizontalBox {
                     spacing: 10px;
                     Button { text: "Open missions"; clicked => { root.active-page = "Missions"; } }
-                    Button { text: "Open tasks"; clicked => { root.active-page = "Tasks"; } }
+                    Button { text: Strings.s-dashboard-opentasks; clicked => { root.active-page = "Tasks"; } }
                     Button { text: "Review approvals"; clicked => { root.active-page = "Approvals"; } }
                 }
-                Text {
-                    text: "Theme and language preferences are not exposed here until their persistence schema and fallback rules are finalized.";
-                    color: #59657A;
-                    wrap: word-wrap;
+                Rectangle {
+                    background: Theme.surface;
+                    border-color: Theme.border;
+                    border-width: 1px;
+                    border-radius: 8px;
+                    VerticalBox {
+                        padding: 18px;
+                        spacing: 10px;
+                        Text { text: Strings.s-theme-title; color: Theme.text; font-size: 18px; }
+                        Button {
+                            text: Theme.dark ? Strings.s-theme-light : Strings.s-theme-dark;
+                            clicked => { root.toggle-theme(); }
+                        }
+                    }
+                }
+                Rectangle {
+                    background: Theme.surface;
+                    border-color: Theme.border;
+                    border-width: 1px;
+                    border-radius: 8px;
+                    VerticalBox {
+                        padding: 18px;
+                        spacing: 10px;
+                        Text { text: Strings.s-language-title; color: Theme.text; font-size: 18px; }
+                        HorizontalBox {
+                            spacing: 8px;
+                            Button { text: Strings.s-common-english; clicked => { root.select-language("en"); } }
+                            Button { text: Strings.s-common-farsi; clicked => { root.select-language("fa"); } }
+                        }
+                        Text { text: Strings.s-language-note; color: Theme.text-dim; wrap: word-wrap; }
+                    }
                 }
             }
 
@@ -437,40 +614,40 @@ export component DesktopWindow inherits Window {
             if root.active-page == "Approvals": VerticalBox {
                 padding: 28px;
                 spacing: 14px;
-                Text { text: "Approvals"; color: #F2F5FC; font-size: 26px; }
+                Text { text: Strings.s-nav-approvals; color: Theme.text; font-size: 26px; }
                 Text {
                     text: "Load a task by its 16-byte ObjectId. Only tasks in Submitted status can be reviewed.";
-                    color: #AAB5CC;
+                    color: Theme.text-dim;
                     wrap: word-wrap;
                 }
                 Rectangle {
-                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    background: Theme.surface; border-color: Theme.border; border-width: 1px; border-radius: 8px;
                     VerticalBox {
                         padding: 16px; spacing: 10px;
-                        Text { text: "Find submitted task"; color: #F2F5FC; font-size: 17px; }
+                        Text { text: "Find submitted task"; color: Theme.text; font-size: 17px; }
                         LineEdit {
                             placeholder-text: "16-byte ID JSON array: [12, 34, …]";
                             text <=> root.approval-id-input;
                             enabled: !root.busy;
                         }
                         Button {
-                            text: root.busy ? "Loading…" : "Load task";
+                            text: root.busy ? Strings.s-common-loading : "Load task";
                             enabled: !root.busy && root.approval-id-input != "";
                             clicked => { root.approval-lookup-requested(root.approval-id-input); }
                         }
                     }
                 }
                 if root.approval-detail-visible: Rectangle {
-                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    background: Theme.surface; border-color: Theme.border; border-width: 1px; border-radius: 8px;
                     VerticalBox {
                         padding: 16px; spacing: 8px;
-                        Text { text: root.approval-detail-title; color: #F2F5FC; font-size: 18px; }
-                        Text { text: root.approval-detail-status; color: #39D9FF; }
-                        Text { text: root.approval-detail-description; color: #AAB5CC; wrap: word-wrap; }
-                        Text { text: "Version " + root.approval-detail-version; color: #59657A; font-size: 11px; }
-                        if root.approval-detail-status == "Submitted": VerticalBox {
+                        Text { text: root.approval-detail-title; color: Theme.text; font-size: 18px; }
+                        Text { text: root.approval-detail-status; color: Theme.highlight; }
+                        Text { text: root.approval-detail-description; color: Theme.text-dim; wrap: word-wrap; }
+                        Text { text: "Version " + root.approval-detail-version; color: Theme.muted; font-size: 11px; }
+                        if root.approval-detail-status == Strings.s-status-submitted: VerticalBox {
                             spacing: 8px;
-                            Text { text: "Decision note (optional for approval; required for rejection)"; color: #AAB5CC; }
+                            Text { text: "Decision note (optional for approval; required for rejection)"; color: Theme.text-dim; }
                             TextEdit {
                                 text <=> root.approval-reason-input;
                                 placeholder-text: "Enter a decision note or rejection reason";
@@ -481,29 +658,29 @@ export component DesktopWindow inherits Window {
                             HorizontalBox {
                                 spacing: 8px;
                                 Button {
-                                    text: "Reject";
+                                    text: Strings.s-common-reject;
                                     enabled: !root.busy && root.approval-reason-input != "";
                                     clicked => { root.approval-decision-requested("RejectTask", root.approval-reason-input); }
                                 }
                                 Button {
-                                    text: "Approve";
+                                    text: Strings.s-common-approve;
                                     enabled: !root.busy;
                                     clicked => { root.approval-decision-requested("ApproveTask", root.approval-reason-input); }
                                 }
                             }
                         }
-                        if root.approval-detail-status != "Submitted": Text {
-                            text: "This task is not awaiting approval."; color: #AAB5CC;
+                        if root.approval-detail-status != Strings.s-status-submitted: Text {
+                            text: Strings.s-approvals-notawaitingapproval; color: Theme.text-dim;
                         }
                         Button {
-                            text: "Refresh";
+                            text: Strings.s-common-refresh;
                             enabled: !root.busy;
                             clicked => { root.approval-lookup-requested(root.approval-id-input); }
                         }
                     }
                 }
-                Text { text: root.approval-detail-message; color: #AAB5CC; wrap: word-wrap; }
-                Text { text: root.status; color: #59657A; wrap: word-wrap; }
+                Text { text: root.approval-detail-message; color: Theme.text-dim; wrap: word-wrap; }
+                Text { text: root.status; color: Theme.muted; wrap: word-wrap; }
             }
 
 
@@ -512,34 +689,53 @@ export component DesktopWindow inherits Window {
             if root.active-page == "Messaging": VerticalBox {
                 padding: 28px;
                 spacing: 12px;
-                Text { text: "Messaging and Connections"; color: #F2F5FC; font-size: 26px; }
+                Text { text: "Messaging and Connections"; color: Theme.text; font-size: 26px; }
                 Text {
-                    text: "ID-based operations only. The backend has no conversation, message, or connection collection query, so this screen does not invent a list or scrolling thread.";
-                    color: #AAB5CC;
+                    text: "Choose a conversation from the local replica to view its messages, or use ID-based operations below.";
+                    color: Theme.text-dim;
                     wrap: word-wrap;
                 }
                 Rectangle {
-                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    background: Theme.surface; border-color: Theme.border; border-width: 1px; border-radius: 8px;
                     VerticalBox {
                         padding: 14px; spacing: 8px;
-                        Text { text: "Create conversation"; color: #F2F5FC; font-size: 17px; }
+                        HorizontalBox {
+                            spacing: 8px;
+                            Text { text: "Conversations"; color: Theme.text; font-size: 17px; }
+                            Button { text: Strings.s-common-refresh; enabled: !root.busy; clicked => { root.collection-refresh-requested("conversation"); } }
+                        }
+                        Text { text: root.conversation-list-text; color: Theme.text-dim; wrap: word-wrap; }
+                        for item in root.conversation-items: Button {
+                            text: item.conversation-type + " · " + item.status + " · " + item.id;
+                            enabled: !root.busy;
+                            clicked => { root.conversation-select-requested(item.id); }
+                        }
+                        Text { text: "Selected conversation: " + root.selected-conversation-id; color: Theme.muted; wrap: word-wrap; }
+                        Text { text: root.message-list-text; color: Theme.text-dim; wrap: word-wrap; }
+                    }
+                }
+                Rectangle {
+                    background: Theme.surface; border-color: Theme.border; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 14px; spacing: 8px;
+                        Text { text: Strings.s-common-createconversation; color: Theme.text; font-size: 17px; }
                         ComboBox {
                             model: ["Direct", "Channel", "Supergroup", "SubTeam"];
                             current-value <=> root.messaging-conversation-type;
                         }
                         LineEdit { placeholder-text: "Parent Supergroup ID (required for SubTeam)"; text <=> root.messaging-parent-supergroup-id; enabled: !root.busy; }
                         Button {
-                            text: "Create conversation";
+                            text: Strings.s-common-createconversation;
                             enabled: !root.busy;
                             clicked => { root.messaging-action-requested("create-conversation", root.messaging-conversation-type, root.messaging-parent-supergroup-id, ""); }
                         }
                     }
                 }
                 Rectangle {
-                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    background: Theme.surface; border-color: Theme.border; border-width: 1px; border-radius: 8px;
                     VerticalBox {
                         padding: 14px; spacing: 8px;
-                        Text { text: "Conversation"; color: #F2F5FC; font-size: 17px; }
+                        Text { text: "Conversation"; color: Theme.text; font-size: 17px; }
                         LineEdit { placeholder-text: "Conversation ID (16-byte JSON array)"; text <=> root.messaging-conversation-id; enabled: !root.busy; }
                         HorizontalBox {
                             spacing: 8px;
@@ -547,85 +743,85 @@ export component DesktopWindow inherits Window {
                             Button { text: "Post message"; enabled: !root.busy && root.messaging-message-text != ""; clicked => { root.messaging-action-requested("post-message", root.messaging-conversation-id, root.messaging-message-text, ""); } }
                         }
                         LineEdit { placeholder-text: "Member user ID (16-byte JSON array)"; text <=> root.messaging-member-user-id; enabled: !root.busy; }
-                        Text { text: "For SubTeams, parent Supergroup membership is verified from the local aggregate; it cannot be asserted here."; color: #AAB5CC; wrap: word-wrap; }
+                        Text { text: "For SubTeams, parent Supergroup membership is verified from the local aggregate; it cannot be asserted here."; color: Theme.text-dim; wrap: word-wrap; }
                         Button { text: "Add member"; enabled: !root.busy && root.messaging-conversation-id != "" && root.messaging-member-user-id != ""; clicked => { root.messaging-action-requested("add-member", root.messaging-conversation-id, root.messaging-member-user-id, ""); } }
-                        TextEdit { placeholder-text: "Message text"; text <=> root.messaging-message-text; enabled: !root.busy; height: 64px; }
+                        TextEdit { placeholder-text: Strings.s-common-messagetextplaceholder; text <=> root.messaging-message-text; enabled: !root.busy; height: 64px; }
                     }
                 }
                 Rectangle {
-                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    background: Theme.surface; border-color: Theme.border; border-width: 1px; border-radius: 8px;
                     VerticalBox {
                         padding: 14px; spacing: 8px;
-                        Text { text: "Message by ID"; color: #F2F5FC; font-size: 17px; }
+                        Text { text: "Message by ID"; color: Theme.text; font-size: 17px; }
                         LineEdit { placeholder-text: "Message ID (16-byte JSON array)"; text <=> root.messaging-message-id; enabled: !root.busy; }
                         Button { text: "Load message"; enabled: !root.busy && root.messaging-message-id != ""; clicked => { root.messaging-action-requested("lookup-message", root.messaging-message-id, "", ""); } }
                         LineEdit { placeholder-text: "New text / reaction code / redaction reason"; text <=> root.messaging-message-secondary; enabled: !root.busy; }
                         HorizontalBox {
                             spacing: 8px;
-                            Button { text: "Edit"; enabled: !root.busy && root.messaging-message-secondary != ""; clicked => { root.messaging-action-requested("edit-message", root.messaging-message-id, root.messaging-message-secondary, ""); } }
-                            Button { text: "Redact"; enabled: !root.busy && root.messaging-message-secondary != ""; clicked => { root.messaging-action-requested("redact-message", root.messaging-message-id, root.messaging-message-secondary, ""); } }
+                            Button { text: Strings.s-common-edit; enabled: !root.busy && root.messaging-message-secondary != ""; clicked => { root.messaging-action-requested("edit-message", root.messaging-message-id, root.messaging-message-secondary, ""); } }
+                            Button { text: Strings.s-common-redact; enabled: !root.busy && root.messaging-message-secondary != ""; clicked => { root.messaging-action-requested("redact-message", root.messaging-message-id, root.messaging-message-secondary, ""); } }
                             Button { text: "Add reaction"; enabled: !root.busy && root.messaging-message-secondary != ""; clicked => { root.messaging-action-requested("add-reaction", root.messaging-message-id, root.messaging-message-secondary, ""); } }
                             Button { text: "Remove reaction"; enabled: !root.busy && root.messaging-message-secondary != ""; clicked => { root.messaging-action-requested("remove-reaction", root.messaging-message-id, root.messaging-message-secondary, ""); } }
                         }
                     }
                 }
                 Rectangle {
-                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    background: Theme.surface; border-color: Theme.border; border-width: 1px; border-radius: 8px;
                     VerticalBox {
                         padding: 14px; spacing: 8px;
-                        Text { text: "Connections"; color: #F2F5FC; font-size: 17px; }
+                        Text { text: Strings.s-common-connections; color: Theme.text; font-size: 17px; }
                         LineEdit { placeholder-text: "Recipient user ID (16-byte JSON array)"; text <=> root.messaging-recipient-user-id; enabled: !root.busy; }
                         Button { text: "Send connection request"; enabled: !root.busy && root.messaging-recipient-user-id != ""; clicked => { root.messaging-action-requested("send-connection", root.messaging-recipient-user-id, "", ""); } }
                         LineEdit { placeholder-text: "Connection request ID (16-byte JSON array)"; text <=> root.messaging-connection-request-id; enabled: !root.busy; }
                         HorizontalBox {
                             spacing: 8px;
                             Button { text: "Load request"; enabled: !root.busy && root.messaging-connection-request-id != ""; clicked => { root.messaging-action-requested("lookup-connection", root.messaging-connection-request-id, "", ""); } }
-                            Button { text: "Accept"; enabled: !root.busy && root.messaging-connection-request-id != ""; clicked => { root.messaging-action-requested("accept-connection", root.messaging-connection-request-id, "", ""); } }
-                            Button { text: "Decline"; enabled: !root.busy && root.messaging-connection-request-id != ""; clicked => { root.messaging-action-requested("decline-connection", root.messaging-connection-request-id, "", ""); } }
-                            Button { text: "Revoke"; enabled: !root.busy && root.messaging-connection-request-id != ""; clicked => { root.messaging-action-requested("revoke-connection", root.messaging-connection-request-id, "", ""); } }
+                            Button { text: Strings.s-common-accept; enabled: !root.busy && root.messaging-connection-request-id != ""; clicked => { root.messaging-action-requested("accept-connection", root.messaging-connection-request-id, "", ""); } }
+                            Button { text: Strings.s-common-decline; enabled: !root.busy && root.messaging-connection-request-id != ""; clicked => { root.messaging-action-requested("decline-connection", root.messaging-connection-request-id, "", ""); } }
+                            Button { text: Strings.s-files-revoke; enabled: !root.busy && root.messaging-connection-request-id != ""; clicked => { root.messaging-action-requested("revoke-connection", root.messaging-connection-request-id, "", ""); } }
                         }
                     }
                 }
-                Text { text: root.messaging-action-result; color: #AAB5CC; wrap: word-wrap; }
+                Text { text: root.messaging-action-result; color: Theme.text-dim; wrap: word-wrap; }
             }
 
             if root.active-page == "Files": VerticalBox {
                 padding: 28px;
                 spacing: 14px;
-                Text { text: "Files"; color: #F2F5FC; font-size: 26px; }
+                Text { text: Strings.s-files-title; color: Theme.text; font-size: 26px; }
                 Text {
                     text: "Files are transferred through the existing coordinator. Uploads are limited to 100 MiB. Local peer-to-peer transport is not enabled.";
-                    color: #AAB5CC;
+                    color: Theme.text-dim;
                     wrap: word-wrap;
                 }
                 Rectangle {
-                    background: #020728;
-                    border-color: #1747FF;
+                    background: Theme.surface;
+                    border-color: Theme.border;
                     border-width: 1px;
                     border-radius: 8px;
                     VerticalBox {
                         padding: 16px;
                         spacing: 10px;
-                        Text { text: "Upload"; color: #F2F5FC; font-size: 17px; }
+                        Text { text: Strings.s-common-upload; color: Theme.text; font-size: 17px; }
                         Button {
-                            text: root.busy ? "Uploading…" : "Choose file and upload";
+                            text: root.busy ? Strings.s-common-uploading : "Choose file and upload";
                             enabled: !root.busy;
                             clicked => { root.file-upload-picker-requested(); }
                         }
                     }
                 }
                 Rectangle {
-                    background: #020728;
-                    border-color: #1747FF;
+                    background: Theme.surface;
+                    border-color: Theme.border;
                     border-width: 1px;
                     border-radius: 8px;
                     VerticalBox {
                         padding: 16px;
                         spacing: 10px;
-                        Text { text: "File asset"; color: #F2F5FC; font-size: 17px; }
+                        Text { text: "File asset"; color: Theme.text; font-size: 17px; }
                         LineEdit { placeholder-text: "File asset ID (16-byte JSON array)"; text <=> root.file-asset-id-input; enabled: !root.busy; }
                         Button { text: "Load asset and versions"; enabled: !root.busy && root.file-asset-id-input != ""; clicked => { root.file-action-requested("lookup-file", root.file-asset-id-input, ""); } }
-                        Text { text: root.file-asset-detail-text; color: #E0E5F5; wrap: word-wrap; }
+                        Text { text: root.file-asset-detail-text; color: Theme.text; wrap: word-wrap; }
                         LineEdit { placeholder-text: "User ID for grant/revoke (16-byte JSON array)"; text <=> root.file-access-user-id-input; enabled: !root.busy; }
                         HorizontalBox {
                             spacing: 8px;
@@ -635,23 +831,23 @@ export component DesktopWindow inherits Window {
                         LineEdit { placeholder-text: "Reason for quarantine"; text <=> root.file-access-reason-input; enabled: !root.busy; }
                         HorizontalBox {
                             spacing: 8px;
-                            Button { text: "Quarantine"; enabled: !root.busy && root.file-asset-id-input != "" && root.file-access-reason-input != ""; clicked => { root.file-action-requested("quarantine-file", root.file-asset-id-input, root.file-access-reason-input); } }
-                            Button { text: "Archive"; enabled: !root.busy && root.file-asset-id-input != ""; clicked => { root.file-action-requested("archive-file", root.file-asset-id-input, ""); } }
+                            Button { text: Strings.s-files-quarantine; enabled: !root.busy && root.file-asset-id-input != "" && root.file-access-reason-input != ""; clicked => { root.file-action-requested("quarantine-file", root.file-asset-id-input, root.file-access-reason-input); } }
+                            Button { text: Strings.s-files-archive; enabled: !root.busy && root.file-asset-id-input != ""; clicked => { root.file-action-requested("archive-file", root.file-asset-id-input, ""); } }
                         }
                     }
                 }
                 Rectangle {
-                    background: #020728;
-                    border-color: #1747FF;
+                    background: Theme.surface;
+                    border-color: Theme.border;
                     border-width: 1px;
                     border-radius: 8px;
                     VerticalBox {
                         padding: 16px;
                         spacing: 10px;
-                        Text { text: "Download an authorized file version"; color: #F2F5FC; font-size: 17px; }
-                        Text { text: "Uses the file asset ID above to verify access and version ownership."; color: #AAB5CC; wrap: word-wrap; }
+                        Text { text: "Download an authorized file version"; color: Theme.text; font-size: 17px; }
+                        Text { text: "Uses the file asset ID above to verify access and version ownership."; color: Theme.text-dim; wrap: word-wrap; }
                         LineEdit {
-                            placeholder-text: "Content hash";
+                            placeholder-text: Strings.s-files-contenthash;
                             text <=> root.file-content-hash-input;
                             enabled: !root.busy;
                         }
@@ -660,19 +856,19 @@ export component DesktopWindow inherits Window {
                             enabled: !root.busy && root.file-asset-id-input != "" && root.file-content-hash-input != "";
                             clicked => { root.file-download-picker-requested(root.file-asset-id-input, root.file-content-hash-input); }
                         }
-                        Text { text: root.file-destination-label; color: #59657A; wrap: word-wrap; }
+                        Text { text: root.file-destination-label; color: Theme.muted; wrap: word-wrap; }
                     }
                 }
-                Text { text: root.file-message; color: #AAB5CC; wrap: word-wrap; }
+                Text { text: root.file-message; color: Theme.text-dim; wrap: word-wrap; }
             }
 
             if root.active-page == "Notifications": VerticalBox {
                 padding: 28px;
                 spacing: 14px;
-                Text { text: "Notifications"; color: #F2F5FC; font-size: 26px; }
+                Text { text: Strings.s-notifications-title; color: Theme.text; font-size: 26px; }
                 Text {
                     text: "In-app notifications from the active user's local organization replica. OS-native notifications are not enabled.";
-                    color: #AAB5CC;
+                    color: Theme.text-dim;
                     wrap: word-wrap;
                 }
                 HorizontalBox {
@@ -684,136 +880,170 @@ export component DesktopWindow inherits Window {
                     }
                 }
                 Rectangle {
-                    background: #020728;
-                    border-color: #1747FF;
+                    background: Theme.surface;
+                    border-color: Theme.border;
                     border-width: 1px;
                     border-radius: 8px;
                     VerticalBox {
                         padding: 16px;
                         spacing: 10px;
-                        Text { text: root.notification-inbox-text; color: #E0E5F5; wrap: word-wrap; }
+                        Text { text: root.notification-inbox-text; color: Theme.text; wrap: word-wrap; }
                     }
                 }
                 Rectangle {
-                    background: #020728;
-                    border-color: #1747FF;
+                    background: Theme.surface;
+                    border-color: Theme.border;
                     border-width: 1px;
                     border-radius: 8px;
                     VerticalBox {
                         padding: 16px;
                         spacing: 10px;
-                        Text { text: "Acknowledge notification"; color: #F2F5FC; font-size: 17px; }
+                        Text { text: "Acknowledge notification"; color: Theme.text; font-size: 17px; }
                         LineEdit {
                             placeholder-text: "Notification ID as a 16-byte JSON array";
                             text <=> root.notification-id-input;
                             enabled: !root.busy;
                         }
                         Button {
-                            text: "Acknowledge";
+                            text: Strings.s-notifications-acknowledge;
                             enabled: !root.busy && root.notification-id-input != "";
                             clicked => { root.notification-acknowledge-requested(root.notification-id-input); }
                         }
                     }
                 }
-                Text { text: root.notification-message; color: #AAB5CC; wrap: word-wrap; }
+                Text { text: root.notification-message; color: Theme.text-dim; wrap: word-wrap; }
             }
 
             if root.active-page == "Missions": VerticalBox {
                 padding: 28px;
                 spacing: 14px;
-                Text { text: "Missions"; color: #F2F5FC; font-size: 26px; }
-                Text { text: "Create a mission or load one by its existing 16-byte ObjectId."; color: #AAB5CC; wrap: word-wrap; }
+                Text { text: Strings.s-nav-missions; color: Theme.text; font-size: 26px; }
+                Text { text: "Create a mission or load one by its existing 16-byte ObjectId."; color: Theme.text-dim; wrap: word-wrap; }
                 Rectangle {
-                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    background: Theme.surface; border-color: Theme.border; border-width: 1px; border-radius: 8px;
                     VerticalBox {
                         padding: 16px; spacing: 10px;
-                        Text { text: "Create mission"; color: #F2F5FC; font-size: 17px; }
-                        LineEdit { placeholder-text: "Mission name"; text <=> root.mission-name-input; enabled: !root.busy; }
-                        TextEdit { placeholder-text: "Description (optional)"; text <=> root.mission-description-input; enabled: !root.busy; height: 72px; wrap: word-wrap; }
-                        Button { text: root.busy ? "Creating…" : "Create mission"; enabled: !root.busy && root.mission-name-input != ""; clicked => { root.mission-create-requested(root.mission-name-input, root.mission-description-input); } }
+                        Text { text: Strings.s-missions-createmission; color: Theme.text; font-size: 17px; }
+                        LineEdit { placeholder-text: Strings.s-missions-nameplaceholder; text <=> root.mission-name-input; enabled: !root.busy; }
+                        TextEdit { placeholder-text: Strings.s-tasks-descriptionplaceholder; text <=> root.mission-description-input; enabled: !root.busy; height: 72px; wrap: word-wrap; }
+                        Button { text: root.busy ? Strings.s-common-creating : Strings.s-missions-createmission; enabled: !root.busy && root.mission-name-input != ""; clicked => { root.mission-create-requested(root.mission-name-input, root.mission-description-input); } }
                     }
                 }
                 Rectangle {
-                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    background: Theme.surface; border-color: Theme.border; border-width: 1px; border-radius: 8px;
                     VerticalBox {
                         padding: 16px; spacing: 10px;
-                        Text { text: "Find mission"; color: #F2F5FC; font-size: 17px; }
+                        HorizontalBox {
+                            spacing: 8px;
+                            Text { text: "Missions in local replica"; color: Theme.text; font-size: 17px; }
+                            Button { text: Strings.s-common-refresh; enabled: !root.busy; clicked => { root.collection-refresh-requested("mission"); } }
+                        }
+                        Text { text: root.mission-list-text; color: Theme.text-dim; wrap: word-wrap; }
+                        for item in root.mission-items: Button {
+                            text: item.title + " · " + item.status + " · " + item.id;
+                            enabled: !root.busy;
+                            clicked => { root.mission-id-input = item.id; root.mission-lookup-requested(item.id); }
+                        }
+                    }
+                }
+                Rectangle {
+                    background: Theme.surface; border-color: Theme.border; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px; spacing: 10px;
+                        Text { text: "Find mission"; color: Theme.text; font-size: 17px; }
                         LineEdit { placeholder-text: "16-byte ID JSON array: [12, 34, …]"; text <=> root.mission-id-input; enabled: !root.busy; }
-                        Button { text: root.busy ? "Loading…" : "View mission"; enabled: !root.busy && root.mission-id-input != ""; clicked => { root.mission-lookup-requested(root.mission-id-input); } }
+                        Button { text: root.busy ? Strings.s-common-loading : "View mission"; enabled: !root.busy && root.mission-id-input != ""; clicked => { root.mission-lookup-requested(root.mission-id-input); } }
                     }
                 }
                 if root.mission-detail-visible: Rectangle {
-                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    background: Theme.surface; border-color: Theme.border; border-width: 1px; border-radius: 8px;
                     VerticalBox {
                         padding: 16px; spacing: 8px;
-                        Text { text: root.mission-detail-title; color: #F2F5FC; font-size: 18px; }
-                        Text { text: root.mission-detail-status; color: #39D9FF; }
-                        Text { text: root.mission-detail-description; color: #AAB5CC; wrap: word-wrap; }
-                        Text { text: "Version " + root.mission-detail-version + " · Lifecycle " + root.mission-detail-lifecycle + " · Authority " + root.mission-detail-authority; color: #59657A; font-size: 11px; }
-                        Button { text: "Refresh"; enabled: !root.busy; clicked => { root.mission-lookup-requested(root.mission-id-input); } }
+                        Text { text: root.mission-detail-title; color: Theme.text; font-size: 18px; }
+                        Text { text: root.mission-detail-status; color: Theme.highlight; }
+                        Text { text: root.mission-detail-description; color: Theme.text-dim; wrap: word-wrap; }
+                        Text { text: "Version " + root.mission-detail-version + " · Lifecycle " + root.mission-detail-lifecycle + " · Authority " + root.mission-detail-authority; color: Theme.muted; font-size: 11px; }
+                        Button { text: Strings.s-common-refresh; enabled: !root.busy; clicked => { root.mission-lookup-requested(root.mission-id-input); } }
                     }
                 }
-                Text { text: root.mission-detail-message; color: #AAB5CC; wrap: word-wrap; }
-                Text { text: root.status; color: #59657A; wrap: word-wrap; }
+                Text { text: root.mission-detail-message; color: Theme.text-dim; wrap: word-wrap; }
+                Text { text: root.status; color: Theme.muted; wrap: word-wrap; }
             }
 
             if root.active-page == "Tasks": VerticalBox {
                 padding: 28px;
                 spacing: 14px;
-                Text { text: "Tasks"; color: #F2F5FC; font-size: 26px; }
-                Text { text: "Create a task or load one by its existing 16-byte ObjectId."; color: #AAB5CC; wrap: word-wrap; }
+                Text { text: Strings.s-tasks-title; color: Theme.text; font-size: 26px; }
+                Text { text: "Create a task or load one by its existing 16-byte ObjectId."; color: Theme.text-dim; wrap: word-wrap; }
                 Rectangle {
-                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    background: Theme.surface; border-color: Theme.border; border-width: 1px; border-radius: 8px;
                     VerticalBox {
                         padding: 16px; spacing: 10px;
-                        Text { text: "Create task"; color: #F2F5FC; font-size: 17px; }
-                        LineEdit { placeholder-text: "Task title"; text <=> root.task-title-input; enabled: !root.busy; }
-                        TextEdit { placeholder-text: "Description (optional)"; text <=> root.task-description-input; enabled: !root.busy; height: 72px; wrap: word-wrap; }
+                        Text { text: Strings.s-tasks-createtask; color: Theme.text; font-size: 17px; }
+                        LineEdit { placeholder-text: Strings.s-tasks-titleplaceholder; text <=> root.task-title-input; enabled: !root.busy; }
+                        TextEdit { placeholder-text: Strings.s-tasks-descriptionplaceholder; text <=> root.task-description-input; enabled: !root.busy; height: 72px; wrap: word-wrap; }
                         LineEdit { placeholder-text: "Mission ID JSON array (optional)"; text <=> root.task-mission-id-input; enabled: !root.busy; }
-                        Button { text: root.busy ? "Creating…" : "Create task"; enabled: !root.busy && root.task-title-input != ""; clicked => { root.task-create-requested(root.task-title-input, root.task-description-input, root.task-mission-id-input); } }
+                        Button { text: root.busy ? Strings.s-common-creating : Strings.s-tasks-createtask; enabled: !root.busy && root.task-title-input != ""; clicked => { root.task-create-requested(root.task-title-input, root.task-description-input, root.task-mission-id-input); } }
                     }
                 }
                 Rectangle {
-                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    background: Theme.surface; border-color: Theme.border; border-width: 1px; border-radius: 8px;
                     VerticalBox {
                         padding: 16px; spacing: 10px;
-                        Text { text: "Find task"; color: #F2F5FC; font-size: 17px; }
-                        LineEdit { placeholder-text: "16-byte ID JSON array: [12, 34, …]"; text <=> root.task-id-input; enabled: !root.busy; }
-                        Button { text: root.busy ? "Loading…" : "View task"; enabled: !root.busy && root.task-id-input != ""; clicked => { root.task-lookup-requested(root.task-id-input); } }
-                    }
-                }
-                if root.task-detail-visible: Rectangle {
-                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
-                    VerticalBox {
-                        padding: 16px; spacing: 8px;
-                        Text { text: root.task-detail-title; color: #F2F5FC; font-size: 18px; }
-                        Text { text: root.task-detail-status; color: #39D9FF; }
-                        Text { text: root.task-detail-description; color: #AAB5CC; wrap: word-wrap; }
-                        Text { text: "Version " + root.task-detail-version + " · Lifecycle " + root.task-detail-lifecycle + " · Authority " + root.task-detail-authority; color: #59657A; font-size: 11px; }
                         HorizontalBox {
                             spacing: 8px;
-                            if root.task-detail-status == "Draft": Button { text: "Mark ready"; enabled: !root.busy; clicked => { root.task-mark-ready-requested(); } }
-                            Button { text: "Refresh"; enabled: !root.busy; clicked => { root.task-lookup-requested(root.task-id-input); } }
+                            Text { text: "Tasks in local replica"; color: Theme.text; font-size: 17px; }
+                            Button { text: Strings.s-common-refresh; enabled: !root.busy; clicked => { root.collection-refresh-requested("task"); } }
+                        }
+                        Text { text: root.task-list-text; color: Theme.text-dim; wrap: word-wrap; }
+                        for item in root.task-items: Button {
+                            text: item.title + " · " + item.status + " · " + item.id;
+                            enabled: !root.busy;
+                            clicked => { root.task-id-input = item.id; root.task-lookup-requested(item.id); }
                         }
                     }
                 }
-                Text { text: root.task-detail-message; color: #AAB5CC; wrap: word-wrap; }
-                Text { text: root.status; color: #59657A; wrap: word-wrap; }
+                Rectangle {
+                    background: Theme.surface; border-color: Theme.border; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px; spacing: 10px;
+                        Text { text: "Find task"; color: Theme.text; font-size: 17px; }
+                        LineEdit { placeholder-text: "16-byte ID JSON array: [12, 34, …]"; text <=> root.task-id-input; enabled: !root.busy; }
+                        Button { text: root.busy ? Strings.s-common-loading : "View task"; enabled: !root.busy && root.task-id-input != ""; clicked => { root.task-lookup-requested(root.task-id-input); } }
+                    }
+                }
+                if root.task-detail-visible: Rectangle {
+                    background: Theme.surface; border-color: Theme.border; border-width: 1px; border-radius: 8px;
+                    VerticalBox {
+                        padding: 16px; spacing: 8px;
+                        Text { text: root.task-detail-title; color: Theme.text; font-size: 18px; }
+                        Text { text: root.task-detail-status; color: Theme.highlight; }
+                        Text { text: root.task-detail-description; color: Theme.text-dim; wrap: word-wrap; }
+                        Text { text: "Version " + root.task-detail-version + " · Lifecycle " + root.task-detail-lifecycle + " · Authority " + root.task-detail-authority; color: Theme.muted; font-size: 11px; }
+                        HorizontalBox {
+                            spacing: 8px;
+                            if root.task-detail-status == "Draft": Button { text: "Mark ready"; enabled: !root.busy; clicked => { root.task-mark-ready-requested(); } }
+                            Button { text: Strings.s-common-refresh; enabled: !root.busy; clicked => { root.task-lookup-requested(root.task-id-input); } }
+                        }
+                    }
+                }
+                Text { text: root.task-detail-message; color: Theme.text-dim; wrap: word-wrap; }
+                Text { text: root.status; color: Theme.muted; wrap: word-wrap; }
             }
 
             if root.active-page != "Overview" && root.active-page != "Settings" && root.active-page != "Missions" && root.active-page != "Tasks" && root.active-page != "Approvals" && root.active-page != "Messaging" && root.active-page != "Files" && root.active-page != "Notifications": VerticalBox {
                 padding: 28px; spacing: 18px;
-                Text { text: "Workspace"; color: #F2F5FC; font-size: 26px; }
-                Text { text: root.active-page; color: #39D9FF; font-size: 18px; }
-                Text { text: "The native Desktop shell is active. This module's operational screen is being implemented in its assigned migration stage."; color: #E0E5F5; wrap: word-wrap; }
+                Text { text: "Workspace"; color: Theme.text; font-size: 26px; }
+                Text { text: root.active-page; color: Theme.highlight; font-size: 18px; }
+                Text { text: "The native Desktop shell is active. This module's operational screen is being implemented in its assigned migration stage."; color: Theme.text; wrap: word-wrap; }
                 Rectangle {
-                    background: #020728; border-color: #1747FF; border-width: 1px; border-radius: 8px;
+                    background: Theme.surface; border-color: Theme.border; border-width: 1px; border-radius: 8px;
                     VerticalBox {
                         padding: 18px;
-                        Text { text: "Session secured in Rust · organization-scoped runtime · command/query adapter"; color: #E0E5F5; wrap: word-wrap; }
+                        Text { text: "Session secured in Rust · organization-scoped runtime · command/query adapter"; color: Theme.text; wrap: word-wrap; }
                     }
                 }
-                Text { text: root.status; color: #59657A; wrap: word-wrap; }
+                Text { text: root.status; color: Theme.muted; wrap: word-wrap; }
             }
         }
     }

@@ -165,6 +165,35 @@ async fn ensure_aggregate_belongs_to_organization(
     Ok(())
 }
 
+/// Validates target scope for tenant/user-scoped list queries before dispatch.
+/// Returns `true` when `query_type` is one of the approved list queries, or
+/// `false` when the caller must perform the aggregate-organization lookup.
+fn validate_list_query_target(
+    query_type: &str,
+    target_id: ObjectId,
+    summary: &SessionSummary,
+) -> Result<bool, String> {
+    match query_type {
+        "ListNotifications" => {
+            if target_id != summary.user_id {
+                return Err(
+                    "ListNotifications is restricted to the active session user".to_string(),
+                );
+            }
+            Ok(true)
+        }
+        "ListMissions" | "ListTasks" | "ListConversations" | "ListMessages" => {
+            if target_id != summary.organization_id {
+                return Err(format!(
+                    "{query_type} is restricted to the active session organization"
+                ));
+            }
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
+}
+
 /// Thin, session-bound bridge from native Slint screens to client-composition.
 #[derive(Clone)]
 pub struct DesktopCommandQueryAdapter {
@@ -277,10 +306,7 @@ impl DesktopCommandQueryAdapter {
         let (summary, generation) = self.session_guard().await?;
         let state = self.app_state().await?;
         let query_type = query_type.into();
-        if query_type == "ListNotifications" && target_id != summary.user_id {
-            return Err("ListNotifications is restricted to the active session user".to_string());
-        }
-        if query_type != "ListNotifications" {
+        if !validate_list_query_target(&query_type, target_id, &summary)? {
             ensure_aggregate_belongs_to_organization(&state, target_id, summary.organization_id)
                 .await?;
         }
@@ -590,5 +616,35 @@ mod tests {
             device
         )
         .is_err());
+    }
+
+    #[test]
+    fn list_query_targets_are_scoped_to_active_user_or_organization() {
+        let summary = summary();
+        assert_eq!(
+            validate_list_query_target("ListNotifications", summary.user_id, &summary),
+            Ok(true)
+        );
+        assert!(
+            validate_list_query_target("ListNotifications", summary.organization_id, &summary)
+                .is_err()
+        );
+        for query_type in [
+            "ListMissions",
+            "ListTasks",
+            "ListConversations",
+            "ListMessages",
+        ] {
+            assert_eq!(
+                validate_list_query_target(query_type, summary.organization_id, &summary),
+                Ok(true)
+            );
+            assert!(validate_list_query_target(query_type, summary.user_id, &summary).is_err());
+            assert!(validate_list_query_target(query_type, ObjectId([9; 16]), &summary).is_err());
+        }
+        assert_eq!(
+            validate_list_query_target("GetMission", summary.organization_id, &summary),
+            Ok(false)
+        );
     }
 }

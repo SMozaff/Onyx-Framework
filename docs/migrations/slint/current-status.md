@@ -100,3 +100,9 @@ Preserve original IDs for cross-reference; SL-R numbers are navigation groupings
 | DOC-BOUND-01 | Plan exists at canonical repository path; review/approval still outstanding |
 | DEPLOY-01 | Open or unverified; consult original acceptance criteria |
 | I18N-DOC-01 | Open or unverified; consult original acceptance criteria |
+
+## EX-06..EX-10 implementation candidate (2026-12-15)
+
+Owner-approved EX-06..EX-10 implementation candidates were prepared on `feat/slint-ex06-ex10-completion` (see [execution register](execution-register.md#ex-06ex-10-owner-approved-implementation-candidate-2026-12-15) and [decision log](decision-log.md#owner-decisions-for-remaining-execution-register-stages--2026-12-15)). Source now includes: C-09 dedicated API fixture schema/validator/fixtures; Q-14 non-secret per-app preference store with Admin/Desktop wiring and generated Desktop i18n catalog; 13 Persian placeholder translations with 6 intentional identical keys retained; tenant-scoped local list query handlers/adapter scoping and Desktop list/select UI over local replica; isolated two-client composition/keyring-mock regression test; EX-10 preview rollback/upgrade/uninstall evidence scaffold.
+
+This is not acceptance. Hosted CI for the pushed revision, real OS keyring/manual non-production Worker evidence, GUI accessibility/Persian/RTL/platform evidence, signing/installer/channel/stable release decisions, and Contract Freeze remain outstanding.

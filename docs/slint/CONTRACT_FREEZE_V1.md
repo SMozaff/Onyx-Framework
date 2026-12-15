@@ -193,3 +193,15 @@ Gate 0b was closed by project-owner direction with open technical exceptions. Th
 The previous evidence requirement for **Tauri/Slint coexistence** is superseded by the owner's 2026-12-08 direction to remove Tauri. It is replaced by a requirement to verify the Slint-only session/data-directory/keyring behavior and ensure the stable Slint keyring namespace is preserved.
 
 **Not claimed:** no Windows/macOS/Linux GUI runtime certification, OS-keyring round-trip evidence, Persian/IME/RTL/accessibility certification, macOS package, stable signed installer, or production deployment is claimed. Contract Freeze v1 remains **DRAFT / NOT FROZEN**; Gate 0b remains closed by owner direction with open technical exceptions, not technically passed.
+
+## Dated amendment — 2026-12-15 (EX-06..EX-10 implementation candidates; still DRAFT)
+
+Owner decisions for EX-06..EX-10 were recorded in `docs/migrations/slint/decision-log.md` on 2026-12-15. Source candidates were prepared on `feat/slint-ex06-ex10-completion`:
+
+- **C-09:** dedicated API fixture schema/validator/fixtures added (`shared/fixtures/api-fixture.schema.json`, `scripts/verify/validate-api-fixtures.mjs`, Worker fixture test). Diagnostics schema and SQL fixtures remain separate.
+- **C-06/Q-14:** shared non-secret `preferences.json` schema v1 implemented (`client-composition::preferences`) with Admin/Desktop load-before-first-frame and explicit controls; Desktop generated i18n catalog added; 13 Persian placeholder values translated and owner-approved by exact diff. RTL/window-direction behavior is not claimed beyond existing Slint/Flexbox capability evidence.
+- **C-02/EX-08:** tenant-scoped local read-only list queries (`ListMissions/Tasks/Conversations/Messages`) and Desktop adapter scope validation were added; no new backend routes.
+- **C-08/C-10/EX-09:** isolated two-client composition test added (separate SQLite/keyring mock stores). Real OS keyring and live non-production Worker convergence remain unproven.
+- **C-11/EX-10:** preview rollback/upgrade/uninstall/evidence scaffold added; unsigned preview labels retained.
+
+This amendment records implementation candidates and evidence boundaries only. It does **not** freeze any contract, close Gate 0b technical exceptions, authorize deployment/release, or substitute hosted CI/manual platform acceptance.

@@ -136,6 +136,77 @@ impl QueryHandler for ListNotificationsHandler {
     }
 }
 
+/// Tenant-scoped, read-only collection projection over the local SQLite
+/// replica. Approved for `ListMissions`, `ListTasks`, `ListConversations` and
+/// `ListMessages` on 2026-12-15. The registry's established wire contract
+/// returns a loaded-like object whose `aggregate` contains one array under
+/// `response_field`. Ordering is deterministic: newest `updated_at` first,
+/// then ascending raw aggregate ID bytes for ties.
+pub struct ListAggregatesHandler {
+    pool: SqlitePool,
+    organization_id: OrganizationId,
+    aggregate_type: &'static str,
+    response_field: &'static str,
+}
+
+impl ListAggregatesHandler {
+    pub fn new(
+        pool: SqlitePool,
+        organization_id: OrganizationId,
+        aggregate_type: &'static str,
+        response_field: &'static str,
+    ) -> Self {
+        Self {
+            pool,
+            organization_id,
+            aggregate_type,
+            response_field,
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl QueryHandler for ListAggregatesHandler {
+    async fn handle_query(&self, _target_id: ObjectId) -> Result<Option<Loaded>, RepositoryError> {
+        let states: Vec<String> = sqlx::query_scalar(
+            "SELECT state FROM aggregates \
+             WHERE aggregate_type = ? AND organization_id = ? \
+             ORDER BY updated_at DESC, id ASC",
+        )
+        .bind(self.aggregate_type)
+        .bind(self.organization_id.0.to_vec())
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|error| {
+            let message = format!("listing {} aggregates: {error}", self.aggregate_type);
+            RepositoryError::Unknown(message)
+        })?;
+
+        let items = states
+            .into_iter()
+            .map(|state| {
+                serde_json::from_str::<serde_json::Value>(&state).map_err(|error| {
+                    let message = format!("decoding {} state: {error}", self.aggregate_type);
+                    RepositoryError::SerializationError(message)
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let mut aggregate = serde_json::Map::new();
+        aggregate.insert(
+            self.response_field.to_string(),
+            serde_json::Value::Array(items),
+        );
+
+        Ok(Some(Loaded {
+            aggregate: serde_json::Value::Object(aggregate),
+            version: ObjectVersion::INITIAL,
+            lifecycle_epoch: LifecycleEpoch::INITIAL,
+            authority_epoch: AuthorityEpoch::INITIAL,
+        }))
+    }
+}
+
 pub struct QueryRegistry {
     handlers: HashMap<String, Box<dyn QueryHandler>>,
 }

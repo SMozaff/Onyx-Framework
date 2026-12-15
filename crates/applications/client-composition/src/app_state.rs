@@ -41,7 +41,9 @@ use crate::handlers::{
     NotificationDecisionHandler, PolicyCreationHandler, PolicyDecisionHandler, TaskCreationHandler,
     TaskDecisionHandler, UploadSessionCreationHandler, UploadSessionDecisionHandler,
 };
-use crate::query_registry::{ListNotificationsHandler, LoadAggregateHandler, QueryRegistry};
+use crate::query_registry::{
+    ListAggregatesHandler, ListNotificationsHandler, LoadAggregateHandler, QueryRegistry,
+};
 use crate::sync_agent::{SyncAgent, SyncAgentConfig};
 
 /// Every `MissionCommand` variant other than `CreateMission` (see
@@ -528,6 +530,40 @@ impl AppState {
         query_registry.register(
             "ListNotifications",
             ListNotificationsHandler::new(pool.clone(), config.organization_id),
+        );
+        // Owner-approved minimal tenant-scoped read-only local collections
+        // (2026-12-15). No backend route is added; every list is bound to
+        // this AppState's organization_id inside QueryRegistry.
+        query_registry.register(
+            "ListMissions",
+            ListAggregatesHandler::new(
+                pool.clone(),
+                config.organization_id,
+                "mission",
+                "missions",
+            ),
+        );
+        query_registry.register(
+            "ListTasks",
+            ListAggregatesHandler::new(pool.clone(), config.organization_id, "task", "tasks"),
+        );
+        query_registry.register(
+            "ListConversations",
+            ListAggregatesHandler::new(
+                pool.clone(),
+                config.organization_id,
+                "conversation",
+                "conversations",
+            ),
+        );
+        query_registry.register(
+            "ListMessages",
+            ListAggregatesHandler::new(
+                pool.clone(),
+                config.organization_id,
+                "message",
+                "messages",
+            ),
         );
 
         let event_bus = Arc::new(EventBus::new(config.event_bus_capacity));
