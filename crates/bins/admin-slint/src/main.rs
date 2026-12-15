@@ -8,11 +8,15 @@ mod id_display;
 mod legal_hold;
 mod orgs;
 mod policy;
+mod preferences;
 mod profiles;
 mod settings;
 mod users;
 
 use auth::LoginError;
+use client_composition::preferences::{
+    Language as PreferenceLanguage, Preferences, PreferencesStore, Theme as PreferenceTheme,
+};
 use i18n::{text, Lang};
 use slint::{Model, ModelRc, VecModel};
 use std::cell::Cell;
@@ -949,10 +953,37 @@ fn new_request_id() -> String {
     format!("admin-{nanos}")
 }
 
+fn lang_from_preferences(preferences: Preferences) -> Lang {
+    match preferences.language {
+        PreferenceLanguage::En => Lang::En,
+        PreferenceLanguage::Fa => Lang::Fa,
+    }
+}
+
+fn apply_preferences(ui: &AppWindow, preferences: Preferences) {
+    apply_language(ui, lang_from_preferences(preferences));
+    ui.global::<Theme>()
+        .set_dark(preferences.theme == PreferenceTheme::Dark);
+}
+
+fn persist_preferences(store: &Option<PreferencesStore>, preferences: Preferences) {
+    if let Some(store) = store {
+        // Preference persistence failure must not block UI use or sign out.
+        let _ = store.save(preferences);
+    }
+}
+
 fn main() -> Result<(), slint::PlatformError> {
     let ui = AppWindow::new()?;
-    apply_language(&ui, Lang::En);
-    let lang = Rc::new(Cell::new(Lang::En));
+    let preference_store = preferences::store();
+    let initial_preferences = preference_store
+        .as_ref()
+        .map(PreferencesStore::load)
+        .unwrap_or_default();
+    apply_preferences(&ui, initial_preferences);
+    let preference_store = Rc::new(preference_store);
+    let current_preferences = Rc::new(Cell::new(initial_preferences));
+    let lang = Rc::new(Cell::new(lang_from_preferences(initial_preferences)));
     // Memory-only session slot (Q-01): never written to disk or the keyring.
     let session: SessionSlot = Arc::new(AdminContext::default());
     let exit_session = session.clone();
@@ -965,11 +996,36 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let weak = ui.as_weak();
     let lang_for_switch = lang.clone();
+    let preferences_for_language = current_preferences.clone();
+    let store_for_language = preference_store.clone();
     ui.on_select_language(move |tag| {
         // An unsupported tag is ignored and the current language stays active.
         if let (Some(ui), Some(new_lang)) = (weak.upgrade(), Lang::from_tag(&tag)) {
             lang_for_switch.set(new_lang);
-            apply_language(&ui, new_lang);
+            let mut updated = preferences_for_language.get();
+            updated.language = match new_lang {
+                Lang::En => PreferenceLanguage::En,
+                Lang::Fa => PreferenceLanguage::Fa,
+            };
+            preferences_for_language.set(updated);
+            apply_preferences(&ui, updated);
+            persist_preferences(store_for_language.as_ref(), updated);
+        }
+    });
+
+    let weak = ui.as_weak();
+    let preferences_for_theme = current_preferences.clone();
+    let store_for_theme = preference_store.clone();
+    ui.on_toggle_theme(move || {
+        if let Some(ui) = weak.upgrade() {
+            let mut updated = preferences_for_theme.get();
+            updated.theme = match updated.theme {
+                PreferenceTheme::Light => PreferenceTheme::Dark,
+                PreferenceTheme::Dark => PreferenceTheme::Light,
+            };
+            preferences_for_theme.set(updated);
+            apply_preferences(&ui, updated);
+            persist_preferences(store_for_theme.as_ref(), updated);
         }
     });
 

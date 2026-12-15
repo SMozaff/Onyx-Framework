@@ -281,6 +281,7 @@ export component AppWindow inherits Window {
     in-out property <[string]> class-options: ["", "top_level_manager", "senior_manager", "team_leader", "supervisor", "staff"];
 
     callback select-language(string);
+    callback toggle-theme();
     callback sign-in(string, string);
     callback sign-out();
     callback select-page(int);
@@ -330,7 +331,7 @@ export component AppWindow inherits Window {
             }
             Button {
                 text: Theme.dark ? Strings.theme-light : Strings.theme-dark;
-                clicked => { Theme.dark = !Theme.dark; }
+                clicked => { root.toggle-theme(); }
             }
         }
 

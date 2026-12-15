@@ -4,6 +4,8 @@
 //! the session-bound command/query adapter. Secrets remain in Rust and the
 //! platform keyring; Slint receives presentation-only state.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     Arc, Mutex,
@@ -11,7 +13,12 @@ use std::sync::{
 use std::time::Duration;
 
 use adapter::DesktopCommandQueryAdapter;
+use client_composition::preferences::{
+    Language as PreferenceLanguage, Preferences, PreferencesStore, Theme as PreferenceTheme,
+};
 use composition::{LoginFailure, PasswordFailure, SlintComposition};
+use i18n::{text, Lang};
+use slint::{ModelRc, VecModel};
 use platform_contracts::CommandEnvelope;
 use platform_kernel::ObjectId;
 use serde_json::Value;
@@ -20,10 +27,131 @@ pub mod adapter;
 pub mod composition;
 pub mod desktop_views;
 pub mod device;
+mod i18n;
+mod i18n_catalog;
 
 slint::include_modules!();
 
 type SharedComposition = Arc<Mutex<Option<Arc<SlintComposition>>>>;
+
+fn apply_language(ui: &DesktopWindow, lang: Lang) {
+    let s = ui.global::<Strings>();
+    s.set_s_app_name(text(lang, "app.name").into());
+    s.set_s_approvals_notawaitingapproval(text(lang, "approvals.notAwaitingApproval").into());
+    s.set_s_approvals_title(text(lang, "approvals.title").into());
+    s.set_s_auth_changepasswordbody(text(lang, "auth.changePasswordBody").into());
+    s.set_s_auth_changepasswordsubmit(text(lang, "auth.changePasswordSubmit").into());
+    s.set_s_auth_changepasswordtitle(text(lang, "auth.changePasswordTitle").into());
+    s.set_s_auth_changingpassword(text(lang, "auth.changingPassword").into());
+    s.set_s_auth_currentpassword(text(lang, "auth.currentPassword").into());
+    s.set_s_auth_logout(text(lang, "auth.logOut").into());
+    s.set_s_auth_newpassword(text(lang, "auth.newPassword").into());
+    s.set_s_auth_password(text(lang, "auth.password").into());
+    s.set_s_auth_signin(text(lang, "auth.signIn").into());
+    s.set_s_auth_signingin(text(lang, "auth.signingIn").into());
+    s.set_s_auth_signingout(text(lang, "auth.signingOut").into());
+    s.set_s_auth_signintoonyx(text(lang, "auth.signInToOnyx").into());
+    s.set_s_auth_signout(text(lang, "auth.signOut").into());
+    s.set_s_auth_staffidentifier(text(lang, "auth.staffIdentifier").into());
+    s.set_s_auth_useorgcredentialsnative(text(lang, "auth.useOrgCredentialsNative").into());
+    s.set_s_common_accept(text(lang, "common.accept").into());
+    s.set_s_common_account(text(lang, "common.account").into());
+    s.set_s_common_addmemberuserid(text(lang, "common.addMemberUserId").into());
+    s.set_s_common_approve(text(lang, "common.approve").into());
+    s.set_s_common_close(text(lang, "common.close").into());
+    s.set_s_common_connections(text(lang, "common.connections").into());
+    s.set_s_common_createconversation(text(lang, "common.createConversation").into());
+    s.set_s_common_creating(text(lang, "common.creating").into());
+    s.set_s_common_decline(text(lang, "common.decline").into());
+    s.set_s_common_edit(text(lang, "common.edit").into());
+    s.set_s_common_english(text(lang, "common.english").into());
+    s.set_s_common_farsi(text(lang, "common.farsi").into());
+    s.set_s_common_loading(text(lang, "common.loading").into());
+    s.set_s_common_lookupbyconversationid(text(lang, "common.lookupByConversationId").into());
+    s.set_s_common_messagetextplaceholder(text(lang, "common.messageTextPlaceholder").into());
+    s.set_s_common_parentsupergroupid(text(lang, "common.parentSupergroupId").into());
+    s.set_s_common_redact(text(lang, "common.redact").into());
+    s.set_s_common_refresh(text(lang, "common.refresh").into());
+    s.set_s_common_reject(text(lang, "common.reject").into());
+    s.set_s_common_retry(text(lang, "common.retry").into());
+    s.set_s_common_sendconnectionrequest(text(lang, "common.sendConnectionRequest").into());
+    s.set_s_common_upload(text(lang, "common.upload").into());
+    s.set_s_common_uploading(text(lang, "common.uploading").into());
+    s.set_s_common_viewmessagebyid(text(lang, "common.viewMessageById").into());
+    s.set_s_common_viewrequestbyid(text(lang, "common.viewRequestById").into());
+    s.set_s_dashboard_commandcenteroverview(text(lang, "dashboard.commandCenterOverview").into());
+    s.set_s_dashboard_openconflicts(text(lang, "dashboard.openConflicts").into());
+    s.set_s_dashboard_openmissions(text(lang, "dashboard.openMissions").into());
+    s.set_s_dashboard_opentasks(text(lang, "dashboard.openTasks").into());
+    s.set_s_dashboard_pendingoutbox(text(lang, "dashboard.pendingOutbox").into());
+    s.set_s_dashboard_reviewapprovals(text(lang, "dashboard.reviewApprovals").into());
+    s.set_s_dashboard_syncstatus(text(lang, "dashboard.syncStatus").into());
+    s.set_s_dashboard_title(text(lang, "dashboard.title").into());
+    s.set_s_files_archive(text(lang, "files.archive").into());
+    s.set_s_files_contenthash(text(lang, "files.contentHash").into());
+    s.set_s_files_downloadfile(text(lang, "files.downloadFile").into());
+    s.set_s_files_lookupbyfileid(text(lang, "files.lookupByFileId").into());
+    s.set_s_files_quarantine(text(lang, "files.quarantine").into());
+    s.set_s_files_revoke(text(lang, "files.revoke").into());
+    s.set_s_files_title(text(lang, "files.title").into());
+    s.set_s_files_uploadfile(text(lang, "files.uploadFile").into());
+    s.set_s_files_useridplaceholder(text(lang, "files.userIdPlaceholder").into());
+    s.set_s_language_note(text(lang, "language.note").into());
+    s.set_s_language_title(text(lang, "language.title").into());
+    s.set_s_missions_createmission(text(lang, "missions.createMission").into());
+    s.set_s_missions_lookupbymissionid(text(lang, "missions.lookupByMissionId").into());
+    s.set_s_missions_nameplaceholder(text(lang, "missions.namePlaceholder").into());
+    s.set_s_missions_nomissionsyet(text(lang, "missions.noMissionsYet").into());
+    s.set_s_missions_title(text(lang, "missions.title").into());
+    s.set_s_nav_approvals(text(lang, "nav.approvals").into());
+    s.set_s_nav_files(text(lang, "nav.files").into());
+    s.set_s_nav_menu(text(lang, "nav.menu").into());
+    s.set_s_nav_messaging(text(lang, "nav.messaging").into());
+    s.set_s_nav_missions(text(lang, "nav.missions").into());
+    s.set_s_nav_notifications(text(lang, "nav.notifications").into());
+    s.set_s_nav_overview(text(lang, "nav.overview").into());
+    s.set_s_nav_settings(text(lang, "nav.settings").into());
+    s.set_s_nav_tasks(text(lang, "nav.tasks").into());
+    s.set_s_notifications_acknowledge(text(lang, "notifications.acknowledge").into());
+    s.set_s_notifications_desktoplocalreplicanote(
+        text(lang, "notifications.desktopLocalReplicaNote").into(),
+    );
+    s.set_s_notifications_title(text(lang, "notifications.title").into());
+    s.set_s_settings_cloudservicenote(text(lang, "settings.cloudServiceNote").into());
+    s.set_s_settings_notificationsfuturemodule(
+        text(lang, "settings.notificationsFutureModule").into(),
+    );
+    s.set_s_settings_notificationstitle(text(lang, "settings.notificationsTitle").into());
+    s.set_s_settings_title(text(lang, "settings.title").into());
+    s.set_s_status_submitted(text(lang, "status.submitted").into());
+    s.set_s_tasks_createtask(text(lang, "tasks.createTask").into());
+    s.set_s_tasks_descriptionplaceholder(text(lang, "tasks.descriptionPlaceholder").into());
+    s.set_s_tasks_lookupbytaskid(text(lang, "tasks.lookupByTaskId").into());
+    s.set_s_tasks_notasks(text(lang, "tasks.noTasks").into());
+    s.set_s_tasks_title(text(lang, "tasks.title").into());
+    s.set_s_tasks_titleplaceholder(text(lang, "tasks.titlePlaceholder").into());
+    s.set_s_theme_dark(text(lang, "theme.dark").into());
+    s.set_s_theme_light(text(lang, "theme.light").into());
+    s.set_s_theme_title(text(lang, "theme.title").into());
+}
+
+fn apply_preferences(ui: &DesktopWindow, preferences: Preferences) {
+    let lang = match preferences.language {
+        PreferenceLanguage::En => Lang::En,
+        PreferenceLanguage::Fa => Lang::Fa,
+    };
+    apply_language(ui, lang);
+    ui.global::<Theme>()
+        .set_dark(preferences.theme == PreferenceTheme::Dark);
+}
+
+fn persist_preferences(store: &Option<PreferencesStore>, preferences: Preferences) {
+    if let Some(store) = store {
+        // Preference persistence failure must not block UI use or sign out.
+        let _ = store.save(preferences);
+    }
+}
+
 
 fn current_composition(state: &SharedComposition) -> Option<Arc<SlintComposition>> {
     state
@@ -280,6 +408,15 @@ fn reset_session_ui(ui: &DesktopWindow) {
     ui.set_messaging_recipient_user_id("".into());
     ui.set_messaging_connection_request_id("".into());
     ui.set_messaging_action_result("Sign in to use Messaging and Connections.".into());
+    ui.set_conversation_list_text("Sign in to load conversations.".into());
+    ui.set_selected_conversation_id("".into());
+    ui.set_message_list_conversation_id("".into());
+    ui.set_message_list_text("Sign in to load messages.".into());
+    ui.set_task_list_text("Sign in to load tasks.".into());
+    ui.set_mission_list_text("Sign in to load missions.".into());
+    ui.set_mission_items(ModelRc::new(VecModel::from(Vec::<MissionListItem>::new())));
+    ui.set_task_items(ModelRc::new(VecModel::from(Vec::<TaskListItem>::new())));
+    ui.set_conversation_items(ModelRc::new(VecModel::from(Vec::<ConversationListItem>::new())));
     ui.set_file_asset_id_input("".into());
     ui.set_adapter_response("".into());
     ui.set_active_page("Overview".into());
@@ -964,6 +1101,49 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ui = DesktopWindow::new()?;
     if let Some(label) = option_env!("ONYX_TEST_BUILD_LABEL") {
         ui.set_build_label(format!(" — {label}").into());
+    }
+    let preference_store = device::data_dir().ok().map(PreferencesStore::new);
+    let initial_preferences = preference_store
+        .as_ref()
+        .map(PreferencesStore::load)
+        .unwrap_or_default();
+    apply_preferences(&ui, initial_preferences);
+    let preference_store = Rc::new(preference_store);
+    let current_preferences = Rc::new(Cell::new(initial_preferences));
+
+    {
+        let ui_ref = ui.as_weak();
+        let preferences = Rc::clone(&current_preferences);
+        let store = Rc::clone(&preference_store);
+        ui.on_select_language(move |tag| {
+            if let (Some(ui), Some(new_lang)) = (ui_ref.upgrade(), Lang::from_tag(tag.as_str())) {
+                let mut updated = preferences.get();
+                updated.language = match new_lang {
+                    Lang::En => PreferenceLanguage::En,
+                    Lang::Fa => PreferenceLanguage::Fa,
+                };
+                preferences.set(updated);
+                apply_preferences(&ui, updated);
+                persist_preferences(store.as_ref(), updated);
+            }
+        });
+    }
+    {
+        let ui_ref = ui.as_weak();
+        let preferences = Rc::clone(&current_preferences);
+        let store = Rc::clone(&preference_store);
+        ui.on_toggle_theme(move || {
+            if let Some(ui) = ui_ref.upgrade() {
+                let mut updated = preferences.get();
+                updated.theme = match updated.theme {
+                    PreferenceTheme::Light => PreferenceTheme::Dark,
+                    PreferenceTheme::Dark => PreferenceTheme::Light,
+                };
+                preferences.set(updated);
+                apply_preferences(&ui, updated);
+                persist_preferences(store.as_ref(), updated);
+            }
+        });
     }
 
     let composition: SharedComposition = Arc::new(Mutex::new(None));
@@ -1751,6 +1931,172 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 format!("Could not acknowledge notification: {error}").into(),
                             );
                         }
+                    }
+                }
+            });
+        });
+    });
+
+    // EX-08: tenant-scoped local collection lists and conversation selection.
+    let collection_state = Arc::clone(&composition);
+    let collection_handle = runtime.handle().clone();
+    let collection_weak = ui.as_weak();
+    ui.on_collection_refresh_requested(move |kind| {
+        let kind = kind.to_string();
+        let Some(composition) = current_composition(&collection_state) else {
+            if let Some(ui) = collection_weak.upgrade() {
+                let message = text(Lang::En, "common.connectionLost").to_string();
+                match kind.as_str() {
+                    "mission" => ui.set_mission_list_text(message.into()),
+                    "task" => ui.set_task_list_text(message.into()),
+                    _ => ui.set_conversation_list_text(message.into()),
+                }
+            }
+            return;
+        };
+        let weak = collection_weak.clone();
+        let kind_for_result = kind.clone();
+        collection_handle.spawn(async move {
+            let result = async {
+                let summary = composition
+                    .current_summary()
+                    .await
+                    .ok_or_else(|| "no active session".to_string())?;
+                let query = match kind.as_str() {
+                    "mission" => "ListMissions",
+                    "task" => "ListTasks",
+                    "conversation" => "ListConversations",
+                    other => return Err(format!("unsupported collection kind {other}")),
+                };
+                let adapter = DesktopCommandQueryAdapter::new(composition);
+                adapter
+                    .execute_query(query, summary.organization_id)
+                    .await
+            }
+            .await;
+            let _ = slint::invoke_from_event_loop(move || {
+                let Some(ui) = weak.upgrade() else { return };
+                match result {
+                    Ok(value) => match kind_for_result.as_str() {
+                        "mission" => {
+                            let rows = desktop_views::mission_list_rows(&value);
+                            let count = rows.len();
+                            let items: Vec<MissionListItem> = rows
+                                .into_iter()
+                                .map(|row| MissionListItem {
+                                    id: row.id.into(),
+                                    title: row.title.into(),
+                                    status: row.status.into(),
+                                })
+                                .collect();
+                            ui.set_mission_items(ModelRc::new(VecModel::from(items)));
+                            ui.set_mission_list_text(
+                                format!("{count} missions loaded from the local replica.").into(),
+                            );
+                        }
+                        "task" => {
+                            let rows = desktop_views::task_list_rows(&value);
+                            let count = rows.len();
+                            let items: Vec<TaskListItem> = rows
+                                .into_iter()
+                                .map(|row| TaskListItem {
+                                    id: row.id.into(),
+                                    title: row.title.into(),
+                                    status: row.status.into(),
+                                })
+                                .collect();
+                            ui.set_task_items(ModelRc::new(VecModel::from(items)));
+                            ui.set_task_list_text(
+                                format!("{count} tasks loaded from the local replica.").into(),
+                            );
+                        }
+                        _ => {
+                            let rows = desktop_views::conversation_list_rows(&value);
+                            let count = rows.len();
+                            let items: Vec<ConversationListItem> = rows
+                                .into_iter()
+                                .map(|row| ConversationListItem {
+                                    id: row.id.into(),
+                                    conversation_type: row.conversation_type.into(),
+                                    status: row.status.into(),
+                                })
+                                .collect();
+                            ui.set_conversation_items(ModelRc::new(VecModel::from(items)));
+                            ui.set_conversation_list_text(
+                                format!("{count} conversations loaded from the local replica.")
+                                    .into(),
+                            );
+                        }
+                    },
+                    Err(error) => {
+                        let message = format!("Could not load collection: {error}");
+                        match kind_for_result.as_str() {
+                            "mission" => ui.set_mission_list_text(message.into()),
+                            "task" => ui.set_task_list_text(message.into()),
+                            _ => ui.set_conversation_list_text(message.into()),
+                        }
+                    }
+                }
+            });
+        });
+    });
+
+    let conversation_state = Arc::clone(&composition);
+    let conversation_handle = runtime.handle().clone();
+    let conversation_weak = ui.as_weak();
+    ui.on_conversation_select_requested(move |raw_id| {
+        let selected_id = match desktop_views::parse_object_id_wire(raw_id.as_str()) {
+            Ok(id) => id,
+            Err(error) => {
+                if let Some(ui) = conversation_weak.upgrade() {
+                    ui.set_message_list_text(format!("Invalid conversation ID: {error}").into());
+                }
+                return;
+            }
+        };
+        if let Some(ui) = conversation_weak.upgrade() {
+            ui.set_messaging_conversation_id(raw_id.into());
+            ui.set_selected_conversation_id(raw_id.into());
+            ui.set_message_list_text("Loading messages…".into());
+        }
+        let Some(composition) = current_composition(&conversation_state) else {
+            if let Some(ui) = conversation_weak.upgrade() {
+                ui.set_message_list_text("The secure workspace is not initialized.".into());
+            }
+            return;
+        };
+        let weak = conversation_weak.clone();
+        conversation_handle.spawn(async move {
+            let result = async {
+                let summary = composition
+                    .current_summary()
+                    .await
+                    .ok_or_else(|| "no active session".to_string())?;
+                let adapter = DesktopCommandQueryAdapter::new(composition);
+                adapter
+                    .execute_query("ListMessages", summary.organization_id)
+                    .await
+            }
+            .await;
+            let _ = slint::invoke_from_event_loop(move || {
+                let Some(ui) = weak.upgrade() else { return };
+                match result {
+                    Ok(value) => {
+                        let rendered =
+                            desktop_views::conversation_message_text(&value, selected_id);
+                        if rendered.is_empty() {
+                            ui.set_message_list_text(
+                                "No messages found for this conversation in the local replica."
+                                    .into(),
+                            );
+                        } else {
+                            ui.set_message_list_text(rendered.into());
+                        }
+                    }
+                    Err(error) => {
+                        ui.set_message_list_text(
+                            format!("Could not load messages: {error}").into(),
+                        );
                     }
                 }
             });

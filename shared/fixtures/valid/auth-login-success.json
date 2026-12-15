@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "auth-login-success",
+  "fixture_kind": "endpoint",
+  "provenance": {
+    "origin": "api-contract",
+    "source_commit": "d79d587033cc1ad84c4ff1cb369cff5980129bf7",
+    "source_path": "deploy/cloudflare/edge-gateway/src/index.ts",
+    "captured_at": "2026-12-15T00:00:00Z"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/auth/login",
+    "body": {
+      "username": "staff-example",
+      "password": "not-a-real-password",
+      "organization": "11111111-1111-1111-1111-111111111111"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "access_token": "header.payload.signature",
+      "refresh_token": "header.payload.signature",
+      "expires_in": 3600,
+      "user": {
+        "id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+        "username": "staff-example",
+        "email": "staff@example.invalid",
+        "onyx_id": "2510-0001",
+        "organization_id": "11111111-1111-1111-1111-111111111111",
+        "is_admin": false,
+        "class": "staff",
+        "role": "STAFF",
+        "must_change_password": true
+      }
+    }
+  }
+}

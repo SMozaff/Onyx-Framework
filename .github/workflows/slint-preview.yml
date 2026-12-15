@@ -6,9 +6,12 @@ on:
     paths:
       - "Cargo.toml"
       - "Cargo.lock"
+      - "crates/applications/client-composition/**"
       - "crates/bins/desktop-slint/**"
       - "crates/bins/admin-slint/**"
       - "scripts/generate-cargo-sbom.mjs"
+      - "scripts/sync-i18n.mjs"
+      - "shared/i18n/**"
       - ".github/workflows/slint-preview.yml"
       - "crates/transports/relay-websocket-adapter/**"
   push:

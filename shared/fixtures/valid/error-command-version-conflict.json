@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "error-command-version-conflict",
+  "fixture_kind": "error",
+  "provenance": {
+    "origin": "worker-error",
+    "source_commit": "d79d587033cc1ad84c4ff1cb369cff5980129bf7",
+    "source_path": "deploy/cloudflare/edge-gateway/src/index.ts"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/command",
+    "body": {
+      "operation_id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+      "correlation_id": "correlation-example"
+    }
+  },
+  "response": {
+    "status": 409,
+    "body": {
+      "success": false,
+      "operation_id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+      "events": [],
+      "error": {
+        "code": "VERSION_CONFLICT",
+        "category": "CONCURRENCY",
+        "retryability": "RETRYABLE",
+        "safe_details": {
+          "expected_version": 3,
+          "actual_version": 4
+        },
+        "correlation_id": "correlation-example"
+      }
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "fixture_id": "allfather-admin-create-created",
+  "fixture_kind": "endpoint",
+  "provenance": {
+    "origin": "api-contract",
+    "source_commit": "d79d587033cc1ad84c4ff1cb369cff5980129bf7",
+    "source_path": "docs/production/api-contract.md",
+    "captured_at": "2026-12-15T00:00:00Z"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/api/allfather/admins",
+    "body": {
+      "username": "org-admin-example",
+      "password": "not-a-real-password",
+      "email": "admin@example.invalid",
+      "organization_id": "11111111-1111-1111-1111-111111111111"
+    }
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+      "username": "org-admin-example",
+      "email": "admin@example.invalid",
+      "organization_id": "11111111-1111-1111-1111-111111111111",
+      "is_admin": true,
+      "is_active": true,
+      "role": "ORGANIZATION_ADMIN"
+    }
+  }
+}

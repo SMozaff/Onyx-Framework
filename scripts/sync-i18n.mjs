@@ -682,15 +682,18 @@ for (const rel of targets) {
 }
 
 // Slint hosts (Rust): one generated table per language, same keys as the web catalogs.
-const slintTarget = "crates/bins/admin-slint/src/i18n_catalog.rs";
-{
-  let slintText;
-  try {
-    slintText = buildSlintCatalog();
-  } catch (error) {
-    reportFailure(`i18n Slint generation error: ${error.message}`);
-  }
-  if (slintText !== undefined) {
+const slintTargets = [
+  "crates/bins/admin-slint/src/i18n_catalog.rs",
+  "crates/bins/desktop-slint/src/i18n_catalog.rs",
+];
+let slintText;
+try {
+  slintText = buildSlintCatalog();
+} catch (error) {
+  reportFailure(`i18n Slint generation error: ${error.message}`);
+}
+if (slintText !== undefined) {
+  for (const slintTarget of slintTargets) {
     const slintPath = join(root, slintTarget);
     const prev = existsSync(slintPath) ? readFileSync(slintPath, "utf8") : null;
     if (prev !== slintText) {
